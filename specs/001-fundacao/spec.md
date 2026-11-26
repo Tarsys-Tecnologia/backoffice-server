@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Aprovada no G1 em 2026-11-26 (Lucas)
 
 **Input**: User description: "Feature 001 do roadmap (docs/produto/roadmap-features.md): solução e projetos, pipeline CQRS, auditoria, outbox com webhook assinado, envio de e-mail, catálogo mínimo de parâmetros com os auth.* em seed, observabilidade, base de testes e CI. Não entra login nem cadastro de empresa."
 
