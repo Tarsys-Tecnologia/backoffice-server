@@ -1,6 +1,8 @@
 <!--
 Sync Impact Report
-- Versão: 1.0.0 → 1.1.0 (MINOR: regra nova no Art. VII)
+- Versão: 1.1.0 → 1.1.1 (PATCH: stack de testes troca FluentAssertions por AwesomeAssertions, mesma
+  sintaxe, licença Apache 2.0 [Lucas, 26/11]; avisar CRM e Bot).
+- Versão anterior: 1.0.0 → 1.1.0 (MINOR: regra nova no Art. VII)
 - Art. VII ganha "Fluxos para o front": todo fluxo usado por um front fica em docs/front/, com o nível de
   detalhe definido no artigo, e muda no mesmo PR que o código. [Lucas, 26/11]
 - Art. XII: gates do CRM seguidos por link, sem cópia (ADR-0012). [Lucas, 26/11]
@@ -183,7 +185,8 @@ Segue o padrão do Tarsys CRM [Lucas]; a fonte é o spec do `crm-server`. Se ele
 - ASP.NET Core Identity + OpenIddict para o login. [Lucas]
 - Dispatcher CQRS: o mesmo do CRM (ADR-0005 do CRM). Pipeline log → módulo → validação → transação.
 - Result Pattern e FluentValidation. EF Core + PostgreSQL (database `tarsys_backoffice`).
-- Serilog + OpenTelemetry. xUnit + FluentAssertions + NSubstitute + Testcontainers.
+- Serilog + OpenTelemetry. xUnit + AwesomeAssertions + NSubstitute + Testcontainers. (AwesomeAssertions no
+  lugar do FluentAssertions, que passou a ter licença paga a partir da v8 [Lucas, 26/11].)
 - Versionamento de API por URL (`/api/v1`). Identificadores de domínio em português.
 - Envio de e-mail por interface (`IEnvioEmail`); provedor por configuração.
 - Hospedagem: VPS + Docker Compose; nada pago sem decisão do Lucas.
@@ -208,4 +211,4 @@ Segue o padrão do Tarsys CRM [Lucas]; a fonte é o spec do `crm-server`. Se ele
 - Todo `plan.md` tem a seção *Constitution Check* com os 12 artigos. Uma violação só é aceita se
   justificada na tabela *Complexity Tracking* e aprovada pelo Lucas.
 
-**Version**: 1.1.0 | **Ratified**: TODO(RATIFICACAO): data da aprovação dos sócios | **Last Amended**: 2026-11-26
+**Version**: 1.1.1 | **Ratified**: TODO(RATIFICACAO): data da aprovação dos sócios | **Last Amended**: 2026-11-26

@@ -24,7 +24,7 @@
 
 **Storage**: PostgreSQL (banco `tarsys_backoffice`, schema do módulo: [identidade/gestao/comum])
 
-**Testing**: xUnit + FluentAssertions + NSubstitute + Testcontainers (Postgres); isolamento, contratos, arquitetura
+**Testing**: xUnit + AwesomeAssertions + NSubstitute + Testcontainers (Postgres); isolamento, contratos, arquitetura
 
 **Target Platform**: Linux (Docker em VPS)
 

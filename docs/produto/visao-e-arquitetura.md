@@ -57,7 +57,7 @@ O código antigo do Backoffice (`BackOffice/Antigo`) **não é base** [Lucas]: s
 
 ## 3. Restrições
 
-- Padrão técnico do CRM **[Lucas]**: .NET / C#, **Controllers + CQRS, sem Minimal APIs**, organização por feature, dispatcher do CRM (ADR-0005 do CRM), pipeline log → módulo → validação → transação, Result Pattern, FluentValidation, EF Core + PostgreSQL, Serilog + OpenTelemetry, xUnit + FluentAssertions + NSubstitute + Testcontainers, ProblemDetails com `code` estável, `/api/v1`, nomes de domínio em português, TDD e quality gates.
+- Padrão técnico do CRM **[Lucas]**: .NET / C#, **Controllers + CQRS, sem Minimal APIs**, organização por feature, dispatcher do CRM (ADR-0005 do CRM), pipeline log → módulo → validação → transação, Result Pattern, FluentValidation, EF Core + PostgreSQL, Serilog + OpenTelemetry, xUnit + AwesomeAssertions (no lugar do FluentAssertions, licença paga desde a v8 [Lucas, 26/11]) + NSubstitute + Testcontainers, ProblemDetails com `code` estável, `/api/v1`, nomes de domínio em português, TDD e quality gates.
 - Login: **ASP.NET Core Identity + OpenIddict**, dentro do Backoffice, como módulo independente de um monólito modular. **[Lucas]**
 - Perguntar antes de adicionar pacote NuGet fora do padrão. Identity e OpenIddict já estão decididos. **[Lucas]**
 - Hospedagem barata: VPS + Docker Compose. Nada que exija serviço pago sem decisão do Lucas. **[Lucas]**
