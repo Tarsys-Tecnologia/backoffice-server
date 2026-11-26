@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Segredos e configuração local
+.env
+.env.*
+appsettings.*.local.json
+*.pfx
+secrets.json
+
+# Claude Code (configuração pessoal, não versionar)
+.claude/settings.local.json
+
+# SO
+.DS_Store
+Thumbs.db
