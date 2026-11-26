@@ -33,3 +33,4 @@
 
 - Feature de infraestrutura: o "usuário" é quem constrói as features seguintes, e a stack é fixada pela constituição (Art. V, IX) e pela ADR-0012. Por isso os itens "sem detalhe de implementação" e "para não técnicos" não se aplicam e ficam desmarcados de propósito, como exceção aceita desta feature.
 - O único marcador [NEEDS CLARIFICATION] (FR-028) foi resolvido pelo Lucas em 26/11: padrões do CRM por link, sem cópia.
+- `/speckit-clarify` em 2026-11-26: 5 perguntas respondidas pelo Lucas (instâncias, modo de envio de e-mail, retenção, falhas definitivas, banco de desenvolvimento). Registradas em "Clarifications" e nos FR-011a, FR-012, FR-012a, FR-012b, FR-016a e FR-027a.

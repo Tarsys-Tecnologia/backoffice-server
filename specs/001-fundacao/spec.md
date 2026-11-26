@@ -16,6 +16,16 @@ O Backoffice ainda não tem código. As features 002 (cadastro mínimo do staff)
 
 Os "usuários" desta feature são quem constrói as próximas (a equipe e os agentes), o staff que vai operar o serviço, e os produtos que recebem os eventos.
 
+## Clarifications
+
+### Session 2026-11-26
+
+- Q: O Backoffice vai rodar com mais de uma cópia da API ao mesmo tempo em produção? → A: Uma cópia no MVP, mas o worker de webhooks já é seguro para várias (trava no banco + teste com dois workers), pensando no deploy sem queda (versão nova e antiga rodando juntas por alguns segundos). [Lucas] (FR-012)
+- Q: O e-mail é enviado na hora ou por uma fila com novas tentativas? → A: Misto: o código do 2FA vai na hora (falha aparece na tela); convite, redefinição e avisos vão pela outbox, com novas tentativas. [Lucas] (FR-016a)
+- Q: Por quanto tempo guardar eventos entregues, auditoria e registro de logins? → A: Outbox `Entregue` apagada após 30 dias por limpeza automática na 001; `Falhou` fica até tratar; auditoria e registro de autenticação no mínimo 6 meses (Marco Civil, art. 15), prazo final antes do piloto. [Lucas] (FR-012a, FR-012b)
+- Q: Quando um evento ou e-mail falha de vez, como a Tarsys fica sabendo e reenvia? → A: Na 001, log de erro + métrica de eventos `Falhou`; reenvio manual por endpoint do staff na 004. [Lucas] (FR-011a)
+- Q: Que banco a API usa no desenvolvimento local? → A: Postgres em container por um `docker-compose.yml` de desenvolvimento no repositório, com um servidor de e-mail de teste. [Lucas] (FR-027a)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Um caso de uso atravessa o pipeline e deixa rastro (Priority: P1)
@@ -85,6 +95,7 @@ A feature 003 envia o código do 2FA, o convite e a redefinição de senha. Esta
 1. **Given** a configuração apontando para um servidor SMTP, **When** um e-mail é enviado, **Then** ele chega com o remetente configurado.
 2. **Given** um envio que falha (servidor fora do ar), **When** o caso de uso tenta enviar, **Then** a falha volta como resultado de erro, é logada sem o conteúdo do e-mail e não derruba a aplicação.
 3. **Given** qualquer envio, **When** ele é logado, **Then** o log não tem o corpo do e-mail (que pode conter código ou link de uso único).
+4. **Given** um e-mail do tipo "pela fila" e o servidor SMTP fora do ar, **When** o caso de uso termina, **Then** o e-mail fica na outbox e é entregue quando o servidor volta, com as mesmas novas tentativas dos webhooks, e o conteúdo não aparece em texto claro no banco.
 
 ---
 
@@ -135,7 +146,10 @@ O staff e a infraestrutura precisam saber se o serviço está no ar e se o banco
 
 - **FR-010**: Eventos MUST ser gravados em `comum.OutboxMensagem` na mesma transação do Command.
 - **FR-011**: Um worker em segundo plano MUST entregar os eventos por HTTP POST no formato do transporte do CRM (headers, HMAC-SHA256 sobre timestamp + corpo bruto, timeout de 10 s, retentativa 1 min / 5 min / 15 min / 1 h / 6 h, `Falhou` depois da 5ª falha ou direto em 4xx que não seja 408 ou 429).
-- **FR-012**: Com mais de uma instância rodando, cada evento MUST ser pego por um worker só por vez. **[Proposta]** Mecanismo: **[Builder]**.
+- **FR-012**: Com mais de uma instância rodando (ex.: as duas versões durante um deploy sem queda), cada evento MUST ser pego por um worker só por vez, por trava no banco, com teste de integração com dois workers. O MVP roda uma instância, mas o código já nasce preparado. **[Lucas, 26/11]** Mecanismo exato da trava: **[Builder]**.
+- **FR-011a**: Quando um evento ou e-mail vira `Falhou`, o sistema MUST gravar log de erro (tipo, `eventId`, destino, último erro, sem o conteúdo) e expor uma métrica de quantidade de eventos `Falhou`, para o monitoramento. O reenvio manual por endpoint do staff entra na feature 004. **[Lucas, 26/11]**
+- **FR-012a**: Uma limpeza automática MUST apagar os eventos `Entregue` da outbox (webhooks e e-mails) depois de 30 dias. Eventos `Falhou` ficam até alguém tratar. **[Lucas, 26/11]** O prazo fica em configuração de infraestrutura, não em parâmetro por empresa. **[Proposta]**
+- **FR-012b**: Auditoria e registro de autenticação MUST ser guardados por **no mínimo 6 meses** (Marco Civil da Internet, art. 15). Nesta feature não há limpeza deles; o prazo final e a limpeza são decididos antes do piloto. **[Lucas, 26/11]**
 - **FR-013**: O destino de cada produto (URL e referência ao segredo) MUST vir de configuração nesta feature; a tabela `gestao.DestinoWebhook` entra na feature 004. **[Proposta]** O segredo MUST vir de secret de ambiente, nunca do repositório nem do banco em texto claro.
 
 **E-mail**
@@ -143,6 +157,10 @@ O staff e a infraestrutura precisam saber se o serviço está no ar e se o banco
 - **FR-014**: O envio MUST passar pela interface `IEnvioEmail`, com o provedor escolhido por configuração (ADR-0007).
 - **FR-015**: Gmail e Brevo MUST ser atendidos pela **mesma implementação SMTP**, mudando só host, porta, usuário e senha (o Brevo oferece SMTP). Assim não entra pacote do Brevo. **[Proposta]**
 - **FR-016**: O corpo do e-mail MUST nunca ir para o log.
+- **FR-016a**: Envio em dois modos **[Lucas, 26/11]**:
+  - **imediato** (código do 2FA): enviado na hora, com a pessoa esperando; se falhar, o caso de uso recebe o erro e a tela pede para tentar de novo;
+  - **pela fila** (convite, redefinição de senha, avisos): gravado na outbox na mesma transação do caso de uso e entregue pelo worker, com as mesmas novas tentativas dos webhooks.
+  O conteúdo de um e-mail na fila (que pode ter link de uso único) MUST ficar protegido no banco, nunca em texto claro (Art. XI). Mecanismo de proteção: **[Builder]**.
 
 **Parâmetros**
 
@@ -160,6 +178,7 @@ O staff e a infraestrutura precisam saber se o serviço está no ar e se o banco
 - **FR-025**: MUST existir testes de arquitetura que falham quando um módulo referencia a persistência do outro ou quando um controller faz mais do que despachar.
 - **FR-026**: MUST existir CI que roda build e todos os testes, inclusive os de integração com Postgres em container, a cada PR. Plataforma: GitHub Actions (o repositório está no GitHub). **[Proposta]**
 - **FR-027**: OpenAPI MUST estar disponível fora de produção.
+- **FR-027a**: O repositório MUST ter um `docker-compose.yml` de desenvolvimento que sobe o PostgreSQL (banco `tarsys_backoffice`) e um servidor de e-mail de teste com caixa de entrada no navegador, e um quickstart que leva do clone à API rodando. Credenciais de desenvolvimento ficam fora do repositório (User Secrets ou `.env` ignorado pelo git). **[Lucas, 26/11]** Imagem do servidor de e-mail: **[Builder]**.
 
 **Documentação**
 
@@ -226,5 +245,6 @@ Nenhum fluxo novo: a 001 não tem endpoint usado por front (só `/health`, `/hea
 - Pacotes já previstos na stack da constituição (EF Core + provider Postgres, FluentValidation, Serilog, OpenTelemetry, xUnit, FluentAssertions, NSubstitute, Testcontainers) entram com a aprovação registrada no PR, como no CRM (Art. IX). Identity e OpenIddict só entram na 003.
 - O servidor SMTP de teste nos testes de integração roda em container. A imagem exata e se ela precisa de pacote novo: **[Builder]**, perguntando antes de adicionar (Art. IX).
 - O command e a query de exemplo existem só no projeto de testes e não vão para produção. **[Proposta]**
-- Docker Compose da VPS e proxy ficam para quando houver deploy (visão §11); esta feature não publica nada.
+- Docker Compose **da VPS** e proxy ficam para quando houver deploy (visão §11); esta feature não publica nada. O Compose de **desenvolvimento** entra nesta feature (FR-027a).
+- Desenvolvimento e testes exigem Docker na máquina (Testcontainers e Compose de desenvolvimento).
 - O repositório remoto é `Tarsys-Tecnologia/backoffice-server` no GitHub.

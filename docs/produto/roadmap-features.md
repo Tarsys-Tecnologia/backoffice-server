@@ -72,6 +72,7 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - `AcessoRevogado` v1 e revogação dos refresh tokens em desativação e alteração de acesso (§7.5);
 - empresa desativada e licença cancelada (§7.5);
 - `DestinoWebhook` por produto;
+- reenvio manual de eventos e e-mails `Falhou` por endpoint do staff (decidido na clarify da 001);
 - testes de contrato dos três eventos e da configuração.
 
 **Pronto quando:** um receptor de teste no formato do CRM recebe `TenantProvisionado` v2, lê a configuração, recebe `AcessoRevogado` ao desativar um acesso, e um token emitido antes de `revogadoEm` é recusado pela regra da §7.5.
