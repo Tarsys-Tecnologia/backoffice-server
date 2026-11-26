@@ -14,11 +14,11 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ## Phase 1: Setup
 
-- [ ] T001 Criar `Tarsys.Backoffice.sln` com os 4 projetos de `src/` e os 3 de `tests/`, referências conforme as regras de dependência do CRM (Domain → nada; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure), `global.json` fixando o SDK 10 instalado
-- [ ] T002 [P] Copiar e adaptar `Directory.Build.props` e `.editorconfig` do `crm-server` para a raiz (warnings como erro, analisadores, `NuGetAudit`) — FR-024
-- [ ] T003 [P] Adicionar os pacotes aprovados (plan.md, *Pacotes NuGet*) a cada projeto e o `dotnet-ef` como tool local em `.config/dotnet-tools.json`
-- [ ] T004 [P] Criar `docker-compose.yml` (postgres:18 na porta 5433, banco `tarsys_backoffice`; axllent/mailpit 1025/8025) e `.env.example`; garantir `.env` no `.gitignore` — FR-027a, research R15
-- [ ] T005 [P] Criar `.github/workflows/ci.yml` (ubuntu-latest: restore, `build -warnaserror`, `format --verify-no-changes`, `test` com cobertura) — FR-026
+- [X] T001 Criar `Tarsys.Backoffice.sln` com os 4 projetos de `src/` e os 3 de `tests/`, referências conforme as regras de dependência do CRM (Domain → nada; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure), `global.json` fixando o SDK 10 instalado
+- [X] T002 [P] Copiar e adaptar `Directory.Build.props` e `.editorconfig` do `crm-server` para a raiz (warnings como erro, analisadores, `NuGetAudit`) — FR-024
+- [X] T003 [P] Adicionar os pacotes aprovados (plan.md, *Pacotes NuGet*) a cada projeto e o `dotnet-ef` como tool local em `dotnet-tools.json` (raiz)
+- [X] T004 [P] Criar `docker-compose.yml` (postgres:18 na porta 5433, banco `tarsys_backoffice`; axllent/mailpit 1025/8025) e `.env.example`; garantir `.env` no `.gitignore` — FR-027a, research R15
+- [X] T005 [P] Criar `.github/workflows/ci.yml` (ubuntu-latest: restore, `build -warnaserror`, `format --verify-no-changes`, `test` com cobertura) — FR-026
 
 **Checkpoint**: `dotnet build` verde com a solução vazia; `docker compose up -d` sobe banco e Mailpit.
 
@@ -28,25 +28,31 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes primeiro
 
-- [ ] T006 [P] Testes de arquitetura das dependências entre projetos e "controller só despacha" em `tests/Tarsys.Backoffice.ArchitectureTests/DependenciasTests.cs` — FR-025
-- [ ] T007 [P] Testes de arquitetura da fronteira de módulos (Identidade não referencia `Persistence.Gestao` nem `Application.Gestao`, e vice-versa) em `tests/Tarsys.Backoffice.ArchitectureTests/FronteiraModulosTests.cs` — Art. III, FR-025
-- [ ] T008 [P] Testes unitários de `Result<T>`/`Error` em `tests/Tarsys.Backoffice.UnitTests/Domain/ResultTests.cs`
-- [ ] T009 [P] Testes unitários do dispatcher e da ordem dos decorators (Log → Validacao → Transacao) em `tests/Tarsys.Backoffice.UnitTests/Application/DispatcherTests.cs` — FR-002
-- [ ] T010 Fixture de integração (Testcontainers Postgres + Mailpit, `WebApplicationFactory`, receptor de webhook de teste, command/query de exemplo **só nos testes**) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/`. A `WebApplicationFactory` registra o assembly de testes como *application part*, para o `ExemploController` (só no projeto de testes) responder em `/api/v1/exemplos` e despachar o command e a query de exemplo — research R14
+- [X] T006 [P] Testes de arquitetura das dependências entre projetos e "controller só despacha" em `tests/Tarsys.Backoffice.ArchitectureTests/DependenciasTests.cs` — FR-025
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.ArchitectureTests` → CS0234 (namespaces Domain/Application/Infrastructure inexistentes). Prova de que a regra pega violação: classe temporária em Persistence.Identidade usando GestaoDbContext → `FronteiraModulosTests` falhou (1); removida → 0 falhas.
+- [X] T007 [P] Testes de arquitetura da fronteira de módulos (Identidade não referencia `Persistence.Gestao` nem `Application.Gestao`, e vice-versa) em `tests/Tarsys.Backoffice.ArchitectureTests/FronteiraModulosTests.cs` — Art. III, FR-025
+- [X] T008 [P] Testes unitários de `Result<T>`/`Error` em `tests/Tarsys.Backoffice.UnitTests/Domain/ResultTests.cs`
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.UnitTests` → CS0246 `Result<>`/`Error` inexistentes.
+- [X] T009 [P] Testes unitários do dispatcher e da ordem dos decorators (Log → Validacao → Transacao) em `tests/Tarsys.Backoffice.UnitTests/Application/DispatcherTests.cs` — FR-002
+  > Evidência red: mesmo build → CS0246 `IDispatcher`, `ICommand<>`, `ICommandHandler<,>` inexistentes.
+- [X] T010 Fixture de integração (Testcontainers Postgres + Mailpit, `WebApplicationFactory`, receptor de webhook de teste, command/query de exemplo **só nos testes**) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/`. A `WebApplicationFactory` registra o assembly de testes como *application part*, para o `ExemploController` (só no projeto de testes) responder em `/api/v1/exemplos` e despachar o command e a query de exemplo — research R14
+  > Nota: Postgres (Testcontainers), `WebApplicationFactory`, command/query/controller de exemplo e `InicializacaoTests` prontos. Mailpit e receptor de webhook entram em US2/US4, onde são usados.
 
 ### Implementação
 
-- [ ] T011 [P] `Entity`, `Result<T>`, `Error` em `src/Tarsys.Backoffice.Domain/Abstractions/`
-- [ ] T012 [P] Abstrações CQRS (`ICommand`, `IQuery`, handlers, `IDispatcher`, `Unit`), `IUsuarioAtual`, `IOutbox`, `IParametros`, `IEnvioEmail`, `IFilaEmail` em `src/Tarsys.Backoffice.Application/Abstractions/`
-- [ ] T013 Dispatcher copiado do CRM e decorators `Log`, `Validacao`, `Transacao` em `src/Tarsys.Backoffice.Application/{Dispatching,Behaviors}/` — FR-002, research R4
-- [ ] T014 Conexão e transação compartilhadas por request (`NpgsqlDataSource`, conexão scoped, `UseTransaction` nos contextos) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Conexao/` — research R3
-- [ ] T015 [P] `ComumDbContext` com `Auditoria` e `OutboxMensagem` mapeados conforme data-model.md — `Auditoria.Id`, `Auditoria.OcorreuEm`, `Auditoria.EmpresaId`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Ator`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`; `OutboxMensagem.Id`, `OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.BloqueadoAte`, `OutboxMensagem.BloqueadoPor`, `OutboxMensagem.ProcessadoEm`, `OutboxMensagem.UltimoErro` e os índices — e migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/` — FR-006, FR-007
-- [ ] T016 [P] `IdentidadeDbContext` vazio (schema `identidade`) com migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — FR-006
-- [ ] T017 [P] `GestaoDbContext` (schema `gestao`) mapeando `comum.Auditoria` e `comum.OutboxMensagem` com `ExcludeFromMigrations()` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — research R3
-- [ ] T018 Middleware de correlação (`X-Correlation-Id`: até 64 caracteres `[A-Za-z0-9._-]`, senão gera) e middleware de exceção → ProblemDetails `ERRO_INTERNO` sem detalhe em `src/Tarsys.Backoffice.Api/Middlewares/` — FR-003, FR-004, contracts/README.md
-- [ ] T019 `ResultToHttp` (falha → status do `code` no catálogo `docs/contratos/erros.md`) em `src/Tarsys.Backoffice.Api/Http/ResultToHttp.cs` — FR-003
-- [ ] T020 Serilog (JSON no console, enrichers `EmpresaId`/`AcessoId`/`CorrelationId`, filtro de dados sensíveis) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` e `Program.cs` — FR-021, research R10
-- [ ] T021 `Program.cs`: composição (DI), rotas `/api/v1`, aplicação de migrações só em Development, `TimeProvider` — FR-005, research R16
+- [X] T011 [P] `Entity`, `Result<T>`, `Error` em `src/Tarsys.Backoffice.Domain/Abstractions/`
+- [X] T012 [P] Abstrações CQRS (`ICommand`, `IQuery`, handlers, `IDispatcher`, `Unit`), `IUsuarioAtual`, `IOutbox`, `IParametros`, `IEnvioEmail`, `IFilaEmail` em `src/Tarsys.Backoffice.Application/Abstractions/`
+- [X] T013 Dispatcher copiado do CRM e decorators `Log`, `Validacao`, `Transacao` em `src/Tarsys.Backoffice.Application/{Dispatching,Behaviors}/` — FR-002, research R4
+  > Nota: o log do pipeline usa a porta `IRegistroCasoDeUso` (implementada na Infrastructure) para não adicionar Microsoft.Extensions.Logging.Abstractions à Application sem aprovação (Art. IX).
+- [X] T014 Conexão e transação compartilhadas por request (`NpgsqlDataSource`, conexão scoped, `UseTransaction` nos contextos) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Conexao/` — research R3
+- [X] T015 [P] `ComumDbContext` com `Auditoria` e `OutboxMensagem` mapeados conforme data-model.md — `Auditoria.Id`, `Auditoria.OcorreuEm`, `Auditoria.EmpresaId`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Ator`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`; `OutboxMensagem.Id`, `OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.BloqueadoAte`, `OutboxMensagem.BloqueadoPor`, `OutboxMensagem.ProcessadoEm`, `OutboxMensagem.UltimoErro` e os índices — e migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/` — FR-006, FR-007
+- [X] T016 [P] `IdentidadeDbContext` vazio (schema `identidade`) com migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — FR-006
+- [X] T017 [P] `GestaoDbContext` (schema `gestao`) mapeando `comum.Auditoria` e `comum.OutboxMensagem` com `ExcludeFromMigrations()` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — research R3
+- [X] T018 Middleware de correlação (`X-Correlation-Id`: até 64 caracteres `[A-Za-z0-9._-]`, senão gera) e middleware de exceção → ProblemDetails `ERRO_INTERNO` sem detalhe em `src/Tarsys.Backoffice.Api/Middlewares/` — FR-003, FR-004, contracts/README.md
+- [X] T019 `ResultToHttp` (falha → status do `code` no catálogo `docs/contratos/erros.md`) em `src/Tarsys.Backoffice.Api/Http/ResultToHttp.cs` — FR-003
+- [X] T020 Serilog (JSON no console, enrichers `EmpresaId`/`AcessoId`/`CorrelationId`, filtro de dados sensíveis) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` e `Program.cs` — FR-021, research R10
+  > Nota: JSON no console + CorrelationId no LogContext. `EmpresaId`/`AcessoId` entram com o `IUsuarioAtual` (T028); o teste de logs sem dados sensíveis é o T057.
+- [X] T021 `Program.cs`: composição (DI), rotas `/api/v1`, aplicação de migrações só em Development, `TimeProvider` — FR-005, research R16
 
 **Checkpoint**: testes T006–T009 verdes; a API sobe com os três contextos e as migrações aplicadas.
 
@@ -60,19 +66,25 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T022 [P] [US1] Integração: command de exemplo válido grava o dado e uma linha de `Auditoria` com quem/quando/entidade/ação/antes/depois em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/PipelineTests.cs` — cenário US1-1
-- [ ] T023 [P] [US1] Integração: command inválido → 400 `VALIDACAO` com `errors` e `correlationId`, sem dado nem auditoria, no mesmo arquivo — cenário US1-2
-- [ ] T024 [P] [US1] Integração: handler que lança exceção → 500 `ERRO_INTERNO` sem stack trace, rollback, erro no log com o mesmo `correlationId` — cenário US1-3
-- [ ] T025 [P] [US1] Integração: query não grava auditoria e usa `AsNoTracking` — cenário US1-4
-- [ ] T026 [P] [US1] Integração: `X-Correlation-Id` recebido volta no response, no log e na auditoria; sem header, um novo é gerado — cenário US1-5, FR-004
-- [ ] T027 [P] [US1] Unitário: interceptor exclui campos marcados `.Sensivel()` do antes/depois e não grava auditoria vazia em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AuditoriaInterceptorTests.cs` — FR-008, edge cases
+- [X] T022 [P] [US1] Integração: command de exemplo válido grava o dado e uma linha de `Auditoria` com quem/quando/entidade/ação/antes/depois em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/PipelineTests.cs` — cenário US1-1
+  > Evidência red: com o interceptor desligado → `CriarExemplo_Valido_...` falhou (sem linha em `comum.Auditoria`). Verde depois de T029–T030.
+- [X] T023 [P] [US1] Integração: command inválido → 400 `VALIDACAO` com `errors` e `correlationId`, sem dado nem auditoria, no mesmo arquivo — cenário US1-2
+- [X] T024 [P] [US1] Integração: handler que lança exceção → 500 `ERRO_INTERNO` sem stack trace, rollback, erro no log com o mesmo `correlationId` — cenário US1-3
+  > Evidência red: sem `ReadFrom.Services` no Serilog → `Expected factory.Logs.ComCorrelacao(correlationId) {empty} to have an item matching ... InvalidOperationException`.
+- [X] T025 [P] [US1] Integração: query não grava auditoria e usa `AsNoTracking` — cenário US1-4
+- [X] T026 [P] [US1] Integração: `X-Correlation-Id` recebido volta no response, no log e na auditoria; sem header, um novo é gerado — cenário US1-5, FR-004
+  > Evidência red: com o interceptor desligado → `CorrelationId_Recebido_...` falhou (sem auditoria com o CorrelationId).
+- [X] T027 [P] [US1] Unitário: interceptor exclui campos marcados `.Sensivel()` do antes/depois e não grava auditoria vazia em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AuditoriaInterceptorTests.cs` — FR-008, edge cases
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.UnitTests` → CS0234 `Persistence.Interceptors` / CS0246 `AuditoriaInterceptor` inexistentes.
 
 ### Implementação
 
-- [ ] T028 [US1] `IUsuarioAtual` com fallback `sistema` (sem token) em `src/Tarsys.Backoffice.Infrastructure/Seguranca/UsuarioAtual.cs` — FR-009
-- [ ] T029 [US1] `AuditoriaInterceptor` e extensão `.Sensivel()` (anotação do EF) gravando `Auditoria` conforme data-model.md (`Auditoria.OcorreuEm`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Interceptors/` — FR-008, research R5
-- [ ] T030 [US1] Registrar o interceptor nos contextos de módulo e ligar ao decorator `Transacao` — FR-008
-- [ ] T031 [US1] Atualizar os fluxos da história em `docs/front/`: `00-referencia-comum.md` §5 (formato final do ProblemDetails) — Art. VII
+- [X] T028 [US1] `IUsuarioAtual` com fallback `sistema` (sem token) em `src/Tarsys.Backoffice.Infrastructure/Seguranca/UsuarioAtual.cs` — FR-009
+  > Nota: `UsuarioSistema` (sem token → `sistema`) e `CorrelacaoDeJob` na Infrastructure; `CorrelacaoDoRequest` na API (lê o id do middleware).
+- [X] T029 [US1] `AuditoriaInterceptor` e extensão `.Sensivel()` (anotação do EF) gravando `Auditoria` conforme data-model.md (`Auditoria.OcorreuEm`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Interceptors/` — FR-008, research R5
+- [X] T030 [US1] Registrar o interceptor nos contextos de módulo e ligar ao decorator `Transacao` — FR-008
+- [X] T031 [US1] Atualizar os fluxos da história em `docs/front/`: `00-referencia-comum.md` §5 (formato final do ProblemDetails) — Art. VII
+  > Feito: `docs/front/00-referencia-comum.md` §5 — `detail` nunca vem em `ERRO_INTERNO`; `X-Correlation-Id` volta em toda resposta.
 
 **Checkpoint**: T022–T027 verdes. SC-004 demonstrável.
 

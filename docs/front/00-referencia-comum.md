@@ -55,7 +55,7 @@ Toda resposta de erro da API (`/api/v1/*`) é `application/problem+json` (RFC 94
 | `type` | string (URL) | sim | `https://tarsys.com.br/erros/<code>` |
 | `title` | string | sim | Texto curto. **Não** usar para decidir nada: pode mudar |
 | `status` | int | sim | Mesmo valor do HTTP |
-| `detail` | string | não | Explicação. Pode mudar |
+| `detail` | string | não | Explicação. Pode mudar. **Nunca** vem em `ERRO_INTERNO` (500), para não vazar detalhe interno |
 | `instance` | string | sim | Caminho chamado |
 | `code` | string | sim | **Estável.** É o que a tela trata |
 | `correlationId` | string | sim | Mostrar ao usuário em erro 500 |
@@ -73,7 +73,7 @@ Toda resposta de erro da API (`/api/v1/*`) é `application/problem+json` (RFC 94
 }
 ```
 
-Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md).
+Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md). O header `X-Correlation-Id` volta em **toda** resposta com o mesmo valor de `correlationId`; o front pode mandar o seu (até 64 caracteres `[A-Za-z0-9._-]`), senão o Backoffice gera. **[Definido na 001]**
 
 **Comportamento comum de tela** (vale para todos os fluxos, a menos que o fluxo diga outra coisa):
 
