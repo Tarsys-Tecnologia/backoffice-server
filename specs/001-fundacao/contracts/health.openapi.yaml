@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — health checks
+  version: "1"
+  description: >
+    Endpoints de saúde (feature 001). Fora de /api/v1, sem autenticação.
+    Em produção o corpo traz só o status; detalhes por dependência apenas fora de produção.
+paths:
+  /health:
+    get:
+      summary: Liveness — o processo está no ar
+      description: Não consulta dependências. Usado pelo Docker para reiniciar o container.
+      responses:
+        "200":
+          description: Saudável
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Saude" }
+              example: { status: Healthy }
+  /health/ready:
+    get:
+      summary: Readiness — pronto para receber tráfego
+      description: Verifica o banco. Usado pelo proxy no deploy sem queda (só manda tráfego quando 200).
+      responses:
+        "200":
+          description: Pronto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Saude" }
+              example: { status: Healthy }
+        "503":
+          description: Não pronto (banco fora do ar)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Saude" }
+              example: { status: Unhealthy }
+components:
+  schemas:
+    Saude:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [Healthy, Degraded, Unhealthy]
+        verificacoes:
+          type: array
+          description: Só fora de produção.
+          items:
+            type: object
+            required: [nome, status]
+            properties:
+              nome: { type: string, example: banco }
+              status: { type: string, enum: [Healthy, Degraded, Unhealthy] }
+              duracaoMs: { type: number }

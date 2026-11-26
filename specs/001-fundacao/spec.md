@@ -242,7 +242,7 @@ Nenhum fluxo novo: a 001 não tem endpoint usado por front (só `/health`, `/hea
 ## Assumptions
 
 - .NET na versão LTS vigente (.NET 10) e PostgreSQL, como no CRM.
-- Pacotes já previstos na stack da constituição (EF Core + provider Postgres, FluentValidation, Serilog, OpenTelemetry, xUnit, FluentAssertions, NSubstitute, Testcontainers) entram com a aprovação registrada no PR, como no CRM (Art. IX). Identity e OpenIddict só entram na 003.
+- Pacotes já previstos na stack da constituição (EF Core + provider Postgres, FluentValidation, Serilog, OpenTelemetry, xUnit, AwesomeAssertions, NSubstitute, Testcontainers) entram com a aprovação registrada no PR, como no CRM (Art. IX). Identity e OpenIddict só entram na 003.
 - O servidor SMTP de teste nos testes de integração roda em container. A imagem exata e se ela precisa de pacote novo: **[Builder]**, perguntando antes de adicionar (Art. IX).
 - O command e a query de exemplo existem só no projeto de testes e não vão para produção. **[Proposta]**
 - Docker Compose **da VPS** e proxy ficam para quando houver deploy (visão §11); esta feature não publica nada. O Compose de **desenvolvimento** entra nesta feature (FR-027a).

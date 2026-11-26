@@ -1,0 +1,216 @@
+# Tasks: Fundação do Backoffice
+
+**Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/README.md), [quickstart.md](quickstart.md)
+
+**Tests**: **OBRIGATÓRIOS** (constituição Art. VI). Toda task de código é precedida por uma task de teste que deve FALHAR antes da implementação. Registre a evidência do vermelho sob a task (`> Evidência red: <comando + saída resumida>`).
+
+**Pré-condições**: SDK do .NET 10 instalado; pacotes da seção *Pacotes NuGet* do plan.md aprovados (Art. IX); Docker rodando.
+
+**Formato**: `- [ ] Txxx [P?] [USn?] descrição com caminho`. `[P]` = pode rodar em paralelo (arquivos diferentes, sem dependência pendente).
+
+Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tests/Tarsys.Backoffice.{UnitTests,IntegrationTests,ArchitectureTests}/`.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Criar `Tarsys.Backoffice.sln` com os 4 projetos de `src/` e os 3 de `tests/`, referências conforme as regras de dependência do CRM (Domain → nada; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure), `global.json` fixando o SDK 10 instalado
+- [ ] T002 [P] Copiar e adaptar `Directory.Build.props` e `.editorconfig` do `crm-server` para a raiz (warnings como erro, analisadores, `NuGetAudit`) — FR-024
+- [ ] T003 [P] Adicionar os pacotes aprovados (plan.md, *Pacotes NuGet*) a cada projeto e o `dotnet-ef` como tool local em `.config/dotnet-tools.json`
+- [ ] T004 [P] Criar `docker-compose.yml` (postgres:18 na porta 5433, banco `tarsys_backoffice`; axllent/mailpit 1025/8025) e `.env.example`; garantir `.env` no `.gitignore` — FR-027a, research R15
+- [ ] T005 [P] Criar `.github/workflows/ci.yml` (ubuntu-latest: restore, `build -warnaserror`, `format --verify-no-changes`, `test` com cobertura) — FR-026
+
+**Checkpoint**: `dotnet build` verde com a solução vazia; `docker compose up -d` sobe banco e Mailpit.
+
+---
+
+## Phase 2: Foundational (bloqueia todas as histórias)
+
+### Testes primeiro
+
+- [ ] T006 [P] Testes de arquitetura das dependências entre projetos e "controller só despacha" em `tests/Tarsys.Backoffice.ArchitectureTests/DependenciasTests.cs` — FR-025
+- [ ] T007 [P] Testes de arquitetura da fronteira de módulos (Identidade não referencia `Persistence.Gestao` nem `Application.Gestao`, e vice-versa) em `tests/Tarsys.Backoffice.ArchitectureTests/FronteiraModulosTests.cs` — Art. III, FR-025
+- [ ] T008 [P] Testes unitários de `Result<T>`/`Error` em `tests/Tarsys.Backoffice.UnitTests/Domain/ResultTests.cs`
+- [ ] T009 [P] Testes unitários do dispatcher e da ordem dos decorators (Log → Validacao → Transacao) em `tests/Tarsys.Backoffice.UnitTests/Application/DispatcherTests.cs` — FR-002
+- [ ] T010 Fixture de integração (Testcontainers Postgres + Mailpit, `WebApplicationFactory`, receptor de webhook de teste, command/query de exemplo **só nos testes**) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/`. A `WebApplicationFactory` registra o assembly de testes como *application part*, para o `ExemploController` (só no projeto de testes) responder em `/api/v1/exemplos` e despachar o command e a query de exemplo — research R14
+
+### Implementação
+
+- [ ] T011 [P] `Entity`, `Result<T>`, `Error` em `src/Tarsys.Backoffice.Domain/Abstractions/`
+- [ ] T012 [P] Abstrações CQRS (`ICommand`, `IQuery`, handlers, `IDispatcher`, `Unit`), `IUsuarioAtual`, `IOutbox`, `IParametros`, `IEnvioEmail`, `IFilaEmail` em `src/Tarsys.Backoffice.Application/Abstractions/`
+- [ ] T013 Dispatcher copiado do CRM e decorators `Log`, `Validacao`, `Transacao` em `src/Tarsys.Backoffice.Application/{Dispatching,Behaviors}/` — FR-002, research R4
+- [ ] T014 Conexão e transação compartilhadas por request (`NpgsqlDataSource`, conexão scoped, `UseTransaction` nos contextos) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Conexao/` — research R3
+- [ ] T015 [P] `ComumDbContext` com `Auditoria` e `OutboxMensagem` mapeados conforme data-model.md — `Auditoria.Id`, `Auditoria.OcorreuEm`, `Auditoria.EmpresaId`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Ator`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`; `OutboxMensagem.Id`, `OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.BloqueadoAte`, `OutboxMensagem.BloqueadoPor`, `OutboxMensagem.ProcessadoEm`, `OutboxMensagem.UltimoErro` e os índices — e migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/` — FR-006, FR-007
+- [ ] T016 [P] `IdentidadeDbContext` vazio (schema `identidade`) com migração inicial em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — FR-006
+- [ ] T017 [P] `GestaoDbContext` (schema `gestao`) mapeando `comum.Auditoria` e `comum.OutboxMensagem` com `ExcludeFromMigrations()` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — research R3
+- [ ] T018 Middleware de correlação (`X-Correlation-Id`: até 64 caracteres `[A-Za-z0-9._-]`, senão gera) e middleware de exceção → ProblemDetails `ERRO_INTERNO` sem detalhe em `src/Tarsys.Backoffice.Api/Middlewares/` — FR-003, FR-004, contracts/README.md
+- [ ] T019 `ResultToHttp` (falha → status do `code` no catálogo `docs/contratos/erros.md`) em `src/Tarsys.Backoffice.Api/Http/ResultToHttp.cs` — FR-003
+- [ ] T020 Serilog (JSON no console, enrichers `EmpresaId`/`AcessoId`/`CorrelationId`, filtro de dados sensíveis) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` e `Program.cs` — FR-021, research R10
+- [ ] T021 `Program.cs`: composição (DI), rotas `/api/v1`, aplicação de migrações só em Development, `TimeProvider` — FR-005, research R16
+
+**Checkpoint**: testes T006–T009 verdes; a API sobe com os três contextos e as migrações aplicadas.
+
+---
+
+## Phase 3: User Story 1 — Um caso de uso atravessa o pipeline e deixa rastro (P1) 🎯 MVP
+
+**Goal**: command válido grava dado + auditoria; inválido → 400 sem gravar; exceção → 500 com rollback; query não audita; correlação ponta a ponta.
+
+**Independent Test**: command de exemplo enviado pela API contra Postgres real.
+
+### Testes (escrever antes e ver FALHAR) ⚠️
+
+- [ ] T022 [P] [US1] Integração: command de exemplo válido grava o dado e uma linha de `Auditoria` com quem/quando/entidade/ação/antes/depois em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/PipelineTests.cs` — cenário US1-1
+- [ ] T023 [P] [US1] Integração: command inválido → 400 `VALIDACAO` com `errors` e `correlationId`, sem dado nem auditoria, no mesmo arquivo — cenário US1-2
+- [ ] T024 [P] [US1] Integração: handler que lança exceção → 500 `ERRO_INTERNO` sem stack trace, rollback, erro no log com o mesmo `correlationId` — cenário US1-3
+- [ ] T025 [P] [US1] Integração: query não grava auditoria e usa `AsNoTracking` — cenário US1-4
+- [ ] T026 [P] [US1] Integração: `X-Correlation-Id` recebido volta no response, no log e na auditoria; sem header, um novo é gerado — cenário US1-5, FR-004
+- [ ] T027 [P] [US1] Unitário: interceptor exclui campos marcados `.Sensivel()` do antes/depois e não grava auditoria vazia em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AuditoriaInterceptorTests.cs` — FR-008, edge cases
+
+### Implementação
+
+- [ ] T028 [US1] `IUsuarioAtual` com fallback `sistema` (sem token) em `src/Tarsys.Backoffice.Infrastructure/Seguranca/UsuarioAtual.cs` — FR-009
+- [ ] T029 [US1] `AuditoriaInterceptor` e extensão `.Sensivel()` (anotação do EF) gravando `Auditoria` conforme data-model.md (`Auditoria.OcorreuEm`, `Auditoria.UsuarioId`, `Auditoria.UsuarioNome`, `Auditoria.Entidade`, `Auditoria.EntidadeId`, `Auditoria.Acao`, `Auditoria.Antes`, `Auditoria.Depois`, `Auditoria.CorrelationId`) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Interceptors/` — FR-008, research R5
+- [ ] T030 [US1] Registrar o interceptor nos contextos de módulo e ligar ao decorator `Transacao` — FR-008
+- [ ] T031 [US1] Atualizar os fluxos da história em `docs/front/`: `00-referencia-comum.md` §5 (formato final do ProblemDetails) — Art. VII
+
+**Checkpoint**: T022–T027 verdes. SC-004 demonstrável.
+
+---
+
+## Phase 4: User Story 2 — Um evento chega ao produto, assinado, mesmo se o produto cair (P1)
+
+**Goal**: outbox na transação; worker entrega assinado; retentativa; `Falhou` com log e métrica; trava entre instâncias; limpeza de 30 dias.
+
+**Independent Test**: receptor de teste valida a assinatura do evento gravado pelo command de exemplo.
+
+### Testes (escrever antes e ver FALHAR) ⚠️
+
+- [ ] T032 [P] [US2] Unitário: assinatura HMAC-SHA256 sobre `timestamp + "." + corpo`, igual à do transporte do CRM, em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AssinaturaWebhookTests.cs` — FR-011, research R7
+- [ ] T033 [P] [US2] Unitário: política de retentativa (1 min, 5 min, 15 min, 1 h, 6 h; 4xx exceto 408/429 → `Falhou`; 5ª falha → `Falhou`) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/PoliticaRetentativaTests.cs` — FR-011
+- [ ] T034 [P] [US2] Integração: command grava evento na outbox e o worker entrega com os 5 headers e assinatura válida em < 10 s em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/EntregaWebhookTests.cs` — cenário US2-1, SC-001
+- [ ] T035 [P] [US2] Integração: command que falha depois de gravar evento → nada na outbox — cenário US2-2
+- [ ] T036 [P] [US2] Integração: receptor 5xx/timeout → retentativas; ao voltar, entrega; 4xx → `Falhou` com log de erro (sem conteúdo) e métrica `backoffice.outbox.falhou` — cenários US2-3, US2-4, SC-002, FR-011a
+- [ ] T037 [P] [US2] Integração: dois workers no mesmo banco entregam cada evento uma vez; reserva vencida é retomada por outra instância em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/TravaEntreInstanciasTests.cs` — cenário US2-5, FR-012
+- [ ] T038 [P] [US2] Integração: destino não configurado mantém `Pendente` com log de aviso — edge case
+- [ ] T039 [P] [US2] Integração: limpeza apaga `Entregue` com mais de 30 dias, mantém `Falhou`, os recentes e **não toca `comum.Auditoria`** (FR-012b) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/LimpezaOutboxTests.cs` — FR-012a
+
+### Implementação
+
+- [ ] T040 [US2] `OutboxWriter` (`IOutbox.Gravar`) adicionando `OutboxMensagem` ao contexto do caso de uso, conforme data-model.md (`OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.ProximaTentativaEm`) em `src/Tarsys.Backoffice.Infrastructure/Outbox/` — FR-010
+- [ ] T041 [US2] `ReservaOutbox` com `FOR UPDATE SKIP LOCKED` e prazo de 1 min (`OutboxMensagem.BloqueadoAte`, `.BloqueadoPor`) — FR-012, research R6
+- [ ] T042 [US2] `AssinaturaWebhook` e `HttpClient` tipado com timeout de 10 s; destinos e segredos por configuração/secret (aceitando 2 segredos) — FR-011, FR-013
+- [ ] T043 [US2] `OutboxWorker` (`BackgroundService`): reserva, entrega, aplica a política e grava conforme data-model.md `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.UltimoErro` (sem conteúdo) e `OutboxMensagem.ProcessadoEm` — FR-011
+- [ ] T044 [US2] Log de erro e `Meter` `Tarsys.Backoffice` com o instrumento `backoffice.outbox.falhou`; OpenTelemetry (traces ASP.NET Core, HttpClient, Npgsql; OTLP só se configurado) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` — FR-011a, FR-023
+- [ ] T045 [US2] `LimpezaOutbox` diária com `Outbox:RetencaoEntreguesDias` (padrão 30), em lotes de 1.000 — FR-012a, research R13
+
+**Checkpoint**: T032–T039 verdes. SC-001 e SC-002 demonstráveis.
+
+---
+
+## Phase 5: User Story 3 — Regras de sessão lidas como parâmetro (P2)
+
+**Goal**: catálogo com os 12 `auth.*` em seed; leitura Empresa → Sistema; gravação recusa fora da faixa.
+
+**Independent Test**: ler `auth.sessao.privilegiada.ociosoMinutos` com e sem valor da empresa; gravar fora da faixa.
+
+### Testes (escrever antes e ver FALHAR) ⚠️
+
+- [ ] T046 [P] [US3] Unitário: regras de `ParametroDefinicao`/`ParametroValor` (tipo, faixa, escopo permitido) em `tests/Tarsys.Backoffice.UnitTests/Domain/ParametrosTests.cs`
+- [ ] T047 [P] [US3] Unitário: handler `DefinirValorParametro` → `PARAMETRO_FORA_DA_FAIXA` fora do mínimo/máximo em `tests/Tarsys.Backoffice.UnitTests/Application/DefinirValorParametroHandlerTests.cs` — cenário US3-4
+- [ ] T048 [P] [US3] Integração: após migrações, existem as 12 definições `auth.*` com padrões e faixas da tabela de seed; rodar de novo não duplica nem altera valores por empresa em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/SeedParametrosTests.cs` — cenários US3-1, US3-5
+- [ ] T049 [P] [US3] Integração: empresa sem valor lê o padrão; com valor lê o dela; chave inexistente lança exceção; gravação é auditada em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/LeituraParametrosTests.cs` — cenários US3-2, US3-3, SC-003
+
+### Implementação
+
+- [ ] T050 [P] [US3] `ParametroDefinicao` e `ParametroValor` em `src/Tarsys.Backoffice.Domain/Gestao/Parametros/` conforme data-model.md (`ParametroDefinicao.Id`, `ParametroDefinicao.Chave`, `ParametroDefinicao.Tipo`, `ParametroDefinicao.ValorPadrao`, `ParametroDefinicao.Modulo`, `ParametroDefinicao.EscoposPermitidos`, `ParametroDefinicao.Descricao`, `ParametroDefinicao.Minimo`, `ParametroDefinicao.Maximo`, `ParametroDefinicao.ValoresPermitidos`, `ParametroDefinicao.SomenteStaff`; `ParametroValor.Id`, `ParametroValor.DefinicaoId`, `ParametroValor.Escopo`, `ParametroValor.EscopoId`, `ParametroValor.Valor`, `ParametroValor.AlteradoEm`)
+- [ ] T051 [US3] Configurações Fluent conforme data-model.md (`ParametroDefinicao.Chave` única, `ParametroDefinicao.ValorPadrao` e `ParametroValor.Valor` em jsonb, `ParametroDefinicao.EscoposPermitidos` como array, índice único `ParametroValor.DefinicaoId` + `ParametroValor.Escopo` + `ParametroValor.EscopoId`) e migração com `HasData` dos 12 `auth.*` (tabela de seed do data-model.md) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — FR-017, FR-018
+- [ ] T052 [US3] `Parametros` (`IParametros.ObterAsync<T>`) resolvendo Empresa → Sistema em `src/Tarsys.Backoffice.Infrastructure/Parametros/` — FR-019
+- [ ] T053 [US3] Caso de uso `DefinirValorParametro` (command, validator, handler), sem endpoint, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/` — FR-019, FR-020
+
+**Checkpoint**: T046–T049 verdes. SC-003 demonstrável.
+
+---
+
+## Phase 6: User Story 4 — E-mail enviado por configuração (P2)
+
+**Goal**: `IEnvioEmail` SMTP (Gmail/Brevo por configuração); modo imediato e modo fila com conteúdo cifrado; nada do corpo no log.
+
+**Independent Test**: envio para o Mailpit em container.
+
+### Testes (escrever antes e ver FALHAR) ⚠️
+
+- [ ] T054 [P] [US4] Integração: envio imediato chega ao Mailpit com remetente, destinatário, assunto e corpo em `tests/Tarsys.Backoffice.IntegrationTests/Email/EnvioImediatoTests.cs` — cenário US4-1
+- [ ] T055 [P] [US4] Integração: SMTP fora do ar → `Result` de erro, log sem conteúdo, aplicação de pé — cenário US4-2
+- [ ] T056 [P] [US4] Integração: e-mail pela fila fica na outbox com `Conteudo` cifrado e é entregue quando o SMTP volta; erro SMTP 5xx → `Falhou` em `tests/Tarsys.Backoffice.IntegrationTests/Email/FilaEmailTests.cs` — cenário US4-4, FR-016a, contracts/outbox-email.md
+- [ ] T057 [P] [US4] Integração: nenhum log dos testes contém corpo de e-mail, senha SMTP ou segredo HMAC em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/LogsSemDadosSensiveisTests.cs` — cenário US4-3, SC-006, FR-016
+
+### Implementação
+
+- [ ] T058 [US4] `EnvioEmailSmtp` (MailKit) com `Email:Smtp:*` e `Email:Remetente` por configuração em `src/Tarsys.Backoffice.Infrastructure/Email/` — FR-014, FR-015, research R8
+- [ ] T059 [US4] `CifraConteudoEmail` (Data Protection, propósito `Tarsys.Backoffice.Email.v1`, chaves em diretório configurável) e `FilaEmail` (`IFilaEmail.Enfileirar` → `OutboxMensagem` `Tipo = Email`) — FR-016a
+- [ ] T060 [US4] Ramo `Email` no `OutboxWorker` (decifra, envia, classifica erro SMTP temporário/permanente) — FR-016a
+
+**Checkpoint**: T054–T057 verdes.
+
+---
+
+## Phase 7: User Story 5 — O serviço sobe, se mostra saudável e é verificado a cada PR (P3)
+
+**Goal**: `/health`, `/health/ready`, OpenAPI só fora de produção, CI verde.
+
+**Independent Test**: health com banco no ar e fora; CI num PR.
+
+### Testes (escrever antes e ver FALHAR) ⚠️
+
+- [ ] T061 [P] [US5] Integração: `/health` 200 sem consultar banco; `/health/ready` 200 com banco e 503 sem banco, corpo conforme `contracts/health.openapi.yaml`, em `tests/Tarsys.Backoffice.IntegrationTests/Saude/HealthTests.cs` — cenários US5-1, US5-2
+- [ ] T062 [P] [US5] Integração: `/openapi/v1.json` 200 em Development e 404 em Production em `tests/Tarsys.Backoffice.IntegrationTests/Saude/OpenApiTests.cs` — FR-027
+
+### Implementação
+
+- [ ] T063 [US5] Health checks (`/health` sem dependências; `/health/ready` com o check do EF Core; detalhes só fora de produção) em `src/Tarsys.Backoffice.Api/Program.cs` — FR-022, research R11
+- [ ] T064 [US5] OpenAPI nativo em `/openapi/v1.json` só fora de produção — FR-027, research R12
+- [ ] T065 [US5] Abrir PR de teste e confirmar que a CI falha com warning, teste quebrado e violação de arquitetura, e passa sem eles (registrar em `specs/001-fundacao/revisao.md`) — SC-005
+
+**Checkpoint**: T061–T062 verdes; CI verde no PR da feature.
+
+---
+
+## Phase 8: Polish & Cross-Cutting
+
+- [ ] T066 [P] `README.md` da raiz e `quickstart.md` conferidos contra o que foi implementado (porta, comandos, pré-requisitos)
+- [ ] T067 [P] `docs/padroes/README.md` com os nomes reais de projetos e pastas e a regra de retenção (auditoria e registro de autenticação por no mínimo 6 meses, sem limpeza na 001); `docs/processo/README.md` se o processo mudou — FR-028, FR-012b
+- [ ] T068 [P] `docs/front/00-referencia-comum.md` §1 com a porta de desenvolvimento `https://localhost:5001` e índice em `docs/front/README.md` conferido — Art. VII
+- [ ] T069 Conferir `docs/front/` contra a API implementada (endpoints, campos, erros) — Art. VII
+- [ ] T070 Revisar o SQL idempotente das migrações (`dotnet ef migrations script --idempotent`) e anexar ao PR — Art. VIII
+- [ ] T071 Revisão final (G4/G5) com checklist de segurança (Art. XI) e registro em `specs/001-fundacao/revisao.md`
+- [ ] T072 Rodar os cenários do `quickstart.md` manualmente
+
+---
+
+## Dependências e ordem
+
+- **Setup (1)** → **Foundational (2)** → histórias.
+- **US1 (P1)**: depende só da fase 2. **MVP.**
+- **US2 (P1)**: depende da fase 2; usa o command de exemplo da US1 nos testes de integração (pode começar em paralelo com a US1 pelos unitários T032–T033).
+- **US3 (P2)**: depende da fase 2 e do interceptor da US1 (T029) para o teste de auditoria em T049.
+- **US4 (P2)**: depende da US2 (worker e outbox) para o modo fila; o modo imediato (T054, T055, T058) só da fase 2.
+- **US5 (P3)**: depende da fase 2.
+- **Polish (8)**: depois das histórias desejadas.
+
+## Paralelismo (exemplos)
+
+```text
+Fase 2:  T006, T007, T008, T009 juntos; depois T011, T012, T015, T016, T017 juntos
+US1:     T022–T027 juntos (testes); T028 e T029 em sequência
+US2:     T032–T039 juntos (testes); T040 → T041 → T042 → T043; T044 e T045 em paralelo
+US3:     T046–T049 juntos; T050 em paralelo com T051
+US5:     pode rodar em paralelo com US3/US4 depois da fase 2
+```
+
+## Estratégia
+
+1. **MVP:** fases 1, 2 e US1 → o modelo de caso de uso que a feature 002 vai copiar.
+2. Depois US2 (outbox, pré-requisito da 004) e US3 (parâmetros, pré-requisito da 003).
+3. US4 (e-mail, pré-requisito da 003) e US5 (saúde e CI) fecham a feature.
+4. Cada história termina com seus testes verdes e pode ir num PR de implementação separado (CONTRIBUTING do CRM).
