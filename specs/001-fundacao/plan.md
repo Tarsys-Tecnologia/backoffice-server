@@ -70,11 +70,13 @@ Versão: a estável mais recente compatível com .NET 10 no momento da implement
 | Testes | `Microsoft.AspNetCore.Mvc.Testing` | `WebApplicationFactory` | MIT (Microsoft) |
 | Testes | `Microsoft.Extensions.TimeProvider.Testing` | Controlar o relógio (retentativas, reserva, limpeza) | MIT (Microsoft) |
 | Testes | `NetArchTest.Rules` | Testes de arquitetura | MIT |
-| Testes | `coverlet.collector` | Cobertura na CI | MIT |
+| Testes | `coverlet.MTP` (no lugar do `coverlet.collector`, que não funciona com o Microsoft Testing Platform do xUnit v3 no .NET 10) [Lucas, 26/11] | Cobertura na CI | MIT |
 | Testes | `AwesomeAssertions` | Asserções legíveis (sintaxe do FluentAssertions) | Apache 2.0 |
 | Ferramenta | `dotnet-ef` (tool local) | Migrações | MIT (Microsoft) |
 
 **FluentAssertions → AwesomeAssertions:** a partir da versão 8 o FluentAssertions passou a ter licença comercial paga. O Backoffice usa o **AwesomeAssertions** (fork da 7, mesma sintaxe, Apache 2.0) [Lucas, 26/11]; a stack da constituição foi corrigida (versão 1.1.1). **Pendente:** avisar o CRM e o Bot, que ainda citam FluentAssertions ([R14](research.md#r14-testes)).
+
+Também fica de fora `Microsoft.Extensions.Logging.Abstractions` na Application: o log do pipeline usa a porta `IRegistroCasoDeUso`, implementada na Infrastructure [Lucas, 26/11].
 
 Fica de fora de propósito: MediatR (dispatcher próprio), Swashbuckle/Scalar (sem interface visual por padrão), SDK do Brevo (SMTP basta), WireMock (receptor de teste próprio).
 

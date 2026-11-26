@@ -28,4 +28,11 @@ jobs:
         run: dotnet format Tarsys.Backoffice.sln --no-restore --verify-no-changes
 
       - name: Testes (Testcontainers usa o Docker do runner)
-        run: dotnet test --solution Tarsys.Backoffice.sln --no-build
+        run: dotnet test --solution Tarsys.Backoffice.sln --no-build --coverlet --coverlet-output-format cobertura
+
+      - name: Publicar cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: "**/TestResults/*.cobertura*.xml"
