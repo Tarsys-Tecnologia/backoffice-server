@@ -1,0 +1,70 @@
+using Tarsys.Backoffice.Domain.Abstractions;
+
+namespace Tarsys.Backoffice.Application.Abstractions;
+
+/// <summary>Caso de uso de escrita. Roda dentro de uma transação (decorator <c>Transacao</c>).</summary>
+#pragma warning disable CA1040 // Interfaces marcadoras são o contrato do CQRS (padrão do CRM).
+public interface ICommand<TResult>;
+
+/// <summary>Caso de uso de leitura. Nunca altera estado.</summary>
+public interface IQuery<TResult>;
+#pragma warning restore CA1040
+
+public interface ICommandHandler<in TCommand, TResult> where TCommand : ICommand<TResult>
+{
+    Task<Result<TResult>> Handle(TCommand command, CancellationToken ct);
+}
+
+public interface IQueryHandler<in TQuery, TResult> where TQuery : IQuery<TResult>
+{
+    Task<Result<TResult>> Handle(TQuery query, CancellationToken ct);
+}
+
+/// <summary>Despacha um command ou query pelo pipeline Log → Validacao → Transacao → Handler.</summary>
+public interface IDispatcher
+{
+    Task<Result<TResult>> Send<TResult>(ICommand<TResult> command, CancellationToken ct);
+
+    Task<Result<TResult>> Query<TResult>(IQuery<TResult> query, CancellationToken ct);
+}
+
+/// <summary>Um passo do pipeline (decorator). A ordem é a do registro em <c>AddApplication</c>.</summary>
+public interface IComportamento<in TRequest, TResult>
+{
+    Task<Result<TResult>> Handle(TRequest request, Func<Task<Result<TResult>>> proximo, CancellationToken ct);
+}
+
+/// <summary>Transação compartilhada por todos os contextos de banco do request (research R3).</summary>
+public interface IUnidadeDeTrabalho
+{
+    Task IniciarAsync(CancellationToken ct);
+
+    /// <summary>Grava as alterações de todos os contextos e confirma a transação.</summary>
+    Task ConfirmarAsync(CancellationToken ct);
+
+    Task DesfazerAsync(CancellationToken ct);
+}
+
+/// <summary>Quem está fazendo a operação. Sem token, é o sistema (FR-009).</summary>
+public interface IUsuarioAtual
+{
+    Guid? AcessoId { get; }
+
+    Guid? EmpresaId { get; }
+
+    string Nome { get; }
+}
+
+/// <summary>Registro (log) de cada caso de uso executado. Implementado na Infrastructure.</summary>
+public interface IRegistroCasoDeUso
+{
+    void Concluido(string casoDeUso, double duracaoMs);
+
+    void Falhou(string casoDeUso, string codigo, double duracaoMs);
+}
+
+/// <summary>Identificador de correlação do request ou job atual (FR-004).</summary>
+public interface ICorrelacao
+{
+    string Id { get; }
+}

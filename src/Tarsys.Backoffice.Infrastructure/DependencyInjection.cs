@@ -1,0 +1,54 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Infrastructure.Observabilidade;
+using Tarsys.Backoffice.Infrastructure.Persistence;
+using Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
+using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
+using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
+using Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
+using Tarsys.Backoffice.Infrastructure.Seguranca;
+
+namespace Tarsys.Backoffice.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Registra banco (três contextos numa conexão por request), unidade de trabalho e observabilidade.</summary>
+    public static IServiceCollection AddInfraestrutura(this IServiceCollection services, string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        services.AddScoped<ConexaoBanco>();
+        services.AddScoped<UnidadeDeTrabalho>();
+        services.AddScoped<IUnidadeDeTrabalho>(sp => sp.GetRequiredService<UnidadeDeTrabalho>());
+
+        AdicionarContexto<GestaoDbContext>(services, Esquemas.Gestao);
+        AdicionarContexto<IdentidadeDbContext>(services, Esquemas.Identidade);
+        AdicionarContexto<ComumDbContext>(services, Esquemas.Comum);
+        services.AddScoped<ContextoDeModulo>(sp => sp.GetRequiredService<GestaoDbContext>());
+        services.AddScoped<ContextoDeModulo>(sp => sp.GetRequiredService<IdentidadeDbContext>());
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IRegistroCasoDeUso, RegistroCasoDeUso>();
+        services.TryAddScoped<IUsuarioAtual, UsuarioSistema>();
+        services.TryAddScoped<ICorrelacao, CorrelacaoDeJob>();
+        services.AddScoped<AuditoriaInterceptor>();
+        return services;
+    }
+
+    /// <summary>Registra um contexto na conexão compartilhada do request (também usado pelos testes).</summary>
+    public static void AdicionarContexto<TContexto>(this IServiceCollection services, string esquema)
+        where TContexto : DbContext =>
+        services.AddDbContext<TContexto>((sp, options) =>
+        {
+            options.UseNpgsql(sp.GetRequiredService<ConexaoBanco>().Conexao,
+                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", esquema));
+            if (typeof(ContextoDeModulo).IsAssignableFrom(typeof(TContexto)))
+            {
+                options.AddInterceptors(sp.GetRequiredService<AuditoriaInterceptor>());
+            }
+        });
+}

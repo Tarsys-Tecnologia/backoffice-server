@@ -1,0 +1,75 @@
+using FluentValidation;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Serilog.Core;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Infrastructure;
+using Tarsys.Backoffice.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
+
+namespace Tarsys.Backoffice.IntegrationTests.Infra;
+
+/// <summary>
+/// API real (<see cref="WebApplicationFactory{TEntryPoint}"/>) contra um PostgreSQL 18 em container (Testcontainers).
+/// Registra o command de exemplo e o <see cref="ExemploController"/>, que existem só nos testes (research R14).
+/// </summary>
+public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
+        .WithDatabase("tarsys_backoffice")
+        .Build();
+
+    public string ConnectionString => _postgres.GetConnectionString();
+
+    public CapturaDeLogs Logs { get; } = new();
+
+    public async ValueTask InitializeAsync()
+    {
+        await _postgres.StartAsync();
+        await using var conexao = new NpgsqlConnection(ConnectionString);
+        await conexao.OpenAsync();
+        await using var comando = new NpgsqlCommand(ExemploDbContext.SqlCriacao, conexao);
+        await comando.ExecuteNonQueryAsync();
+        _ = Server; // sobe a API e aplica as migrações
+    }
+
+    public new async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _postgres.DisposeAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testes");
+        builder.UseSetting("ConnectionStrings:Backoffice", ConnectionString);
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<ILogEventSink>(Logs);
+            services.AdicionarContexto<ExemploDbContext>(ExemploDbContext.Esquema);
+            services.AddScoped<ContextoDeModulo>(sp => sp.GetRequiredService<ExemploDbContext>());
+            services.AddScoped<ICommandHandler<CriarExemploCommand, Guid>, CriarExemploHandler>();
+            services.AddScoped<ICommandHandler<FalharExemploCommand, Guid>, FalharExemploHandler>();
+            services.AddScoped<IQueryHandler<ObterExemploQuery, ExemploResponse>, ObterExemploHandler>();
+            services.AddScoped<IValidator<CriarExemploCommand>, CriarExemploValidator>();
+            services.AddControllers().AddApplicationPart(typeof(ExemploController).Assembly);
+        });
+    }
+
+    public async Task<T> ConsultarAsync<T>(string sql)
+    {
+        await using var conexao = new NpgsqlConnection(ConnectionString);
+        await conexao.OpenAsync();
+        await using var comando = new NpgsqlCommand(sql, conexao);
+        return (T)(await comando.ExecuteScalarAsync())!;
+    }
+}
+
+[CollectionDefinition(Nome)]
+public sealed class ColecaoBackoffice : ICollectionFixture<BackofficeFactory>
+{
+    public const string Nome = "Backoffice";
+}

@@ -1,0 +1,27 @@
+namespace Tarsys.Backoffice.Domain.Abstractions;
+
+/// <summary>
+/// Erro esperado de um caso de uso. <see cref="Code"/> é o código estável do catálogo
+/// (<c>docs/contratos/erros.md</c>); a API usa o código para escolher o status HTTP.
+/// </summary>
+public sealed record Error(string Code, string Message)
+{
+    /// <summary>Mensagens por campo, só em <see cref="Codigos.Validacao"/>.</summary>
+    public IReadOnlyDictionary<string, string[]> Campos { get; init; } = new Dictionary<string, string[]>();
+
+    public static Error Validacao(IReadOnlyDictionary<string, string[]> campos) =>
+        new(Codigos.Validacao, "Dados inválidos.") { Campos = campos };
+
+    /// <summary>Códigos do catálogo usados pelo Backoffice.</summary>
+    public static class Codigos
+    {
+        public const string Validacao = "VALIDACAO";
+        public const string NaoAutorizado = "NAO_AUTORIZADO";
+        public const string Proibido = "PROIBIDO";
+        public const string NaoEncontrado = "NAO_ENCONTRADO";
+        public const string Conflito = "CONFLITO";
+        public const string RegraNegocio = "REGRA_NEGOCIO";
+        public const string ParametroForaDaFaixa = "PARAMETRO_FORA_DA_FAIXA";
+        public const string ErroInterno = "ERRO_INTERNO";
+    }
+}
