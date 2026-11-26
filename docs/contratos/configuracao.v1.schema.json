@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tarsys.com.br/contratos/configuracao.v1.schema.json",
+  "title": "Configuração da empresa por produto v1",
+  "description": "Resposta de GET /api/v1/tenants/{tenantId}/configuracao?produto=. Emissor: Backoffice. Consumidor: CRM, TarsysBot. Valores de parâmetro já resolvidos nos níveis Sistema, Plano e Empresa; o nível Unidade fica no produto. additionalProperties=false vale para validar o que o Backoffice produz; o consumidor ignora campos que não conhece.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tenantId", "produto", "versao", "geradoEm", "empresa", "licenca", "modulos", "limites", "parametros", "unidades"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid", "description": "Id da empresa (= TenantId nos produtos)." },
+    "produto": { "enum": ["CRM", "TARSYSBOT"] },
+    "versao": { "type": "string", "minLength": 1, "description": "Mesmo valor do header ETag." },
+    "geradoEm": { "type": "string", "format": "date-time" },
+    "empresa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "nome", "fusoHorario", "ativa"],
+      "properties": {
+        "codigo": { "type": "string", "pattern": "^[A-Z0-9]{3,20}$" },
+        "nome": { "type": "string", "minLength": 1 },
+        "fusoHorario": { "type": "string", "minLength": 1, "description": "Nome IANA, ex.: America/Araguaina." },
+        "ativa": { "type": "boolean", "description": "false = o produto recusa toda requisição do tenant (401 NAO_AUTORIZADO)." }
+      }
+    },
+    "licenca": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "plano", "validaDe", "validaAte"],
+      "properties": {
+        "status": { "enum": ["Trial", "Ativa", "Suspensa", "Cancelada"] },
+        "plano": { "type": "string", "minLength": 1 },
+        "validaDe": { "type": "string", "format": "date-time" },
+        "validaAte": { "type": ["string", "null"], "format": "date-time", "description": "null = sem data de fim." }
+      }
+    },
+    "modulos": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(CRM|BOT)\\.[A-Z_]+$" },
+      "description": "Módulos ligados, já com as exceções (ModuloEmpresa) aplicadas."
+    },
+    "limites": {
+      "type": "object",
+      "propertyNames": { "pattern": "^Max[A-Za-z]+$" },
+      "additionalProperties": { "type": "integer", "minimum": 0 },
+      "description": "Limites da licença (do plano, com a sobrescrita da licença). Ex.: MaxUsuarios, MaxUnidades, MaxInstancias, MaxMensagensMes."
+    },
+    "parametros": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chave", "valor", "escoposPermitidos"],
+        "properties": {
+          "chave": { "type": "string", "pattern": "^[a-z]+(\\.[A-Za-z0-9]+)+$" },
+          "valor": { "description": "Valor resolvido, no tipo da definição (bool, int, decimal, string, enum ou json)." },
+          "escoposPermitidos": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "enum": ["Sistema", "Plano", "Tenant", "Unidade"], "description": "Nível Tenant = Empresa no Backoffice. O nome Empresa fica só dentro do Backoffice; nos contratos com os produtos vale Tenant, como tenant_id e /tenants/." }
+          }
+        }
+      }
+    },
+    "unidades": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "nome", "ativa"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "nome": { "type": "string", "minLength": 1 },
+          "ativa": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tarsys.com.br/contratos/eventos/ConfiguracaoTenantAlterada.v1.schema.json",
+  "title": "ConfiguracaoTenantAlterada v1",
+  "description": "Licença, módulos, limites, parâmetros, unidades ou dados da empresa mudaram (inclusive empresa desativada). O consumidor invalida o cache e relê a configuração. Um evento por produto licenciado. Emissor: Backoffice. Consumidor: CRM, TarsysBot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "version", "occurredAt", "tenantId", "produto", "alteradoEm"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "ConfiguracaoTenantAlterada" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "correlationId": { "type": "string" },
+    "produto": { "enum": ["CRM", "TARSYSBOT"] },
+    "alteradoEm": { "type": "string", "format": "date-time" }
+  }
+}

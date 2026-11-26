@@ -1,0 +1,89 @@
+# Contrato do token (login único)
+
+Decisões: [ADR-0002](../adr/0002-login-unico-com-identity-e-openiddict.md), [ADR-0003](../adr/0003-tela-de-login-separada-no-host-do-emissor.md), [ADR-0004](../adr/0004-token-curto-e-evento-acesso-revogado.md), [ADR-0005](../adr/0005-login-por-codigo-da-empresa-e-pessoa-separada-de-acesso.md), [ADR-0009](../adr/0009-client-credentials-entre-servicos.md), [ADR-0011](../adr/0011-modo-suporte-do-staff-com-claim-act.md). Contexto: [visão §7.4 a §7.6](../produto/visao-e-arquitetura.md).
+
+Este documento é o que o CRM, o Bot e os fronts podem assumir sobre o token. Mudança incompatível exige claim nova sem remover a antiga (Art. VII).
+
+## Emissor e chaves
+
+| Item | Valor |
+|---|---|
+| Emissor (`iss`) | `https://login.tarsys.com.br` (em desenvolvimento, `https://localhost:<porta>`) |
+| Descoberta | `/.well-known/openid-configuration` |
+| Chaves públicas | `/.well-known/jwks` |
+| Formato do access token | JWT assinado (RS256), **não criptografado** |
+| Validade do access token | `auth.tokenAcesso.minutos`, padrão 10 (5–15) |
+
+Rotação de chave: a chave nova é publicada no JWKS antes de ser usada. O produto busca o JWKS de novo quando recebe um `kid` desconhecido. **[Proposta]**
+
+## Claims do access token
+
+| Claim | Tipo | Sempre | Valor |
+|---|---|---|---|
+| `iss`, `iat`, `exp`, `jti` | padrão | sim | `iat` e `exp` em segundos inteiros |
+| `aud` | string | sim | `CRM`, `TARSYSBOT` ou `BACKOFFICE` |
+| `sub` | uuid | sim | `AcessoId`: o usuário do ponto de vista do produto |
+| `pessoa_id` | uuid | sim, para pessoas | `PessoaId` |
+| `tenant_id` | uuid | sim | `EmpresaId`, que é o `TenantId` dos produtos |
+| `name` | string | sim, para pessoas | Nome da pessoa |
+| `preferred_username` | string | sim, para pessoas | Nome de usuário na empresa |
+| `cargo` | string | sim, para pessoas | `Administrador`, `Gerente`, `Colaborador` ou `StaffTarsys` |
+| `unidades` | array de uuid, ou a string `"*"` | sim, para pessoas | Unidades do acesso. `"*"` = todas (Administrador e suporte) |
+| `amr` | array de string | sim, para pessoas | `["pwd"]` ou `["pwd","otp"]` |
+| `act` | objeto | só no modo suporte | `{ "sub": <AcessoId do staff>, "name": "...", "suporte_id": <SessaoSuporteId> }` (RFC 8693) |
+| `scope` | string | sim | Escopos concedidos, separados por espaço |
+
+Exemplo (access token de uma gerente no CRM):
+
+```json
+{
+  "iss": "https://login.tarsys.com.br",
+  "aud": "CRM",
+  "sub": "8a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "pessoa_id": "1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9",
+  "tenant_id": "5b0e1f8a-3c2d-4e5f-8a9b-1c2d3e4f5a6b",
+  "name": "Joana Souza",
+  "preferred_username": "joana",
+  "cargo": "Gerente",
+  "unidades": ["7c6b5a49-3827-4615-9e8d-7c6b5a493827"],
+  "amr": ["pwd", "otp"],
+  "scope": "openid crm",
+  "iat": 1797508800,
+  "exp": 1797509400,
+  "jti": "c0ffee00-0000-4000-8000-000000000001"
+}
+```
+
+Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Proposta]**
+
+## Clientes, audiências e escopos
+
+| Cliente | Tipo | Fluxo | `aud` | Escopos |
+|---|---|---|---|---|
+| `crm-web` | público | Authorization Code + PKCE | `CRM` | `openid crm offline_access` |
+| `bot-web` | público | Authorization Code + PKCE | `TARSYSBOT` | `openid bot offline_access` |
+| `backoffice-web` | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice offline_access` (só `StaffTarsys`) |
+| `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente) |
+| `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
+| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` |
+
+Nomes dos escopos dos produtos (`crm`, `bot`) e uso de `offline_access` para o refresh token: **[Proposta]**. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
+
+## O que o produto faz ao receber o token
+
+1. Valida assinatura (JWKS), `iss`, `aud` igual ao próprio produto e `exp`. Falha → 401 `NAO_AUTORIZADO`.
+2. Recusa se existir `AcessoRevogado` para o `sub` com `iat < revogadoEm` (comparação em segundos inteiros). → 401 `NAO_AUTORIZADO`.
+3. Recusa se a configuração da empresa traz `empresa.ativa = false`. → 401 `NAO_AUTORIZADO`.
+4. Aplica a licença pela configuração: cancelada bloqueia tudo; suspensa ou vencida deixa só leitura (ADR-0009 do CRM).
+5. Usa `tenant_id` como `TenantId` (filtro global), `cargo` e `unidades` para autorização. Nunca aceita tenant vindo de header, rota ou corpo.
+6. Cria ou atualiza o registro local do usuário (id = `sub`, nome = `name`). Com `act`, marca o usuário como suporte (nome "<name do act> (Suporte Tarsys)"), não conta para `MaxUsuarios` e grava o `act` em cada ação auditada.
+
+## Regras para os fronts
+
+- Renovar o token **só quando houve ação da pessoa** (clique, digitação, navegação) desde a última renovação. Renovar em segundo plano anula o tempo ocioso da sessão. **[Proposta]**
+- Sair = chamar `/connect/logout`. Isso encerra a sessão em `login.tarsys.com.br` e revoga os refresh tokens de todos os produtos abertos nela.
+- Recusa no authorize (produto não liberado ou licença cancelada) volta como `error=access_denied` (erro OAuth, não ProblemDetails). O front mostra a mensagem.
+
+## Desenvolvimento sem o Backoffice
+
+Até o Backoffice ficar pronto, os produtos podem aceitar um emissor de desenvolvimento que gera tokens **com este mesmo formato**. **[Proposta]** O emissor aceito é configuração do produto, nunca fixo no código.

@@ -1,0 +1,9 @@
+{
+  "eventId": "0b6f6a7e-6f1c-4b8e-9a11-2f0c9b1d0a11",
+  "eventType": "ConfiguracaoTenantAlterada",
+  "version": 1,
+  "occurredAt": "2026-12-05T09:00:00Z",
+  "tenantId": "5b0e1f8a-3c2d-4e5f-8a9b-1c2d3e4f5a6b",
+  "produto": "CRM",
+  "alteradoEm": "2026-12-05T09:00:00Z"
+}

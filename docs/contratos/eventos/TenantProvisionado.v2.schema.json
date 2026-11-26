@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tarsys.com.br/contratos/eventos/TenantProvisionado.v2.schema.json",
+  "title": "TenantProvisionado v2",
+  "description": "Um produto foi provisionado para uma empresa no Backoffice. O produto cria o tenant local com o id da empresa, as unidades e as listas padrão. Não cria usuário: usuários vêm do token. Um evento por produto. Emissor: Backoffice. Consumidor: CRM, TarsysBot. Substitui a v1 (bloco admin), descontinuada antes de ter consumidor.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "version", "occurredAt", "tenantId", "empresa", "licenca", "modulos", "unidades"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "TenantProvisionado" },
+    "version": { "const": 2 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "tenantId": { "type": "string", "format": "uuid", "description": "Id da empresa (= TenantId nos produtos)." },
+    "correlationId": { "type": "string" },
+    "empresa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "nome", "fusoHorario"],
+      "properties": {
+        "codigo": { "type": "string", "pattern": "^[A-Z0-9]{3,20}$" },
+        "nome": { "type": "string", "minLength": 1 },
+        "fusoHorario": { "type": "string", "minLength": 1, "description": "Nome IANA, ex.: America/Araguaina." }
+      }
+    },
+    "licenca": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["produto", "plano", "status", "validaDe", "validaAte"],
+      "properties": {
+        "produto": { "enum": ["CRM", "TARSYSBOT"] },
+        "plano": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["Trial", "Ativa"] },
+        "validaDe": { "type": "string", "format": "date-time" },
+        "validaAte": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "modulos": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(CRM|BOT)\\.[A-Z_]+$" }
+    },
+    "unidades": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "nome", "ativa"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "nome": { "type": "string", "minLength": 1 },
+          "ativa": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

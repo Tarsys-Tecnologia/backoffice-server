@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tarsys.com.br/contratos/eventos/AcessoRevogado.v1.schema.json",
+  "title": "AcessoRevogado v1",
+  "description": "As sessões de um acesso foram revogadas (desativação, alteração de cargo, unidades, produtos ou usuário, troca ou redefinição de senha). O produto recusa todo token desse acessoId (sub) com iat < revogadoEm, comparando em segundos inteiros. Vai para todos os produtos que o acesso tinha liberados. Empresa desativada não gera este evento (usa ConfiguracaoTenantAlterada). Emissor: Backoffice. Consumidor: CRM, TarsysBot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "version", "occurredAt", "tenantId", "acessoId", "revogadoEm", "motivo"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "AcessoRevogado" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "correlationId": { "type": "string" },
+    "acessoId": { "type": "string", "format": "uuid", "description": "= claim sub do token." },
+    "revogadoEm": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "description": "UTC truncado para o segundo, sem fração."
+    },
+    "motivo": { "enum": ["Desativado", "Alterado", "SenhaAlterada"] }
+  }
+}
