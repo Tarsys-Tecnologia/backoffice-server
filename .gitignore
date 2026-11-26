@@ -17,6 +17,7 @@ coverage/
 # Segredos e configuração local
 .env
 .env.*
+!.env.example
 appsettings.*.local.json
 *.pfx
 secrets.json

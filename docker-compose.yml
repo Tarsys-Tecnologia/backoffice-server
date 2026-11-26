@@ -1,0 +1,30 @@
+# Ambiente de DESENVOLVIMENTO do Backoffice (FR-027a). Não é o Compose da VPS.
+# Uso: copie .env.example para .env e rode `docker compose up -d`.
+services:
+  postgres:
+    image: postgres:18
+    container_name: backoffice-postgres
+    environment:
+      POSTGRES_DB: tarsys_backoffice
+      POSTGRES_USER: ${POSTGRES_USER:?defina no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    ports:
+      # 5433 no host para não colidir com um PostgreSQL instalado localmente na 5432.
+      - "5433:5432"
+    volumes:
+      - backoffice-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d tarsys_backoffice"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: backoffice-mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # caixa de entrada: http://localhost:8025
+
+volumes:
+  backoffice-pgdata:

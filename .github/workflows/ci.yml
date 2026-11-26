@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore Tarsys.Backoffice.sln
+
+      - name: Build (warnings como erro)
+        run: dotnet build Tarsys.Backoffice.sln --no-restore -warnaserror
+
+      - name: Formatação
+        run: dotnet format Tarsys.Backoffice.sln --no-restore --verify-no-changes
+
+      - name: Testes (Testcontainers usa o Docker do runner)
+        run: dotnet test --solution Tarsys.Backoffice.sln --no-build
