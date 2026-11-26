@@ -12,7 +12,7 @@ Criar a base do Backoffice sem nenhuma regra de login ou cadastro: solução .NE
 
 ## Technical Context
 
-**Language/Version**: C# / .NET 10 (LTS). SDK 10 ainda não instalado na máquina do Lucas ([R1](research.md#r1-versão-do-net)).
+**Language/Version**: C# / .NET 10 (LTS). SDK 10.0.404 instalado na máquina do Lucas em 2026-11-26 (runtime 10.0.15); fixado em `global.json` na T001 ([R1](research.md#r1-versão-do-net)).
 
 **Primary Dependencies**: ASP.NET Core (Controllers), EF Core + Npgsql, FluentValidation, Serilog, OpenTelemetry, MailKit, ASP.NET Core Data Protection. Identity e OpenIddict **não** entram na 001 (só na 003). Lista completa de pacotes para aprovação: seção *Pacotes NuGet* abaixo.
 

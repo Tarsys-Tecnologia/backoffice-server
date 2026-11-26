@@ -6,7 +6,7 @@ Guia para validar a feature de ponta a ponta. Detalhes de dados em [data-model.m
 
 | Item | Versão | Observação |
 |---|---|---|
-| SDK do .NET | 10.x | Na máquina do Lucas hoje há só 8 e 9: instalar o 10 antes |
+| SDK do .NET | 10.0.404 (fixado no `global.json`) | Instalado na máquina do Lucas em 2026-11-26 |
 | Docker | 29.x (já instalado) | Testcontainers e Compose de desenvolvimento |
 | Git Bash | — | Scripts do Spec Kit |
 

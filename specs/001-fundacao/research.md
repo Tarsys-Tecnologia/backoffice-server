@@ -6,7 +6,7 @@ Decisões técnicas do plano. Cada uma: **Decisão**, **Motivo**, **Alternativas
 
 - **Decisão:** .NET 10 (LTS), como no CRM. **[Lucas, stack da constituição]**
 - **Motivo:** LTS vigente; mesma versão dos três projetos.
-- **Pendência:** a máquina do Lucas tem os SDKs 8.0.121 e 9.0.306, **não o 10**. Instalar o SDK do .NET 10 antes de implementar (quickstart).
+- **Instalado:** SDK 10.0.404 (runtime 10.0.15) em 2026-11-26, ao lado do 8.0.121 e do 9.0.306. O `global.json` fixa o 10.0.404 com `rollForward: latestPatch` (T001).
 - **Alternativas:** .NET 9 (STS, suporte termina antes); .NET 8 (LTS mais antigo, sem as melhorias de OpenAPI nativo).
 
 ## R2. Estrutura da solução
