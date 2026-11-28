@@ -7,6 +7,7 @@ using Npgsql;
 using Serilog.Core;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
+using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 
@@ -25,6 +26,13 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     public string ConnectionString => _postgres.GetConnectionString();
 
     public CapturaDeLogs Logs { get; } = new();
+
+    public ReceptorWebhookFalso Receptor { get; } = new();
+
+    /// <summary>Destino de webhook configurado no worker que roda em segundo plano nos testes.</summary>
+    public const string DestinoTeste = "TESTE";
+
+    public const string SegredoTeste = "segredo-webhook-de-teste-nao-usar-em-producao";
 
     public async ValueTask InitializeAsync()
     {
@@ -46,9 +54,13 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         builder.UseEnvironment("Testes");
         builder.UseSetting("ConnectionStrings:Backoffice", ConnectionString);
+        builder.UseSetting("Outbox:IntervaloSegundos", "1");
+        builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Url", "https://receptor-teste.local/webhooks");
+        builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Segredo", SegredoTeste);
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<ILogEventSink>(Logs);
+            services.AddHttpClient<EntregadorWebhook>().ConfigurePrimaryHttpMessageHandler(() => Receptor);
             services.AdicionarContexto<ExemploDbContext>(ExemploDbContext.Esquema);
             services.AddScoped<ContextoDeModulo>(sp => sp.GetRequiredService<ExemploDbContext>());
             services.AddScoped<ICommandHandler<CriarExemploCommand, Guid>, CriarExemploHandler>();

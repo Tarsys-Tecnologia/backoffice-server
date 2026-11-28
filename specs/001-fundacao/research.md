@@ -55,7 +55,7 @@ tests/
 - **Decisão:** **[Lucas: trava + teste com dois workers; Proposta: mecanismo]**
   - `OutboxMensagem` com `Tipo` (`Webhook` ou `Email`), `Status` (`Pendente | Entregue | Falhou`), `Tentativas`, `ProximaTentativaEm`, `BloqueadoAte`, `BloqueadoPor`.
   - O worker (`BackgroundService`, a cada 5 s **[Builder]**) **reserva** um lote numa transação curta: `UPDATE ... SET BloqueadoAte = now() + 1 min, BloqueadoPor = <instância> WHERE Id IN (SELECT Id ... WHERE Status = 'Pendente' AND ProximaTentativaEm <= now() AND (BloqueadoAte IS NULL OR BloqueadoAte < now()) ORDER BY CriadoEm LIMIT 20 FOR UPDATE SKIP LOCKED) RETURNING ...`. Entrega **fora** da transação e depois grava o resultado. Se a instância morrer no meio, a reserva vence em 1 min e outra instância pega (entrega "pelo menos uma vez"; o receptor é idempotente).
-  - Retentativa, timeout de 10 s e regra de `Falhou`: as do [transporte do CRM](<../../../../Tarsys CRM/crm-server/docs/contratos/webhooks.md>) (FR-011).
+  - Retentativa: 1ª tentativa + 5 retentativas (1 min, 5 min, 15 min, 1 h, 6 h); a 6ª falha vira `Falhou` (interpretação do "depois da 5ª falha" do CRM, contando as retentativas — confirmar com o CRM). Timeout de 10 s e regra de `Falhou` em 4xx: as do [transporte do CRM](<../../../../Tarsys CRM/crm-server/docs/contratos/webhooks.md>) (FR-011).
 - **Motivo:** `FOR UPDATE SKIP LOCKED` é o jeito padrão no Postgres de dividir fila entre consumidores sem duplicar; a reserva com prazo evita segurar transação durante a chamada HTTP de até 10 s.
 - **Alternativas:** `pg_advisory_lock` global (só uma instância trabalha; simples, mas sem paralelismo e com risco de lock órfão); broker (RabbitMQ) — infraestrutura nova, fora do escopo (ADR-0006 do CRM).
 

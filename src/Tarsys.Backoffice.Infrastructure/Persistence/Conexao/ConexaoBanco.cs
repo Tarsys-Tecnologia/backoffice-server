@@ -30,7 +30,8 @@ public sealed class UnidadeDeTrabalho(ConexaoBanco conexao, IServiceProvider ser
 {
     private DbTransaction? _transacao;
 
-    private IEnumerable<DbContext> Contextos => services.GetServices<ContextoDeModulo>();
+    private IEnumerable<DbContext> Contextos =>
+        services.GetServices<ContextoDeModulo>().Cast<DbContext>().Append(services.GetRequiredService<ComumDbContext>());
 
     public async Task IniciarAsync(CancellationToken ct)
     {

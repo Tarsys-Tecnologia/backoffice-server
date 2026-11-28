@@ -98,23 +98,29 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T032 [P] [US2] Unitário: assinatura HMAC-SHA256 sobre `timestamp + "." + corpo`, igual à do transporte do CRM, em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AssinaturaWebhookTests.cs` — FR-011, research R7
-- [ ] T033 [P] [US2] Unitário: política de retentativa (1 min, 5 min, 15 min, 1 h, 6 h; 4xx exceto 408/429 → `Falhou`; 5ª falha → `Falhou`) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/PoliticaRetentativaTests.cs` — FR-011
-- [ ] T034 [P] [US2] Integração: command grava evento na outbox e o worker entrega com os 5 headers e assinatura válida em < 10 s em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/EntregaWebhookTests.cs` — cenário US2-1, SC-001
-- [ ] T035 [P] [US2] Integração: command que falha depois de gravar evento → nada na outbox — cenário US2-2
-- [ ] T036 [P] [US2] Integração: receptor 5xx/timeout → retentativas; ao voltar, entrega; 4xx → `Falhou` com log de erro (sem conteúdo) e métrica `backoffice.outbox.falhou` — cenários US2-3, US2-4, SC-002, FR-011a
-- [ ] T037 [P] [US2] Integração: dois workers no mesmo banco entregam cada evento uma vez; reserva vencida é retomada por outra instância em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/TravaEntreInstanciasTests.cs` — cenário US2-5, FR-012
-- [ ] T038 [P] [US2] Integração: destino não configurado mantém `Pendente` com log de aviso — edge case
-- [ ] T039 [P] [US2] Integração: limpeza apaga `Entregue` com mais de 30 dias, mantém `Falhou`, os recentes e **não toca `comum.Auditoria`** (FR-012b) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/LimpezaOutboxTests.cs` — FR-012a
+- [X] T032 [P] [US2] Unitário: assinatura HMAC-SHA256 sobre `timestamp + "." + corpo`, igual à do transporte do CRM, em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/AssinaturaWebhookTests.cs` — FR-011, research R7
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.UnitTests` → CS0234 `Infrastructure.Outbox` inexistente. Vetor HMAC calculado fora do .NET (Node).
+- [X] T033 [P] [US2] Unitário: política de retentativa (1 min, 5 min, 15 min, 1 h, 6 h; 4xx exceto 408/429 → `Falhou`; 5ª falha → `Falhou`) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Infrastructure/PoliticaRetentativaTests.cs` — FR-011
+  > Interpretação registrada: 1ª tentativa + 5 retentativas (1 min, 5 min, 15 min, 1 h, 6 h); a 6ª falha vira `Falhou`. O texto do CRM ("depois da 5ª falha") conta só as retentativas — confirmar com o CRM.
+- [X] T034 [P] [US2] Integração: command grava evento na outbox e o worker entrega com os 5 headers e assinatura válida em < 10 s em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/EntregaWebhookTests.cs` — cenário US2-1, SC-001
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.IntegrationTests` → CS0246 `IOutbox`/`ProcessadorOutbox` inexistentes. O receptor de teste é um `HttpMessageHandler` em memória (sem porta de rede).
+- [X] T035 [P] [US2] Integração: command que falha depois de gravar evento → nada na outbox — cenário US2-2
+- [X] T036 [P] [US2] Integração: receptor 5xx/timeout → retentativas; ao voltar, entrega; 4xx → `Falhou` com log de erro (sem conteúdo) e métrica `backoffice.outbox.falhou` — cenários US2-3, US2-4, SC-002, FR-011a
+- [X] T037 [P] [US2] Integração: dois workers no mesmo banco entregam cada evento uma vez; reserva vencida é retomada por outra instância em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/TravaEntreInstanciasTests.cs` — cenário US2-5, FR-012
+  > Evidência red: sem `FOR UPDATE SKIP LOCKED` e sem o filtro da reserva → `Expected n to be 1, but found 2` (eventos entregues em dobro). Restaurado → verde.
+- [X] T038 [P] [US2] Integração: destino não configurado mantém `Pendente` com log de aviso — edge case
+- [X] T039 [P] [US2] Integração: limpeza apaga `Entregue` com mais de 30 dias, mantém `Falhou`, os recentes e **não toca `comum.Auditoria`** (FR-012b) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/LimpezaOutboxTests.cs` — FR-012a
 
 ### Implementação
 
-- [ ] T040 [US2] `OutboxWriter` (`IOutbox.Gravar`) adicionando `OutboxMensagem` ao contexto do caso de uso, conforme data-model.md (`OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.ProximaTentativaEm`) em `src/Tarsys.Backoffice.Infrastructure/Outbox/` — FR-010
-- [ ] T041 [US2] `ReservaOutbox` com `FOR UPDATE SKIP LOCKED` e prazo de 1 min (`OutboxMensagem.BloqueadoAte`, `.BloqueadoPor`) — FR-012, research R6
-- [ ] T042 [US2] `AssinaturaWebhook` e `HttpClient` tipado com timeout de 10 s; destinos e segredos por configuração/secret (aceitando 2 segredos) — FR-011, FR-013
-- [ ] T043 [US2] `OutboxWorker` (`BackgroundService`): reserva, entrega, aplica a política e grava conforme data-model.md `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.UltimoErro` (sem conteúdo) e `OutboxMensagem.ProcessadoEm` — FR-011
-- [ ] T044 [US2] Log de erro e `Meter` `Tarsys.Backoffice` com o instrumento `backoffice.outbox.falhou`; OpenTelemetry (traces ASP.NET Core, HttpClient, Npgsql; OTLP só se configurado) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` — FR-011a, FR-023
-- [ ] T045 [US2] `LimpezaOutbox` diária com `Outbox:RetencaoEntreguesDias` (padrão 30), em lotes de 1.000 — FR-012a, research R13
+- [X] T040 [US2] `OutboxWriter` (`IOutbox.Gravar`) adicionando `OutboxMensagem` ao contexto do caso de uso, conforme data-model.md (`OutboxMensagem.Tipo`, `OutboxMensagem.Destino`, `OutboxMensagem.EventType`, `OutboxMensagem.Versao`, `OutboxMensagem.EmpresaId`, `OutboxMensagem.Conteudo`, `OutboxMensagem.CorrelationId`, `OutboxMensagem.CriadoEm`, `OutboxMensagem.Status`, `OutboxMensagem.ProximaTentativaEm`) em `src/Tarsys.Backoffice.Infrastructure/Outbox/` — FR-010
+- [X] T041 [US2] `ReservaOutbox` com `FOR UPDATE SKIP LOCKED` e prazo de 1 min (`OutboxMensagem.BloqueadoAte`, `.BloqueadoPor`) — FR-012, research R6
+- [X] T042 [US2] `AssinaturaWebhook` e `HttpClient` tipado com timeout de 10 s; destinos e segredos por configuração/secret (aceitando 2 segredos) — FR-011, FR-013
+- [X] T043 [US2] `OutboxWorker` (`BackgroundService`): reserva, entrega, aplica a política e grava conforme data-model.md `OutboxMensagem.Status`, `OutboxMensagem.Tentativas`, `OutboxMensagem.ProximaTentativaEm`, `OutboxMensagem.UltimoErro` (sem conteúdo) e `OutboxMensagem.ProcessadoEm` — FR-011
+  > Nota: `OutboxWorker` e `LimpezaOutboxWorker` (BackgroundService) ficam na API, porque a Infrastructure não tem o pacote de hosting aprovado; a lógica (`ProcessadorOutbox`, `LimpezaOutbox`) fica na Infrastructure.
+- [X] T044 [US2] Log de erro e `Meter` `Tarsys.Backoffice` com o instrumento `backoffice.outbox.falhou`; OpenTelemetry (traces ASP.NET Core, HttpClient, Npgsql; OTLP só se configurado) em `src/Tarsys.Backoffice.Infrastructure/Observabilidade/` — FR-011a, FR-023
+  > Nota: contador `backoffice.outbox.falhou` (meter `Tarsys.Backoffice`) com tags tipo/destino; OTLP só com `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- [X] T045 [US2] `LimpezaOutbox` diária com `Outbox:RetencaoEntreguesDias` (padrão 30), em lotes de 1.000 — FR-012a, research R13
 
 **Checkpoint**: T032–T039 verdes. SC-001 e SC-002 demonstráveis.
 

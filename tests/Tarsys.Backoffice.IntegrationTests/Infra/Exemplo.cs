@@ -41,9 +41,9 @@ public sealed class ExemploDbContext(DbContextOptions<ExemploDbContext> options)
         """;
 }
 
-public sealed record CriarExemploCommand(string Nome, string? Segredo = null) : ICommand<Guid>;
+public sealed record CriarExemploCommand(string Nome, string? Segredo = null, string? DestinoEvento = null) : ICommand<Guid>;
 
-public sealed record FalharExemploCommand(string Nome) : ICommand<Guid>;
+public sealed record FalharExemploCommand(string Nome, string? DestinoEvento = null) : ICommand<Guid>;
 
 public sealed record ObterExemploQuery(Guid Id) : IQuery<ExemploResponse>;
 
@@ -54,21 +54,31 @@ public sealed class CriarExemploValidator : AbstractValidator<CriarExemploComman
     public CriarExemploValidator() => RuleFor(x => x.Nome).NotEmpty().MaximumLength(100);
 }
 
-public sealed class CriarExemploHandler(ExemploDbContext contexto) : ICommandHandler<CriarExemploCommand, Guid>
+public sealed class CriarExemploHandler(ExemploDbContext contexto, IOutbox outbox) : ICommandHandler<CriarExemploCommand, Guid>
 {
     public Task<Result<Guid>> Handle(CriarExemploCommand command, CancellationToken ct)
     {
         var entidade = new ExemploEntidade { Nome = command.Nome, Segredo = command.Segredo };
         contexto.Exemplos.Add(entidade);
+        if (command.DestinoEvento is not null)
+        {
+            outbox.Gravar(new EventoIntegracao("ExemploCriado", 1, null, command.DestinoEvento, new { exemploId = entidade.Id, nome = entidade.Nome }));
+        }
+
         return Task.FromResult(Result<Guid>.Success(entidade.Id));
     }
 }
 
-public sealed class FalharExemploHandler(ExemploDbContext contexto) : ICommandHandler<FalharExemploCommand, Guid>
+public sealed class FalharExemploHandler(ExemploDbContext contexto, IOutbox outbox) : ICommandHandler<FalharExemploCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(FalharExemploCommand command, CancellationToken ct)
     {
         contexto.Exemplos.Add(new ExemploEntidade { Nome = command.Nome });
+        if (command.DestinoEvento is not null)
+        {
+            outbox.Gravar(new EventoIntegracao("ExemploCriado", 1, null, command.DestinoEvento, new { nome = command.Nome }));
+        }
+
         await contexto.SaveChangesAsync(ct);
         throw new InvalidOperationException("Falha proposital do teste depois de gravar.");
     }
@@ -86,7 +96,7 @@ public sealed class ObterExemploHandler(ExemploDbContext contexto) : IQueryHandl
     }
 }
 
-public sealed record CriarExemploRequest(string Nome, string? Segredo);
+public sealed record CriarExemploRequest(string Nome, string? Segredo, string? DestinoEvento);
 
 [ApiController]
 [Route("api/v1/exemplos")]
@@ -94,11 +104,11 @@ public sealed class ExemploController(IDispatcher dispatcher) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Criar(CriarExemploRequest request, CancellationToken ct) =>
-        this.ToCreated(await dispatcher.Send(new CriarExemploCommand(request.Nome, request.Segredo), ct), id => $"/api/v1/exemplos/{id}");
+        this.ToCreated(await dispatcher.Send(new CriarExemploCommand(request.Nome, request.Segredo, request.DestinoEvento), ct), id => $"/api/v1/exemplos/{id}");
 
     [HttpPost("falhar")]
     public async Task<IActionResult> Falhar(CriarExemploRequest request, CancellationToken ct) =>
-        this.ToHttp(await dispatcher.Send(new FalharExemploCommand(request.Nome), ct));
+        this.ToHttp(await dispatcher.Send(new FalharExemploCommand(request.Nome, request.DestinoEvento), ct));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Obter(Guid id, CancellationToken ct) =>

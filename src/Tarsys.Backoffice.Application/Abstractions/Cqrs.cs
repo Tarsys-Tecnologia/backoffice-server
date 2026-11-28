@@ -68,3 +68,15 @@ public interface ICorrelacao
 {
     string Id { get; }
 }
+
+/// <summary>
+/// Evento para outro sistema. <see cref="Dados"/> vira o corpo do evento, no mesmo nível do envelope
+/// (<c>eventId</c>, <c>eventType</c>, <c>version</c>, <c>occurredAt</c>, <c>tenantId</c>, <c>correlationId</c>), como no CRM.
+/// </summary>
+public sealed record EventoIntegracao(string EventType, int Versao, Guid? EmpresaId, string Destino, object Dados);
+
+/// <summary>Grava eventos na outbox, na transação do command (FR-010). A entrega é do worker.</summary>
+public interface IOutbox
+{
+    void Gravar(EventoIntegracao evento);
+}

@@ -1,13 +1,20 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Formatting.Compact;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Middlewares;
+using Tarsys.Backoffice.Api.Workers;
 using Tarsys.Backoffice.Application;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
+using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
@@ -41,6 +48,23 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICorrelacao, CorrelacaoDoRequest>();
 builder.Services.AddApplication();
 builder.Services.AddInfraestrutura(connectionString);
+
+// Outbox: destinos e segredos por configuração/secret de ambiente (FR-013); worker e limpeza em segundo plano.
+builder.Services.Configure<OutboxOpcoes>(builder.Configuration.GetSection("Outbox"));
+builder.Services.AddHttpClient<EntregadorWebhook>(http => http.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<LimpezaOutboxWorker>();
+
+// OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.
+// Exporta por OTLP só se OTEL_EXPORTER_OTLP_ENDPOINT estiver configurado.
+var otel = builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("tarsys-backoffice"))
+    .WithTracing(t => t.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddNpgsql())
+    .WithMetrics(m => m.AddMeter(MetricasOutbox.NomeMeter));
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+{
+    otel.UseOtlpExporter();
+}
 
 var app = builder.Build();
 

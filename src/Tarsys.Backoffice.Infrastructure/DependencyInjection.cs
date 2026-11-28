@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Infrastructure.Observabilidade;
+using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
@@ -36,6 +37,11 @@ public static class DependencyInjection
         services.TryAddScoped<IUsuarioAtual, UsuarioSistema>();
         services.TryAddScoped<ICorrelacao, CorrelacaoDeJob>();
         services.AddScoped<AuditoriaInterceptor>();
+
+        services.AddScoped<IOutbox, OutboxWriter>();
+        services.AddScoped<ProcessadorOutbox>();
+        services.AddScoped<LimpezaOutbox>();
+        services.AddSingleton<MetricasOutbox>();
         return services;
     }
 
