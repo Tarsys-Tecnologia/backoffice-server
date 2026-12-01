@@ -42,6 +42,12 @@ builder.Services.AddControllers()
         return new ObjectResult(problema) { StatusCode = problema.Status, ContentTypes = { "application/problem+json" } };
     });
 builder.Services.AddProblemDetails();
+
+// Saúde (FR-022, contracts/health.openapi.yaml): /health sem dependências; /health/ready com o banco.
+builder.Services.AddHealthChecks().AddDbContextCheck<ComumDbContext>("banco", tags: [Saude.TagPronto]);
+
+// OpenAPI nativo, servido só fora de produção (FR-027, research R12).
+builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<ExcecaoGlobal>();
 
 var connectionString = builder.Configuration.GetConnectionString("Backoffice")
@@ -82,9 +88,18 @@ app.UseMiddleware<CorrelacaoMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testes"))
+var aplicarMigracoes = app.Configuration.GetValue(
+    "Banco:AplicarMigracoesAoIniciar", app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testes"));
+if (aplicarMigracoes)
 {
     await AplicarMigracoesAsync(app).ConfigureAwait(false);
+}
+
+app.MapHealthChecks("/health", Saude.Opcoes(app.Environment, _ => false));
+app.MapHealthChecks("/health/ready", Saude.Opcoes(app.Environment, c => c.Tags.Contains(Saude.TagPronto)));
+if (!app.Environment.IsProduction())
+{
+    app.MapOpenApi();
 }
 
 app.MapControllers();

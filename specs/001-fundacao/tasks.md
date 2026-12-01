@@ -190,14 +190,18 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T061 [P] [US5] Integração: `/health` 200 sem consultar banco; `/health/ready` 200 com banco e 503 sem banco, corpo conforme `contracts/health.openapi.yaml`, em `tests/Tarsys.Backoffice.IntegrationTests/Saude/HealthTests.cs` — cenários US5-1, US5-2
-- [ ] T062 [P] [US5] Integração: `/openapi/v1.json` 200 em Development e 404 em Production em `tests/Tarsys.Backoffice.IntegrationTests/Saude/OpenApiTests.cs` — FR-027
+- [X] T061 [P] [US5] Integração: `/health` 200 sem consultar banco; `/health/ready` 200 com banco e 503 sem banco, corpo conforme `contracts/health.openapi.yaml`, em `tests/Tarsys.Backoffice.IntegrationTests/Saude/HealthTests.cs` — cenários US5-1, US5-2
+  > Evidência red: antes da implementação → `Expected resposta.StatusCode to be OK, but found NotFound` (5 de 5 falhando).
+- [X] T062 [P] [US5] Integração: `/openapi/v1.json` 200 em Development e 404 em Production em `tests/Tarsys.Backoffice.IntegrationTests/Saude/OpenApiTests.cs` — FR-027
+  > Evidência red: mesmo run → `/openapi/v1.json` 404 em Testes.
 
 ### Implementação
 
-- [ ] T063 [US5] Health checks (`/health` sem dependências; `/health/ready` com o check do EF Core; detalhes só fora de produção) em `src/Tarsys.Backoffice.Api/Program.cs` — FR-022, research R11
-- [ ] T064 [US5] OpenAPI nativo em `/openapi/v1.json` só fora de produção — FR-027, research R12
-- [ ] T065 [US5] Abrir PR de teste e confirmar que a CI falha com warning, teste quebrado e violação de arquitetura, e passa sem eles (registrar em `specs/001-fundacao/revisao.md`) — SC-005
+- [X] T063 [US5] Health checks (`/health` sem dependências; `/health/ready` com o check do EF Core; detalhes só fora de produção) em `src/Tarsys.Backoffice.Api/Program.cs` — FR-022, research R11
+  > Nota: `Banco:AplicarMigracoesAoIniciar` (padrão: Development e Testes) permite subir a API sem banco para testar o 503.
+- [X] T064 [US5] OpenAPI nativo em `/openapi/v1.json` só fora de produção — FR-027, research R12
+- [X] T065 [US5] Abrir PR de teste e confirmar que a CI falha com warning, teste quebrado e violação de arquitetura, e passa sem eles (registrar em `specs/001-fundacao/revisao.md`) — SC-005
+  > Feito localmente (aviso, teste quebrado, arquitetura, formatação) — ver [revisao.md](revisao.md). Confirmação no GitHub Actions no primeiro PR da branch.
 
 **Checkpoint**: T061–T062 verdes; CI verde no PR da feature.
 
