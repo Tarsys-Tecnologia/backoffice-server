@@ -9,6 +9,7 @@ using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
 using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
+using Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
 using Testcontainers.PostgreSql;
 
 namespace Tarsys.Backoffice.IntegrationTests.Infra;
@@ -26,6 +27,9 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     public string ConnectionString => _postgres.GetConnectionString();
 
     public CapturaDeLogs Logs { get; } = new();
+
+    /// <summary>Chave provisória do staff usada nos testes (32+ caracteres).</summary>
+    public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
 
     public Mailpit Mailpit { get; } = new();
 
@@ -62,6 +66,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseEnvironment("Testes");
         builder.UseSetting("ConnectionStrings:Backoffice", ConnectionString);
         builder.UseSetting("Outbox:IntervaloSegundos", "1");
+        builder.UseSetting("Staff:ChaveProvisoria", ChaveStaffTeste);
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");
@@ -82,6 +87,10 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddScoped<ICommandHandler<FalharExemploCommand, Guid>, FalharExemploHandler>();
             services.AddScoped<IQueryHandler<ObterExemploQuery, ExemploResponse>, ObterExemploHandler>();
             services.AddScoped<IValidator<CriarExemploCommand>, CriarExemploValidator>();
+            services.AddScoped<ICommandHandler<CriarUnicoCommand, Guid>, CriarUnicoHandler>();
+            services.AddScoped<IQueryHandler<QuemSouEuQuery, string>, QuemSouEuHandler>();
+            services.AddSingleton(new TraducaoUnicidade.Registro(ExemploDbContext.IndiceUnico,
+                new Tarsys.Backoffice.Domain.Abstractions.Error(Tarsys.Backoffice.Domain.Abstractions.Error.Codigos.Conflito, "Código já usado.")));
             services.AddControllers().AddApplicationPart(typeof(ExemploController).Assembly);
         });
     }

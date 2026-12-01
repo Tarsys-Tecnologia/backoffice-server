@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Gestao.Empresas;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
+using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Observabilidade;
 using Tarsys.Backoffice.Infrastructure.Outbox;
@@ -11,6 +13,7 @@ using Tarsys.Backoffice.Infrastructure.Parametros;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
+using Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Configurations;
 using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
 using Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
 using Tarsys.Backoffice.Infrastructure.Seguranca;
@@ -26,6 +29,11 @@ public static class DependencyInjection
 
         services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
         services.AddScoped<ConexaoBanco>();
+        services.AddSingleton<TraducaoUnicidade>();
+        services.AddSingleton(new TraducaoUnicidade.Registro(EmpresaConfiguration.IndiceCodigo,
+            new Error(Error.Codigos.CodigoEmpresaDuplicado, "Já existe uma empresa com este código.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(UnidadeConfiguration.IndiceNome,
+            new Error(Error.Codigos.Conflito, "Já existe uma unidade com este nome nesta empresa.")));
         services.AddScoped<UnidadeDeTrabalho>();
         services.AddScoped<IUnidadeDeTrabalho>(sp => sp.GetRequiredService<UnidadeDeTrabalho>());
 
@@ -43,6 +51,7 @@ public static class DependencyInjection
 
         services.AddScoped<IParametros, Parametros.Parametros>();
         services.AddScoped<IParametroRepositorio, ParametroRepositorio>();
+        services.AddScoped<IEmpresaRepositorio, EmpresaRepositorio>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());

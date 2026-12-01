@@ -85,7 +85,10 @@ public sealed class TransacaoComportamento<TRequest, TResult>(IUnidadeDeTrabalho
 
         if (resultado.IsSuccess)
         {
-            await unidadeDeTrabalho.ConfirmarAsync(ct).ConfigureAwait(false);
+            if (await unidadeDeTrabalho.ConfirmarAsync(ct).ConfigureAwait(false) is { } erro)
+            {
+                return erro;
+            }
         }
         else
         {

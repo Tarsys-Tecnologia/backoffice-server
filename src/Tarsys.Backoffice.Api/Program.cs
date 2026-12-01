@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,7 @@ using Serilog;
 using Serilog.Formatting.Compact;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Middlewares;
+using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Api.Workers;
 using Tarsys.Backoffice.Application;
 using Tarsys.Backoffice.Application.Abstractions;
@@ -54,6 +56,15 @@ var connectionString = builder.Configuration.GetConnectionString("Backoffice")
     ?? throw new InvalidOperationException("Defina ConnectionStrings:Backoffice (User Secrets em desenvolvimento).");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICorrelacao, CorrelacaoDoRequest>();
+// Acesso do staff (spec 002, research R7/R8): chave provisória até a 003; política Staff exige o cargo.
+builder.Services.Configure<StaffOpcoes>(builder.Configuration.GetSection("Staff"));
+builder.Services.Configure<CorsOpcoes>(builder.Configuration.GetSection("Cors"));
+builder.Services.AddAuthentication(AcessoStaff.Esquema)
+    .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AcessoStaff.Politica, p => p.RequireClaim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff));
+builder.Services.AddScoped<IUsuarioAtual, UsuarioDoRequest>();
+
 builder.Services.AddApplication();
 builder.Services.AddInfraestrutura(connectionString);
 
@@ -87,6 +98,8 @@ var app = builder.Build();
 app.UseMiddleware<CorrelacaoMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
+app.UseAuthentication();
+app.UseAuthorization();
 
 var aplicarMigracoes = app.Configuration.GetValue(
     "Banco:AplicarMigracoesAoIniciar", app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testes"));

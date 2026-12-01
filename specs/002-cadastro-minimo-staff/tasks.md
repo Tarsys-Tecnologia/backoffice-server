@@ -12,8 +12,8 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ## Phase 1: Setup
 
-- [ ] T001 Opções `StaffOpcoes` (`ChaveProvisoria`) e `CorsOpcoes` (`Origens`) ligadas às seções `Staff` e `Cors` em `src/Tarsys.Backoffice.Api/Seguranca/`; `Staff:ChaveProvisoria` de teste na `BackofficeFactory` (32+ caracteres) — research R7, R10
-- [ ] T002 [P] Atualizar `specs/002-cadastro-minimo-staff/quickstart.md` e o `README.md` com o User Secret da chave do staff
+- [X] T001 Opções `StaffOpcoes` (`ChaveProvisoria`) e `CorsOpcoes` (`Origens`) ligadas às seções `Staff` e `Cors` em `src/Tarsys.Backoffice.Api/Seguranca/`; `Staff:ChaveProvisoria` de teste na `BackofficeFactory` (32+ caracteres) — research R7, R10
+- [X] T002 [P] Atualizar `specs/002-cadastro-minimo-staff/quickstart.md` e o `README.md` com o User Secret da chave do staff
 
 ---
 
@@ -21,18 +21,24 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes primeiro
 
-- [ ] T003 [P] Integração: duas transações gravando a mesma chave única → a segunda recebe o `Error` traduzido pelo nome do índice, sem exceção, em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/UnicidadeTests.cs` — research R2
-- [ ] T004 [P] [US5] Integração: em Testes, `X-Chave-Staff` certa → 200 num endpoint de teste com `[AdministrativeAccess]`; errada, curta ou ausente → 401 `NAO_AUTORIZADO` (ProblemDetails) em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/ChaveStaffTests.cs` — US5-1, US5-2
-- [ ] T005 [P] [US5] Integração: em Production (`WithWebHostBuilder` + `UseEnvironment("Production")`), a chave certa → 401 — US5-3, SC-003
-- [ ] T006 [P] [US5] Integração: auditoria de um command feito com a chave registra `UsuarioNome = "staff (chave provisória)"` — US5-1
-- [ ] T007 [P] Arquitetura: todo controller em `Tarsys.Backoffice.Api.Controllers.Gestao` tem `[AdministrativeAccess]` em `tests/Tarsys.Backoffice.ArchitectureTests/AcessoAdministrativoTests.cs` — Art. II, research R8
+- [X] T003 [P] Integração: duas transações gravando a mesma chave única → a segunda recebe o `Error` traduzido pelo nome do índice, sem exceção, em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/UnicidadeTests.cs` — research R2
+  > Evidência red: com a tradução desligada → `Expected r.StatusCode to be Conflict, but found InternalServerError` nas 7 recusadas. Verde depois de T008.
+- [X] T004 [P] [US5] Integração: em Testes, `X-Chave-Staff` certa → 200 num endpoint de teste com `[AdministrativeAccess]`; errada, curta ou ausente → 401 `NAO_AUTORIZADO` (ProblemDetails) em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/ChaveStaffTests.cs` — US5-1, US5-2
+  > Evidência red: `dotnet build` → CS0234 `Api.Seguranca` / CS0246 `AdministrativeAccess` inexistentes.
+- [X] T005 [P] [US5] Integração: em Production (`WithWebHostBuilder` + `UseEnvironment("Production")`), a chave certa → 401 — US5-3, SC-003
+  > Evidência red: com `Production` na lista de ambientes → `Expected 401, but found 200`. Restaurado → verde.
+- [X] T006 [P] [US5] Integração: auditoria de um command feito com a chave registra `UsuarioNome = "staff (chave provisória)"` — US5-1
+- [X] T007 [P] Arquitetura: todo controller em `Tarsys.Backoffice.Api.Controllers.Gestao` tem `[AdministrativeAccess]` em `tests/Tarsys.Backoffice.ArchitectureTests/AcessoAdministrativoTests.cs` — Art. II, research R8
+  > Nota: ainda sem controllers em `Controllers/Gestao` (entram na US1); a regra passa a valer a partir de T027.
 
 ### Implementação
 
-- [ ] T008 `IUnidadeDeTrabalho.ConfirmarAsync` devolve `Error?`; `UnidadeDeTrabalho` traduz `PostgresException` `23505` pelo nome do índice (`IX_Empresa_Codigo` → `CODIGO_EMPRESA_DUPLICADO`, `IX_Licenca_Vigente` e `IX_Unidade_EmpresaId_NomeNormalizado` → `CONFLITO`) e desfaz a transação; `TransacaoComportamento` devolve a falha — research R2
-- [ ] T009 [US5] `ChaveStaffHandler` (esquema `ChaveStaff`; aceita só em Development/Testes/Staging; `FixedTimeEquals`; chave < 32 caracteres = desligado), política `Staff` (cargo `StaffTarsys`), resposta 401 em ProblemDetails, `AdministrativeAccessAttribute` em `src/Tarsys.Backoffice.Api/Seguranca/` — research R7, R8, FR-014
-- [ ] T010 [US5] `UsuarioDoRequest` (`IUsuarioAtual` na API, lê `sub`/`name`/`tenant_id` das claims; sem usuário → `sistema`) substituindo o `UsuarioSistema` no request — research R7
-- [ ] T011 [US5] Atualizar `docs/front/00-referencia-comum.md`: header `X-Chave-Staff` (só desenvolvimento e homologação, trocado pelo login na 003), erro 401 — Art. VII
+- [X] T008 `IUnidadeDeTrabalho.ConfirmarAsync` devolve `Error?`; `UnidadeDeTrabalho` traduz `PostgresException` `23505` pelo nome do índice (`IX_Empresa_Codigo` → `CODIGO_EMPRESA_DUPLICADO`, `IX_Licenca_Vigente` e `IX_Unidade_EmpresaId_NomeNormalizado` → `CONFLITO`) e desfaz a transação; `TransacaoComportamento` devolve a falha — research R2
+  > Nota: o EF Core logava a violação como Error antes da tradução; o log de `Microsoft.EntityFrameworkCore.Update` foi rebaixado (`Fatal`) — exceções não tratadas continuam no log pelo handler global.
+- [X] T009 [US5] `ChaveStaffHandler` (esquema `ChaveStaff`; aceita só em Development/Testes/Staging; `FixedTimeEquals`; chave < 32 caracteres = desligado), política `Staff` (cargo `StaffTarsys`), resposta 401 em ProblemDetails, `AdministrativeAccessAttribute` em `src/Tarsys.Backoffice.Api/Seguranca/` — research R7, R8, FR-014
+- [X] T010 [US5] `UsuarioDoRequest` (`IUsuarioAtual` na API, lê `sub`/`name`/`tenant_id` das claims; sem usuário → `sistema`) substituindo o `UsuarioSistema` no request — research R7
+- [X] T011 [US5] Atualizar `docs/front/00-referencia-comum.md`: header `X-Chave-Staff` (só desenvolvimento e homologação, trocado pelo login na 003), erro 401 — Art. VII
+  > Feito: `docs/front/00-referencia-comum.md` §2.1 (header, ambientes, 401, guarda da chave, troca na 003).
 
 **Checkpoint**: T003–T007 verdes.
 
@@ -42,26 +48,34 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T012 [P] [US1] Unitário: `CodigoEmpresa` normaliza para maiúsculas e recusa fora de `^[A-Z0-9]{3,20}$` (data-model.md `Empresa.Codigo`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/CodigoEmpresaTests.cs`
-- [ ] T013 [P] [US1] Unitário: `Documento` aceita CPF válido, CNPJ numérico válido e CNPJ alfanumérico válido; recusa dígito verificador errado e pontuação não removida (data-model.md `Empresa.Documento`, research R6) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/DocumentoTests.cs`
-- [ ] T014 [P] [US1] Unitário: `FusoHorario` aceita id IANA e recusa id Windows ou inválido (data-model.md `Empresa.FusoHorario`, research R5)
-- [ ] T015 [P] [US1] Unitário: `Empresa.Criar` exige ao menos uma unidade, nasce `Ativa`, unidades ativas; nomes de unidade repetidos (sem diferenciar maiúsculas) recusados (data-model.md `Unidade.Nome`, `Unidade.NomeNormalizado`, `Unidade.Ativa`)
-- [ ] T016 [P] [US1] Unitário: handler `CriarEmpresa` → `CODIGO_EMPRESA_DUPLICADO` quando o código existe (inclusive `TARSYS`) em `tests/Tarsys.Backoffice.UnitTests/Application/Gestao/CriarEmpresaHandlerTests.cs`
-- [ ] T017 [P] [US1] Integração: `POST /api/v1/empresas` com 2 unidades → 201 + `Location`; auditoria de `Gestao.Empresa` e `Gestao.Unidade`; código em minúsculas gravado em maiúsculas em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/EmpresasTests.cs` — US1-1, SC-004
-- [ ] T018 [P] [US1] Integração: código repetido (outra caixa) → 409 `CODIGO_EMPRESA_DUPLICADO`; 10 requisições simultâneas com o mesmo código → exatamente 1 criada e 9 × 409 — US1-2, SC-002
-- [ ] T019 [P] [US1] Integração: sem unidades, fuso inválido, código com acento → 400 `VALIDACAO` com `errors` — US1-4, US1-5, edge cases
-- [ ] T020 [P] [US1] Integração: seed tem `BACKOFFICE`, `CRM`, `TARSYSBOT` e a empresa `TARSYS` com a unidade "Matriz" — FR-007, FR-012
+- [X] T012 [P] [US1] Unitário: `CodigoEmpresa` normaliza para maiúsculas e recusa fora de `^[A-Z0-9]{3,20}$` (data-model.md `Empresa.Codigo`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/CodigoEmpresaTests.cs`
+  > Feito em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/EmpresaValoresTests.cs` (T012–T014 juntos).
+- [X] T013 [P] [US1] Unitário: `Documento` aceita CPF válido, CNPJ numérico válido e CNPJ alfanumérico válido; recusa dígito verificador errado e pontuação não removida (data-model.md `Empresa.Documento`, research R6) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/DocumentoTests.cs`
+  > Vetores: CPF `52998224725`, CNPJ `11222333000181`, CNPJ alfanumérico `12ABC34501DE35` (valor do caractere = ASCII − 48).
+- [X] T014 [P] [US1] Unitário: `FusoHorario` aceita id IANA e recusa id Windows ou inválido (data-model.md `Empresa.FusoHorario`, research R5)
+- [X] T015 [P] [US1] Unitário: `Empresa.Criar` exige ao menos uma unidade, nasce `Ativa`, unidades ativas; nomes de unidade repetidos (sem diferenciar maiúsculas) recusados (data-model.md `Unidade.Nome`, `Unidade.NomeNormalizado`, `Unidade.Ativa`)
+  > Em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/EmpresaTests.cs`.
+- [X] T016 [P] [US1] Unitário: handler `CriarEmpresa` → `CODIGO_EMPRESA_DUPLICADO` quando o código existe (inclusive `TARSYS`) em `tests/Tarsys.Backoffice.UnitTests/Application/Gestao/CriarEmpresaHandlerTests.cs`
+- [X] T017 [P] [US1] Integração: `POST /api/v1/empresas` com 2 unidades → 201 + `Location`; auditoria de `Gestao.Empresa` e `Gestao.Unidade`; código em minúsculas gravado em maiúsculas em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/EmpresasTests.cs` — US1-1, SC-004
+- [X] T018 [P] [US1] Integração: código repetido (outra caixa) → 409 `CODIGO_EMPRESA_DUPLICADO`; 10 requisições simultâneas com o mesmo código → exatamente 1 criada e 9 × 409 — US1-2, SC-002
+  > Evidência red: com a tradução de `IX_Empresa_Codigo` desligada → `Expected ... Conflict to be 9, but found 8` (a corrida que passa pela checagem prévia vira 500). Restaurado → verde.
+- [X] T019 [P] [US1] Integração: sem unidades, fuso inválido, código com acento → 400 `VALIDACAO` com `errors` — US1-4, US1-5, edge cases
+- [X] T020 [P] [US1] Integração: seed tem `BACKOFFICE`, `CRM`, `TARSYSBOT` e a empresa `TARSYS` com a unidade "Matriz" — FR-007, FR-012
+  > Verde depois de T024 (seed na migração `AdicionarEmpresas`).
 
 ### Implementação
 
-- [ ] T021 [P] [US1] Value objects `CodigoEmpresa`, `Documento` (CPF/CNPJ numérico e alfanumérico), `FusoHorario` em `src/Tarsys.Backoffice.Domain/Gestao/Empresas/`
-- [ ] T022 [US1] Agregado `Empresa` com `Unidade` conforme data-model.md (`Empresa.Id`, `Empresa.Codigo`, `Empresa.Nome`, `Empresa.NomeFantasia`, `Empresa.Documento`, `Empresa.ContatoNome`, `Empresa.ContatoEmail`, `Empresa.ContatoTelefone`, `Empresa.FusoHorario`, `Empresa.Segmento`, `Empresa.Status`, `Empresa.CriadaEm`; `Unidade.Id`, `Unidade.EmpresaId`, `Unidade.Nome`, `Unidade.NomeNormalizado`, `Unidade.Ativa`, `Unidade.CriadaEm`)
-- [ ] T023 [P] [US1] `ProdutoTarsys` conforme data-model.md (`ProdutoTarsys.Codigo`, `ProdutoTarsys.Nome`, `ProdutoTarsys.Licenciavel`) em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/`
-- [ ] T024 [US1] Configurações Fluent (`IX_Empresa_Codigo` único, `IX_Unidade_EmpresaId_NomeNormalizado` único, `xmin` como concorrência), seed `ProdutoTarsys` + `TARSYS`/"Matriz" e migração `AdicionarEmpresas` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/`
-- [ ] T025 [US1] Porta `IEmpresaRepositorio` (Application) e implementação (Infrastructure)
-- [ ] T026 [US1] Caso de uso `CriarEmpresa` (command, validator, handler) em `src/Tarsys.Backoffice.Application/Gestao/Features/Empresas/CriarEmpresa/`
-- [ ] T027 [US1] `StaffEmpresasController` (`POST /api/v1/empresas`) com `[AdministrativeAccess]` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/`
-- [ ] T028 [US1] `docs/front/10-staff-empresas.md` (criação) no nível do Art. VII: diagrama, estados de tela, schema campo a campo, erros com ProblemDetails e tela
+- [X] T021 [P] [US1] Value objects `CodigoEmpresa`, `Documento` (CPF/CNPJ numérico e alfanumérico), `FusoHorario` em `src/Tarsys.Backoffice.Domain/Gestao/Empresas/`
+- [X] T022 [US1] Agregado `Empresa` com `Unidade` conforme data-model.md (`Empresa.Id`, `Empresa.Codigo`, `Empresa.Nome`, `Empresa.NomeFantasia`, `Empresa.Documento`, `Empresa.ContatoNome`, `Empresa.ContatoEmail`, `Empresa.ContatoTelefone`, `Empresa.FusoHorario`, `Empresa.Segmento`, `Empresa.Status`, `Empresa.CriadaEm`; `Unidade.Id`, `Unidade.EmpresaId`, `Unidade.Nome`, `Unidade.NomeNormalizado`, `Unidade.Ativa`, `Unidade.CriadaEm`)
+- [X] T023 [P] [US1] `ProdutoTarsys` conforme data-model.md (`ProdutoTarsys.Codigo`, `ProdutoTarsys.Nome`, `ProdutoTarsys.Licenciavel`) em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/`
+- [X] T024 [US1] Configurações Fluent (`IX_Empresa_Codigo` único, `IX_Unidade_EmpresaId_NomeNormalizado` único, `xmin` como concorrência), seed `ProdutoTarsys` + `TARSYS`/"Matriz" e migração `AdicionarEmpresas` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/`
+  > Migração revisada: `xmin` aparece no código da migração, mas é coluna de sistema e o Npgsql não a cria. Ids fixos no seed: `TARSYS` = `0193a100-0000-7000-8000-000000000001`, "Matriz" = `...0002`.
+- [X] T025 [US1] Porta `IEmpresaRepositorio` (Application) e implementação (Infrastructure)
+- [X] T026 [US1] Caso de uso `CriarEmpresa` (command, validator, handler) em `src/Tarsys.Backoffice.Application/Gestao/Features/Empresas/CriarEmpresa/`
+- [X] T027 [US1] `StaffEmpresasController` (`POST /api/v1/empresas`) com `[AdministrativeAccess]` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/`
+  > Corpo 201 = `{ id }` (schema `IdCriado`). A regra de arquitetura de T007 passa a valer com este controller.
+- [X] T028 [US1] `docs/front/10-staff-empresas.md` (criação) no nível do Art. VII: diagrama, estados de tela, schema campo a campo, erros com ProblemDetails e tela
+  > Feito, e linha 10 no índice `docs/front/README.md`.
 
 ---
 

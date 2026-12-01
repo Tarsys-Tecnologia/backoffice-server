@@ -23,6 +23,167 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ContatoEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("ContatoNome")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ContatoTelefone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Documento")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
+                    b.Property<string>("FusoHorario")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NomeFantasia")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Segmento")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Empresa_Codigo");
+
+                    b.ToTable("Empresa", "gestao");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0193a100-0000-7000-8000-000000000001"),
+                            Codigo = "TARSYS",
+                            CriadaEm = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            FusoHorario = "America/Araguaina",
+                            Nome = "Tarsys Tecnologia",
+                            Status = "Ativa"
+                        });
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Unidade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NomeNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "NomeNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Unidade_EmpresaId_NomeNormalizado");
+
+                    b.ToTable("Unidade", "gestao");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0193a100-0000-7000-8000-000000000002"),
+                            Ativa = true,
+                            CriadaEm = new DateTimeOffset(new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            EmpresaId = new Guid("0193a100-0000-7000-8000-000000000001"),
+                            Nome = "Matriz",
+                            NomeNormalizado = "matriz"
+                        });
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Licenciavel")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Codigo");
+
+                    b.ToTable("ProdutoTarsys", "gestao");
+
+                    b.HasData(
+                        new
+                        {
+                            Codigo = "BACKOFFICE",
+                            Licenciavel = false,
+                            Nome = "Backoffice"
+                        },
+                        new
+                        {
+                            Codigo = "CRM",
+                            Licenciavel = true,
+                            Nome = "Tarsys CRM"
+                        },
+                        new
+                        {
+                            Codigo = "TARSYSBOT",
+                            Licenciavel = true,
+                            Nome = "TarsysBot"
+                        });
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroDefinicao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -405,6 +566,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Unidade", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
+                        .WithMany("Unidades")
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroValor", b =>
                 {
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroDefinicao", null)
@@ -412,6 +582,11 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasForeignKey("DefinicaoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", b =>
+                {
+                    b.Navigation("Unidades");
                 });
 #pragma warning restore 612, 618
         }

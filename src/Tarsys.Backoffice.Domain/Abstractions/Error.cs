@@ -20,6 +20,7 @@ public sealed record Error(string Code, string Message)
         public const string Proibido = "PROIBIDO";
         public const string NaoEncontrado = "NAO_ENCONTRADO";
         public const string Conflito = "CONFLITO";
+        public const string CodigoEmpresaDuplicado = "CODIGO_EMPRESA_DUPLICADO";
         public const string RegraNegocio = "REGRA_NEGOCIO";
         public const string ParametroForaDaFaixa = "PARAMETRO_FORA_DA_FAIXA";
         public const string ErroInterno = "ERRO_INTERNO";

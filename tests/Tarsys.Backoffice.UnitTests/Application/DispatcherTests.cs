@@ -39,7 +39,7 @@ public sealed class DispatcherTests
     private sealed class UnidadeDeTrabalhoFalsa(List<string> registro) : IUnidadeDeTrabalho
     {
         public Task IniciarAsync(CancellationToken ct) { registro.Add("transacao:inicio"); return Task.CompletedTask; }
-        public Task ConfirmarAsync(CancellationToken ct) { registro.Add("transacao:commit"); return Task.CompletedTask; }
+        public Task<Error?> ConfirmarAsync(CancellationToken ct) { registro.Add("transacao:commit"); return Task.FromResult<Error?>(null); }
         public Task DesfazerAsync(CancellationToken ct) { registro.Add("transacao:rollback"); return Task.CompletedTask; }
     }
 

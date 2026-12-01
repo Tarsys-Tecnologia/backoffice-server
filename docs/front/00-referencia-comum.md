@@ -29,6 +29,19 @@ O front **nunca lê nem grava** esses cookies; só manda as chamadas com `creden
 
 `SameSite=Lax` é necessário porque a sessão precisa sobreviver ao redirecionamento de volta do produto para `/connect/authorize`.
 
+### 2.1 Acesso provisório do painel do staff (até a feature 003) **[Definido na 002]**
+
+Enquanto o login único não existe, o **painel do staff** (só ele) chama a API administrativa (`/api/v1/empresas`, `/api/v1/licencas`, `/api/v1/produtos`) com um header:
+
+| Header | Valor | Onde vale |
+|---|---|---|
+| `X-Chave-Staff` | A chave do ambiente (32+ caracteres), entregue fora do repositório | Desenvolvimento (`https://localhost:5001`) e homologação (Staging, URL na seção 1) |
+
+- **Production nunca aceita a chave**: toda chamada responde 401.
+- Sem o header ou com a chave errada → **401** com `code = "NAO_AUTORIZADO"` (ProblemDetails, seção 5). A tela mostra "Chave do staff inválida ou ausente" e pede a chave de novo.
+- Guardar a chave **só em memória** (ou `sessionStorage` durante a sessão do navegador); nunca em `localStorage`, no código do front, em log ou em URL.
+- Na 003 o header some: o painel passa a entrar pelo fluxo 01 (`client_id=backoffice-web`) e manda `Authorization: Bearer <token>`. Os endpoints e as respostas não mudam.
+
 ## 3. CSRF (antiforgery)
 
 **[Proposta, Spec 003]**

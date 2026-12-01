@@ -39,8 +39,11 @@ public interface IUnidadeDeTrabalho
 {
     Task IniciarAsync(CancellationToken ct);
 
-    /// <summary>Grava as alterações de todos os contextos e confirma a transação.</summary>
-    Task ConfirmarAsync(CancellationToken ct);
+    /// <summary>
+    /// Grava as alterações de todos os contextos e confirma a transação. Devolve o erro do catálogo quando um índice
+    /// único recusa a gravação (a transação já foi desfeita); <c>null</c> quando confirmou.
+    /// </summary>
+    Task<Error?> ConfirmarAsync(CancellationToken ct);
 
     Task DesfazerAsync(CancellationToken ct);
 }

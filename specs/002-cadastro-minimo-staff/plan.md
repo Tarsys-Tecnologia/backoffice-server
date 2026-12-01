@@ -4,6 +4,8 @@
 
 **Input**: Feature specification from `specs/002-cadastro-minimo-staff/spec.md` (aprovada no G1 em 2026-12-01)
 
+**Status**: Plano e tasks aprovados no G2 em 2026-12-01 (Lucas: "Pode continuar")
+
 ## Summary
 
 Cadastro do staff no módulo Gestao: `Empresa` (agregado com `Unidade`s), `Licenca` com máquina de estados, catálogo `ProdutoTarsys` e a empresa `TARSYS` em seed, expostos por uma API administrativa (`/api/v1/empresas`, `/licencas`, `/produtos`) com Controllers + CQRS sobre a fundação da 001. Acesso por chave provisória do staff só em Development, Testes e Staging (401 em Production até a 003). Unicidade do código e da licença vigente garantidas pelo banco, com a violação traduzida para o código do catálogo. Homologação online no Render gratuito (Dockerfile, Postgres, CORS) para o front do painel. Decisões em [research.md](research.md).

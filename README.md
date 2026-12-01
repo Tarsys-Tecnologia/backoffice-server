@@ -41,6 +41,7 @@ dotnet run --project src/Tarsys.Backoffice.Api --launch-profile https
 - API: https://localhost:5001 (`/health`, `/health/ready`, `/openapi/v1.json`).
 - E-mails de desenvolvimento: http://localhost:8025 (Mailpit).
 - Use na senha do `user-secrets` o mesmo valor de `POSTGRES_PASSWORD` do seu `.env`.
+- Para a API do staff (feature 002), defina também a chave provisória: `dotnet user-secrets set "Staff:ChaveProvisoria" "<32+ caracteres aleatórios>" --project src/Tarsys.Backoffice.Api` e mande-a no header `X-Chave-Staff`.
 
 Detalhes e cenários de validação: [quickstart da 001](specs/001-fundacao/quickstart.md).
 

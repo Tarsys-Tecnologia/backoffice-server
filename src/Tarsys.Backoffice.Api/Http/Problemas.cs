@@ -17,6 +17,7 @@ public static class Problemas
         [Error.Codigos.Proibido] = (StatusCodes.Status403Forbidden, "Proibido"),
         [Error.Codigos.NaoEncontrado] = (StatusCodes.Status404NotFound, "Não encontrado"),
         [Error.Codigos.Conflito] = (StatusCodes.Status409Conflict, "Conflito"),
+        [Error.Codigos.CodigoEmpresaDuplicado] = (StatusCodes.Status409Conflict, "Código da empresa já existe"),
         [Error.Codigos.RegraNegocio] = (StatusCodes.Status422UnprocessableEntity, "Regra de negócio"),
         [Error.Codigos.ParametroForaDaFaixa] = (StatusCodes.Status422UnprocessableEntity, "Parâmetro fora da faixa"),
         [Error.Codigos.ErroInterno] = (StatusCodes.Status500InternalServerError, "Erro interno"),

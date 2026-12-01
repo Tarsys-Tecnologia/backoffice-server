@@ -23,6 +23,10 @@ public sealed class ExemploDbContext(DbContextOptions<ExemploDbContext> options)
 
     public DbSet<ExemploEntidade> Exemplos => Set<ExemploEntidade>();
 
+    public DbSet<ExemploUnico> Unicos => Set<ExemploUnico>();
+
+    public const string IndiceUnico = "IX_Teste_Unico_Codigo";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Esquema);
@@ -33,11 +37,18 @@ public sealed class ExemploDbContext(DbContextOptions<ExemploDbContext> options)
             e.HasKey(x => x.Id);
             e.Property(x => x.Nome).HasMaxLength(100);
         });
+        modelBuilder.Entity<ExemploUnico>(e =>
+        {
+            e.ToTable("Unico");
+            e.HasKey(x => x.Id);
+        });
     }
 
     public const string SqlCriacao = """
         CREATE SCHEMA IF NOT EXISTS teste;
         CREATE TABLE IF NOT EXISTS teste."Exemplo" ("Id" uuid PRIMARY KEY, "Nome" varchar(100) NOT NULL, "Segredo" text NULL);
+        CREATE TABLE IF NOT EXISTS teste."Unico" ("Id" uuid PRIMARY KEY, "Codigo" varchar(50) NOT NULL);
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_Teste_Unico_Codigo" ON teste."Unico" ("Codigo");
         """;
 }
 

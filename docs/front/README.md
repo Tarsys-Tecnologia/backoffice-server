@@ -37,6 +37,7 @@ A situação de cada ponto vem marcada:
 | 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003 | Definido |
 | 08 | [Sair](08-sair.md) | 003 | Definido no desenho, detalhes na 003 |
 | 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Proposta |
+| 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002 | Criar empresa implementado; licenças, edição e consulta nas próximas histórias |
 
 Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os fronts dos produtos) e telas do staff de cadastro (002). Entram quando as specs forem escritas.
 

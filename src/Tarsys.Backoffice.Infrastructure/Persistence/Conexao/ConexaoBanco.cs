@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
 
@@ -26,7 +27,8 @@ public sealed class ConexaoBanco(NpgsqlDataSource dataSource) : IAsyncDisposable
 /// Transação única do command: todos os contextos de módulo entram nela, e o <see cref="ConfirmarAsync"/>
 /// grava as alterações de cada um antes do commit. Handlers não chamam SaveChanges.
 /// </summary>
-public sealed class UnidadeDeTrabalho(ConexaoBanco conexao, IServiceProvider services) : IUnidadeDeTrabalho, IAsyncDisposable
+public sealed class UnidadeDeTrabalho(ConexaoBanco conexao, IServiceProvider services, TraducaoUnicidade traducao)
+    : IUnidadeDeTrabalho, IAsyncDisposable
 {
     private DbTransaction? _transacao;
 
@@ -52,16 +54,27 @@ public sealed class UnidadeDeTrabalho(ConexaoBanco conexao, IServiceProvider ser
         }
     }
 
-    public async Task ConfirmarAsync(CancellationToken ct)
+    public async Task<Error?> ConfirmarAsync(CancellationToken ct)
     {
         var transacao = _transacao ?? throw new InvalidOperationException("Nenhuma transação aberta.");
-        foreach (var contexto in Contextos.Where(c => c.ChangeTracker.HasChanges()))
+        try
         {
-            await contexto.SaveChangesAsync(ct).ConfigureAwait(false);
+            foreach (var contexto in Contextos.Where(c => c.ChangeTracker.HasChanges()))
+            {
+                await contexto.SaveChangesAsync(ct).ConfigureAwait(false);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violacao
+                                           && traducao.Traduzir(violacao.ConstraintName) is { } erro)
+        {
+            // Corrida resolvida pelo índice único (research R2 da 002): vira código do catálogo, não 500.
+            await DesfazerAsync(CancellationToken.None).ConfigureAwait(false);
+            return erro;
         }
 
         await transacao.CommitAsync(ct).ConfigureAwait(false);
         await EncerrarAsync().ConfigureAwait(false);
+        return null;
     }
 
     public async Task DesfazerAsync(CancellationToken ct)
