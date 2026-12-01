@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -14,6 +15,7 @@ using Tarsys.Backoffice.Application;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
+using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
@@ -53,6 +55,14 @@ builder.Services.AddInfraestrutura(connectionString);
 builder.Services.Configure<OutboxOpcoes>(builder.Configuration.GetSection("Outbox"));
 builder.Services.AddHttpClient<EntregadorWebhook>(http => http.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHostedService<OutboxWorker>();
+
+// E-mail (FR-014 a FR-016a): SMTP por configuração; conteúdo da fila cifrado com Data Protection, chaves fora da imagem.
+builder.Services.Configure<EmailOpcoes>(builder.Configuration.GetSection("Email"));
+builder.Services.AddDataProtection()
+    .SetApplicationName("tarsys-backoffice")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(
+        builder.Configuration["DataProtection:DiretorioChaves"] ?? ".keys", builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton<ICifra, CifraDataProtection>();
 builder.Services.AddHostedService<LimpezaOutboxWorker>();
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.

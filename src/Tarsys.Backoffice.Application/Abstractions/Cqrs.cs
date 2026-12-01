@@ -89,3 +89,20 @@ public interface IParametros
 {
     Task<T> ObterAsync<T>(string chave, Guid? empresaId, CancellationToken ct);
 }
+
+public sealed record DestinatarioEmail(string Email, string? Nome);
+
+/// <summary>E-mail a enviar (contracts/outbox-email.md). O remetente vem da configuração, não da mensagem.</summary>
+public sealed record MensagemEmail(IReadOnlyList<DestinatarioEmail> Para, string Assunto, string Html, string Texto, string Categoria);
+
+/// <summary>Envio imediato, com a pessoa esperando (ex.: código do 2FA). Falha volta como Result de erro (FR-016a).</summary>
+public interface IEnvioEmail
+{
+    Task<Result<Unit>> EnviarAsync(MensagemEmail mensagem, CancellationToken ct);
+}
+
+/// <summary>Envio pela fila (convite, redefinição, avisos): grava cifrado na outbox, na transação do command (FR-016a).</summary>
+public interface IFilaEmail
+{
+    Guid Enfileirar(MensagemEmail mensagem);
+}

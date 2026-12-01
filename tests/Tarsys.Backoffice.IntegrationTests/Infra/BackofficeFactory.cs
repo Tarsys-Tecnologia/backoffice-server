@@ -27,6 +27,12 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public CapturaDeLogs Logs { get; } = new();
 
+    public Mailpit Mailpit { get; } = new();
+
+    public const string RemetenteTeste = "nao-responda@tarsys.test";
+
+    public const string SenhaSmtpTeste = "senha-smtp-de-teste-nao-usar";
+
     public ReceptorWebhookFalso Receptor { get; } = new();
 
     /// <summary>Destino de webhook configurado no worker que roda em segundo plano nos testes.</summary>
@@ -36,7 +42,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public async ValueTask InitializeAsync()
     {
-        await _postgres.StartAsync();
+        await Task.WhenAll(_postgres.StartAsync(), Mailpit.IniciarAsync());
         await using var conexao = new NpgsqlConnection(ConnectionString);
         await conexao.OpenAsync();
         await using var comando = new NpgsqlCommand(ExemploDbContext.SqlCriacao, conexao);
@@ -48,6 +54,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+        await Mailpit.DisposeAsync();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -55,6 +62,14 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseEnvironment("Testes");
         builder.UseSetting("ConnectionStrings:Backoffice", ConnectionString);
         builder.UseSetting("Outbox:IntervaloSegundos", "1");
+        builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
+        builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");
+        builder.UseSetting("Email:Smtp:Usuario", "teste");
+        builder.UseSetting("Email:Smtp:Senha", SenhaSmtpTeste);
+        builder.UseSetting("Email:Remetente:Email", RemetenteTeste);
+        builder.UseSetting("Email:Remetente:Nome", "Tarsys (teste)");
+        builder.UseSetting("DataProtection:DiretorioChaves", Path.Combine(Path.GetTempPath(), "backoffice-testes-chaves", Guid.NewGuid().ToString("N")));
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Url", "https://receptor-teste.local/webhooks");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Segredo", SegredoTeste);
         builder.ConfigureTestServices(services =>

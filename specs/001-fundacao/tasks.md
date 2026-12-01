@@ -163,16 +163,20 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T054 [P] [US4] Integração: envio imediato chega ao Mailpit com remetente, destinatário, assunto e corpo em `tests/Tarsys.Backoffice.IntegrationTests/Email/EnvioImediatoTests.cs` — cenário US4-1
-- [ ] T055 [P] [US4] Integração: SMTP fora do ar → `Result` de erro, log sem conteúdo, aplicação de pé — cenário US4-2
-- [ ] T056 [P] [US4] Integração: e-mail pela fila fica na outbox com `Conteudo` cifrado e é entregue quando o SMTP volta; erro SMTP 5xx → `Falhou` em `tests/Tarsys.Backoffice.IntegrationTests/Email/FilaEmailTests.cs` — cenário US4-4, FR-016a, contracts/outbox-email.md
-- [ ] T057 [P] [US4] Integração: nenhum log dos testes contém corpo de e-mail, senha SMTP ou segredo HMAC em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/LogsSemDadosSensiveisTests.cs` — cenário US4-3, SC-006, FR-016
+- [X] T054 [P] [US4] Integração: envio imediato chega ao Mailpit com remetente, destinatário, assunto e corpo em `tests/Tarsys.Backoffice.IntegrationTests/Email/EnvioImediatoTests.cs` — cenário US4-1
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.IntegrationTests` → CS0234 `Infrastructure.Email` / CS0246 `MensagemEmail` inexistentes. Mailpit sobe junto com o Postgres na fixture.
+- [X] T055 [P] [US4] Integração: SMTP fora do ar → `Result` de erro, log sem conteúdo, aplicação de pé — cenário US4-2
+- [X] T056 [P] [US4] Integração: e-mail pela fila fica na outbox com `Conteudo` cifrado e é entregue quando o SMTP volta; erro SMTP 5xx → `Falhou` em `tests/Tarsys.Backoffice.IntegrationTests/Email/FilaEmailTests.cs` — cenário US4-4, FR-016a, contracts/outbox-email.md
+  > Evidência red (cifra): com a cifra trocada por identidade → `Fila_GravaCifradoNaOutbox_...` falhou (conteúdo legível no banco). Erro SMTP 5xx → Falhou coberto no unitário `ClassificadorSmtpTests` (o Mailpit não simula 5xx sem o modo chaos).
+- [X] T057 [P] [US4] Integração: nenhum log dos testes contém corpo de e-mail, senha SMTP ou segredo HMAC em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/LogsSemDadosSensiveisTests.cs` — cenário US4-3, SC-006, FR-016
 
 ### Implementação
 
-- [ ] T058 [US4] `EnvioEmailSmtp` (MailKit) com `Email:Smtp:*` e `Email:Remetente` por configuração em `src/Tarsys.Backoffice.Infrastructure/Email/` — FR-014, FR-015, research R8
-- [ ] T059 [US4] `CifraConteudoEmail` (Data Protection, propósito `Tarsys.Backoffice.Email.v1`, chaves em diretório configurável) e `FilaEmail` (`IFilaEmail.Enfileirar` → `OutboxMensagem` `Tipo = Email`) — FR-016a
-- [ ] T060 [US4] Ramo `Email` no `OutboxWorker` (decifra, envia, classifica erro SMTP temporário/permanente) — FR-016a
+- [X] T058 [US4] `EnvioEmailSmtp` (MailKit) com `Email:Smtp:*` e `Email:Remetente` por configuração em `src/Tarsys.Backoffice.Infrastructure/Email/` — FR-014, FR-015, research R8
+  > Nota: falha do envio imediato devolve o código interno `ENVIO_EMAIL_FALHOU`; HTTP e texto de tela entram na 003 (catálogo e docs/front).
+- [X] T059 [US4] `CifraConteudoEmail` (Data Protection, propósito `Tarsys.Backoffice.Email.v1`, chaves em diretório configurável) e `FilaEmail` (`IFilaEmail.Enfileirar` → `OutboxMensagem` `Tipo = Email`) — FR-016a
+  > Nota: `ICifra` é porta da Infrastructure, implementada na API (`CifraDataProtection`), porque o Data Protection é do ASP.NET Core; chaves em `DataProtection:DiretorioChaves` (dev: `.keys/`, ignorada pelo git).
+- [X] T060 [US4] Ramo `Email` no `OutboxWorker` (decifra, envia, classifica erro SMTP temporário/permanente) — FR-016a
 
 **Checkpoint**: T054–T057 verdes.
 

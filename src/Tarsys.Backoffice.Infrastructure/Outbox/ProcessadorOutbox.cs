@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Persistence.Comum;
 
 namespace Tarsys.Backoffice.Infrastructure.Outbox;
@@ -16,7 +17,8 @@ public sealed partial class ProcessadorOutbox(
     ILogger<ProcessadorOutbox> logger,
     TimeProvider relogio,
     MetricasOutbox metricas,
-    string? instancia = null)
+    string? instancia = null,
+    EntregadorEmail? email = null)
 {
     private readonly string _instancia = instancia ?? $"{Environment.MachineName}:{Environment.ProcessId}";
 
@@ -37,7 +39,8 @@ public sealed partial class ProcessadorOutbox(
     public async Task<IReadOnlyList<OutboxMensagem>> ReservarAsync(CancellationToken ct)
     {
         var destinos = DestinosConfigurados();
-        if (destinos.Length == 0)
+        var destinoEmail = email is { Configurado: true } ? email.Destino : null;
+        if (destinos.Length == 0 && destinoEmail is null)
         {
             return [];
         }
@@ -49,19 +52,20 @@ public sealed partial class ProcessadorOutbox(
              where o."Id" in (
                    select "Id" from comum."OutboxMensagem"
                     where "Status" = 'Pendente'
-                      and "Tipo" = 'Webhook'
                       and "ProximaTentativaEm" <= @agora
                       and ("BloqueadoAte" is null or "BloqueadoAte" < @agora)
-                      and "Destino" = any(@destinos)
+                      and (("Tipo" = 'Webhook' and "Destino" = any(@destinos))
+                           or ("Tipo" = 'Email' and "Destino" = @destinoEmail))
                     order by "CriadoEm"
                     limit @lote
                     for update skip locked)
-            returning o."Id", o."Destino", o."EventType", o."Conteudo", o."CorrelationId", o."Tentativas"
+            returning o."Id", o."Destino", o."EventType", o."Conteudo", o."CorrelationId", o."Tentativas", o."Tipo"
             """);
         comando.Parameters.AddWithValue("ate", agora.AddSeconds(opcoes.Value.ReservaSegundos));
         comando.Parameters.AddWithValue("instancia", _instancia);
         comando.Parameters.AddWithValue("agora", agora);
         comando.Parameters.AddWithValue("destinos", destinos);
+        comando.Parameters.Add(new NpgsqlParameter<string?>("destinoEmail", destinoEmail));
         comando.Parameters.AddWithValue("lote", opcoes.Value.TamanhoLote);
 
         var reservados = new List<OutboxMensagem>();
@@ -76,6 +80,7 @@ public sealed partial class ProcessadorOutbox(
                 Conteudo = leitor.GetString(3),
                 CorrelationId = leitor.GetString(4),
                 Tentativas = leitor.GetInt32(5),
+                Tipo = leitor.GetString(6),
             });
         }
 
@@ -84,12 +89,25 @@ public sealed partial class ProcessadorOutbox(
 
     private async Task EntregarAsync(OutboxMensagem mensagem, CancellationToken ct)
     {
-        var destino = opcoes.Value.Destinos[mensagem.Destino];
         var agora = relogio.GetUtcNow();
-        var status = await entregador.EntregarAsync(destino, mensagem, agora.ToUnixTimeSeconds(), ct).ConfigureAwait(false);
-        var desfecho = PoliticaRetentativa.Classificar(status);
+        DesfechoEntrega desfecho;
+        string? erro;
+        string rotulo;
+        if (mensagem.Tipo == TiposOutbox.Email)
+        {
+            (desfecho, erro, rotulo) = await email!.EntregarAsync(mensagem, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            var destino = opcoes.Value.Destinos[mensagem.Destino];
+            var status = await entregador.EntregarAsync(destino, mensagem, agora.ToUnixTimeSeconds(), ct).ConfigureAwait(false);
+            desfecho = PoliticaRetentativa.Classificar(status);
+            erro = status is null ? "timeout ou erro de rede" : $"HTTP {(int)status.Value}";
+            rotulo = mensagem.EventType ?? "-";
+        }
+
         var falhas = mensagem.Tentativas + 1;
-        var erro = status is null ? "timeout ou erro de rede" : $"HTTP {(int)status.Value}";
+        erro ??= "-";
 
         switch (desfecho)
         {
@@ -103,8 +121,8 @@ public sealed partial class ProcessadorOutbox(
                 break;
             default:
                 await GravarAsync(mensagem.Id, StatusOutbox.Falhou, falhas, agora, agora, erro, ct).ConfigureAwait(false);
-                metricas.RegistrarFalha(TiposOutbox.Webhook, mensagem.Destino);
-                LogFalhou(logger, mensagem.Id, mensagem.EventType ?? "-", mensagem.Destino, erro, falhas);
+                metricas.RegistrarFalha(mensagem.Tipo, mensagem.Destino);
+                LogFalhou(logger, mensagem.Id, rotulo, mensagem.Destino, erro, falhas);
                 break;
         }
     }

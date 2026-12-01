@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
+using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Observabilidade;
 using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Parametros;
@@ -42,6 +43,11 @@ public static class DependencyInjection
 
         services.AddScoped<IParametros, Parametros.Parametros>();
         services.AddScoped<IParametroRepositorio, ParametroRepositorio>();
+
+        services.AddScoped<EnvioEmailSmtp>();
+        services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());
+        services.AddScoped<IFilaEmail, FilaEmail>();
+        services.AddScoped<EntregadorEmail>();
 
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<ProcessadorOutbox>();
