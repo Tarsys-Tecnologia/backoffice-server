@@ -42,7 +42,7 @@ Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os f
 
 ## Regras que valem para todos os fluxos
 
-- **Base:** a API de autenticação fica em `https://login.tarsys.com.br/api/v1/autenticacao/...` e o OIDC em `https://login.tarsys.com.br/connect/...`. No mesmo host, sem CORS. Em desenvolvimento, `https://localhost:<porta>`.
+- **Base:** a API de autenticação fica em `https://login.tarsys.com.br/api/v1/autenticacao/...` e o OIDC em `https://login.tarsys.com.br/connect/...`. No mesmo host, sem CORS. Em desenvolvimento, `https://localhost:5001`.
 - **Sessão do login:** cookie httpOnly, Secure, `SameSite=Lax`, gravado pelo Backoffice. O front nunca lê nem guarda esse cookie: só chama a API com `credentials: "include"`.
 - **CSRF:** os `POST` da API de autenticação exigem o token antiforgery. **[Proposta]** O front pega o token em `GET /api/v1/autenticacao/sessao` (campo `csrf`) e manda no header `X-CSRF-TOKEN`. Formato exato: **[Spec 003]**.
 - **Erros:** ProblemDetails com `code` estável. A tela trata pelo `code`, nunca pelo texto de `title` ou `detail`. Catálogo: [`docs/contratos/erros.md`](../contratos/erros.md). Mostre o `correlationId` em erro 500 ("informe este código ao suporte").

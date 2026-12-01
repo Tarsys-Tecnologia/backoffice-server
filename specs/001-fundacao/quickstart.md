@@ -23,11 +23,17 @@ docker compose up -d
 - PostgreSQL 18 em `localhost:5433`, banco `tarsys_backoffice` (a porta 5433 evita colisão com o PostgreSQL 18 instalado na máquina).
 - Mailpit: SMTP em `localhost:1025`, caixa de entrada em http://localhost:8025.
 
+Connection string de desenvolvimento em User Secrets (senha = `POSTGRES_PASSWORD` do `.env`):
+
 ```powershell
-dotnet run --project src/Tarsys.Backoffice.Api
+dotnet user-secrets set "ConnectionStrings:Backoffice" "Host=localhost;Port=5433;Database=tarsys_backoffice;Username=backoffice;Password=troque-esta-senha" --project src/Tarsys.Backoffice.Api
 ```
 
-A API aplica as migrações em desenvolvimento ao iniciar **[Proposta]** e sobe em `https://localhost:5001`.
+```powershell
+dotnet run --project src/Tarsys.Backoffice.Api --launch-profile https
+```
+
+A API aplica as migrações em desenvolvimento ao iniciar (`Banco:AplicarMigracoesAoIniciar`) e sobe em `https://localhost:5001`.
 
 As chaves do Data Protection (usadas para cifrar os e-mails da fila) ficam em desenvolvimento na pasta `.keys/` da raiz, configurável em `DataProtection:DiretorioChaves` e **ignorada pelo git**; em produção, num volume persistido (visão §11). Apagar essa pasta torna ilegíveis os e-mails ainda na fila.
 

@@ -209,13 +209,20 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T066 [P] `README.md` da raiz e `quickstart.md` conferidos contra o que foi implementado (porta, comandos, pré-requisitos)
-- [ ] T067 [P] `docs/padroes/README.md` com os nomes reais de projetos e pastas e a regra de retenção (auditoria e registro de autenticação por no mínimo 6 meses, sem limpeza na 001); `docs/processo/README.md` se o processo mudou — FR-028, FR-012b
-- [ ] T068 [P] `docs/front/00-referencia-comum.md` §1 com a porta de desenvolvimento `https://localhost:5001` e índice em `docs/front/README.md` conferido — Art. VII
-- [ ] T069 Conferir `docs/front/` contra a API implementada (endpoints, campos, erros) — Art. VII
-- [ ] T070 Revisar o SQL idempotente das migrações (`dotnet ef migrations script --idempotent`) e anexar ao PR — Art. VIII
-- [ ] T071 Revisão final (G4/G5) com checklist de segurança (Art. XI) e registro em `specs/001-fundacao/revisao.md`
-- [ ] T072 Rodar os cenários do `quickstart.md` manualmente
+- [X] T066 [P] `README.md` da raiz e `quickstart.md` conferidos contra o que foi implementado (porta, comandos, pré-requisitos)
+  > Feito: `README.md` da raiz criado; `quickstart.md` com o passo do User Secrets e o perfil https.
+- [X] T067 [P] `docs/padroes/README.md` com os nomes reais de projetos e pastas e a regra de retenção (auditoria e registro de autenticação por no mínimo 6 meses, sem limpeza na 001); `docs/processo/README.md` se o processo mudou — FR-028, FR-012b
+  > Feito: nomes reais de projetos e pastas, transação única, o que fica na API, retenção e testes.
+- [X] T068 [P] `docs/front/00-referencia-comum.md` §1 com a porta de desenvolvimento `https://localhost:5001` e índice em `docs/front/README.md` conferido — Art. VII
+  > Feito: porta `https://localhost:5001` (e `http://localhost:5000`) como definida; README do docs/front atualizado.
+- [X] T069 Conferir `docs/front/` contra a API implementada (endpoints, campos, erros) — Art. VII
+  > Conferido: a 001 não tem endpoint de front; ProblemDetails e `X-Correlation-Id` no `00-referencia-comum.md` batem com a implementação.
+- [X] T070 Revisar o SQL idempotente das migrações (`dotnet ef migrations script --idempotent`) e anexar ao PR — Art. VIII
+  > Feito: scripts em `specs/001-fundacao/sql/`, revisados (só aditivos) — ver revisao.md.
+- [X] T071 Revisão final (G4/G5) com checklist de segurança (Art. XI) e registro em `specs/001-fundacao/revisao.md`
+  > Feito: checklist em revisao.md; corrigido o nível de log do ASP.NET Core (query string); 4 pendências levadas para a 003/deploy.
+- [X] T072 Rodar os cenários do `quickstart.md` manualmente
+  > Feito em 2026-12-01: todos os cenários passaram — ver revisao.md.
 
 ---
 

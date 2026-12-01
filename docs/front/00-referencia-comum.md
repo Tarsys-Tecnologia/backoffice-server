@@ -9,7 +9,7 @@ Marcação: **[Definido]** decidido; **[Proposta]** proposta do back, pode mudar
 | Ambiente | Emissor / API de autenticação | Observação |
 |---|---|---|
 | Produção | `https://login.tarsys.com.br` | Domínio a registrar [Lucas] |
-| Desenvolvimento | `https://localhost:5001` **[Proposta]** | Porta exata: **[Spec 001]** |
+| Desenvolvimento | `https://localhost:5001` (HTTP em `http://localhost:5000`) | **[Definido na 001]** |
 
 | Prefixo | O que é | Quem chama |
 |---|---|---|
