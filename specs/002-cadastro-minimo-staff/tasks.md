@@ -83,18 +83,25 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes ⚠️
 
-- [ ] T029 [P] [US2] Unitário: transições de `Licenca` (tabela do data-model.md, `Licenca.Status`) e `validaAte > validaDe` (`Licenca.ValidaDe`, `Licenca.ValidaAte`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/LicencaTests.cs`
-- [ ] T030 [P] [US2] Unitário: handler `RegistrarLicenca` → `REGRA_NEGOCIO` para `BACKOFFICE`; `NAO_ENCONTRADO` para empresa inexistente
-- [ ] T031 [P] [US2] Integração: licença `Trial` no CRM e no Bot; segunda licença vigente no CRM → 409 `CONFLITO`; depois de cancelar, uma nova é aceita em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/LicencasTests.cs` — US2-1, US2-2
-- [ ] T032 [P] [US2] Integração: `ativar`, `suspender`, `reativar`, `cancelar` e transição inválida → 409; `PUT` prorroga `validaAte`; `versao` desatualizada → 409 — US2-3, US2-4, research R3, R4
+- [X] T029 [P] [US2] Unitário: transições de `Licenca` (tabela do data-model.md, `Licenca.Status`) e `validaAte > validaDe` (`Licenca.ValidaDe`, `Licenca.ValidaAte`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/LicencaTests.cs`
+  > Evidência red: `dotnet build` → CS0246/CS0103 `Licenca`, `StatusLicenca`, `AcaoLicenca` inexistentes.
+- [X] T030 [P] [US2] Unitário: handler `RegistrarLicenca` → `REGRA_NEGOCIO` para `BACKOFFICE`; `NAO_ENCONTRADO` para empresa inexistente
+  > Em `tests/Tarsys.Backoffice.UnitTests/Application/Gestao/LicencasHandlerTests.cs` (inclui produto desconhecido → `VALIDACAO` e conferência da versão no editar).
+- [X] T031 [P] [US2] Integração: licença `Trial` no CRM e no Bot; segunda licença vigente no CRM → 409 `CONFLITO`; depois de cancelar, uma nova é aceita em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/LicencasTests.cs` — US2-1, US2-2
+  > Evidência red: com a tradução de `IX_Licenca_Vigente` desligada → `Expected segunda.StatusCode to be Conflict, but found InternalServerError` e, nas 5 simultâneas, `Conflict to be 4, but found 0`. Restaurado → verde.
+- [X] T032 [P] [US2] Integração: `ativar`, `suspender`, `reativar`, `cancelar` e transição inválida → 409; `PUT` prorroga `validaAte`; `versao` desatualizada → 409 — US2-3, US2-4, research R3, R4
+  > Evidência red: sem o tratamento de `DbUpdateConcurrencyException` → `Expected desatualizada.StatusCode to be Conflict, but found InternalServerError`. Restaurado → verde.
 
 ### Implementação
 
-- [ ] T033 [US2] Agregado `Licenca` conforme data-model.md (`Licenca.Id`, `Licenca.EmpresaId`, `Licenca.Produto`, `Licenca.Plano`, `Licenca.Status`, `Licenca.ValidaDe`, `Licenca.ValidaAte`, `Licenca.CriadaEm`, `Licenca.AlteradaEm`) em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/`
-- [ ] T034 [US2] Configuração Fluent (`IX_Licenca_Vigente` único parcial, FKs, `xmin`) e migração `AdicionarLicencas`
-- [ ] T035 [US2] Casos de uso `RegistrarLicenca`, `EditarLicenca`, `MudarStatusLicenca` em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/`
-- [ ] T036 [US2] `StaffLicencasController` (`POST /empresas/{id}/licencas`, `PUT /licencas/{id}`, `POST /licencas/{id}/{acao}`)
-- [ ] T037 [US2] `docs/front/12-staff-licencas.md` no nível do Art. VII (inclui a máquina de estados)
+- [X] T033 [US2] Agregado `Licenca` conforme data-model.md (`Licenca.Id`, `Licenca.EmpresaId`, `Licenca.Produto`, `Licenca.Plano`, `Licenca.Status`, `Licenca.ValidaDe`, `Licenca.ValidaAte`, `Licenca.CriadaEm`, `Licenca.AlteradaEm`) em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/`
+- [X] T034 [US2] Configuração Fluent (`IX_Licenca_Vigente` único parcial, FKs, `xmin`) e migração `AdicionarLicencas`
+  > Migração revisada: tabela, FKs para `Empresa` e `ProdutoTarsys`, `IX_Licenca_Vigente` com filtro `"Status" <> 'Cancelada'`. `UnidadeDeTrabalho` passou a traduzir `DbUpdateConcurrencyException` em `CONFLITO` (research R4).
+- [X] T035 [US2] Casos de uso `RegistrarLicenca`, `EditarLicenca`, `MudarStatusLicenca` em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/`
+- [X] T036 [US2] `StaffLicencasController` (`POST /empresas/{id}/licencas`, `PUT /licencas/{id}`, `POST /licencas/{id}/{acao}`)
+  > Rotas `api/v1/empresas/{id}/licencas`, `api/v1/licencas/{id}` e `api/v1/licencas/{id}/{acao}`; ação desconhecida → 400.
+- [X] T037 [US2] `docs/front/12-staff-licencas.md` no nível do Art. VII (inclui a máquina de estados)
+  > Feito, e linha 12 no índice `docs/front/README.md`.
 
 ---
 

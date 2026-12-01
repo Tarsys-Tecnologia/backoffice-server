@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Empresas;
+using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure.Email;
@@ -34,6 +35,8 @@ public static class DependencyInjection
             new Error(Error.Codigos.CodigoEmpresaDuplicado, "Já existe uma empresa com este código.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(UnidadeConfiguration.IndiceNome,
             new Error(Error.Codigos.Conflito, "Já existe uma unidade com este nome nesta empresa.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(LicencaConfiguration.IndiceVigente,
+            new Error(Error.Codigos.Conflito, "Já existe uma licença não cancelada deste produto para a empresa.")));
         services.AddScoped<UnidadeDeTrabalho>();
         services.AddScoped<IUnidadeDeTrabalho>(sp => sp.GetRequiredService<UnidadeDeTrabalho>());
 
@@ -52,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IParametros, Parametros.Parametros>();
         services.AddScoped<IParametroRepositorio, ParametroRepositorio>();
         services.AddScoped<IEmpresaRepositorio, EmpresaRepositorio>();
+        services.AddScoped<ILicencaRepositorio, LicencaRepositorio>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());

@@ -1,0 +1,130 @@
+using System.Globalization;
+using FluentValidation;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
+
+namespace Tarsys.Backoffice.Application.Gestao.Features.Licencas;
+
+/// <summary>Registra a licença de uma empresa num produto (US2 da spec 002).</summary>
+public sealed record RegistrarLicencaCommand(
+    Guid EmpresaId,
+    string Produto,
+    string Plano,
+    string Status,
+    DateTimeOffset ValidaDe,
+    DateTimeOffset? ValidaAte) : ICommand<Guid>;
+
+/// <summary>Muda plano e fim da validade, conferindo a versão lida (research R4).</summary>
+public sealed record EditarLicencaCommand(Guid Id, string Plano, DateTimeOffset? ValidaAte, string Versao) : ICommand<Unit>;
+
+/// <summary>Ativar, suspender, reativar ou cancelar (research R3).</summary>
+public sealed record MudarStatusLicencaCommand(Guid Id, string Acao) : ICommand<Unit>;
+
+internal static class RegrasLicenca
+{
+    internal static readonly string[] StatusIniciais = [nameof(StatusLicenca.Trial), nameof(StatusLicenca.Ativa)];
+
+    internal static readonly Dictionary<string, AcaoLicenca> Acoes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ativar"] = AcaoLicenca.Ativar,
+        ["suspender"] = AcaoLicenca.Suspender,
+        ["reativar"] = AcaoLicenca.Reativar,
+        ["cancelar"] = AcaoLicenca.Cancelar,
+    };
+
+    internal static bool VersaoValida(string? versao) =>
+        uint.TryParse(versao, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+    internal static Error NaoEncontrada(Guid id) => new(Error.Codigos.NaoEncontrado, $"Licença {id} não encontrada.");
+}
+
+public sealed class RegistrarLicencaValidator : AbstractValidator<RegistrarLicencaCommand>
+{
+    public RegistrarLicencaValidator()
+    {
+        RuleFor(x => x.Produto).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Plano).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Status).Must(s => RegrasLicenca.StatusIniciais.Contains(s, StringComparer.Ordinal))
+            .WithMessage("A licença nasce Trial ou Ativa.");
+        RuleFor(x => x.ValidaAte).GreaterThan(x => x.ValidaDe).When(x => x.ValidaAte is not null)
+            .WithMessage("O fim da validade precisa ser depois do início.");
+    }
+}
+
+public sealed class EditarLicencaValidator : AbstractValidator<EditarLicencaCommand>
+{
+    public EditarLicencaValidator()
+    {
+        RuleFor(x => x.Plano).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Versao).Must(RegrasLicenca.VersaoValida).WithMessage("Envie a versao que veio na leitura da licença.");
+    }
+}
+
+public sealed class MudarStatusLicencaValidator : AbstractValidator<MudarStatusLicencaCommand>
+{
+    public MudarStatusLicencaValidator() =>
+        RuleFor(x => x.Acao).Must(a => a is not null && RegrasLicenca.Acoes.ContainsKey(a))
+            .WithMessage("Ação deve ser ativar, suspender, reativar ou cancelar.");
+}
+
+public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+    : ICommandHandler<RegistrarLicencaCommand, Guid>
+{
+    public async Task<Result<Guid>> Handle(RegistrarLicencaCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (!await repositorio.EmpresaExisteAsync(command.EmpresaId, ct).ConfigureAwait(false))
+        {
+            return new Error(Error.Codigos.NaoEncontrado, $"Empresa {command.EmpresaId} não encontrada.");
+        }
+
+        var produto = await repositorio.ObterProdutoAsync(command.Produto, ct).ConfigureAwait(false);
+        if (produto is null)
+        {
+            return Error.Validacao(new Dictionary<string, string[]> { ["produto"] = ["Produto desconhecido. Use CRM ou TARSYSBOT."] });
+        }
+
+        var licenca = Licenca.Registrar(command.EmpresaId, produto, command.Plano, Enum.Parse<StatusLicenca>(command.Status),
+            command.ValidaDe, command.ValidaAte, relogio.GetUtcNow());
+        if (!licenca.IsSuccess)
+        {
+            return licenca.Error!;
+        }
+
+        // Uma vigente por produto: garantida pelo índice IX_Licenca_Vigente, traduzido para CONFLITO (research R2, R3).
+        repositorio.Adicionar(licenca.Value);
+        return Result<Guid>.Success(licenca.Value.Id);
+    }
+}
+
+public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+    : ICommandHandler<EditarLicencaCommand, Unit>
+{
+    public async Task<Result<Unit>> Handle(EditarLicencaCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var licenca = await repositorio.ObterAsync(command.Id, ct).ConfigureAwait(false);
+        if (licenca is null)
+        {
+            return RegrasLicenca.NaoEncontrada(command.Id);
+        }
+
+        repositorio.DefinirVersaoEsperada(licenca, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
+        return licenca.Editar(command.Plano, command.ValidaAte, relogio.GetUtcNow());
+    }
+}
+
+public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+    : ICommandHandler<MudarStatusLicencaCommand, Unit>
+{
+    public async Task<Result<Unit>> Handle(MudarStatusLicencaCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var licenca = await repositorio.ObterAsync(command.Id, ct).ConfigureAwait(false);
+        return licenca is null
+            ? RegrasLicenca.NaoEncontrada(command.Id)
+            : licenca.Aplicar(RegrasLicenca.Acoes[command.Acao], relogio.GetUtcNow());
+    }
+}

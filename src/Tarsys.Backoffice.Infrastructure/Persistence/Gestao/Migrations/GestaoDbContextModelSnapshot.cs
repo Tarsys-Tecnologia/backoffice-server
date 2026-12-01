@@ -145,6 +145,59 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AlteradaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Plano")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("ValidaAte")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ValidaDe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Produto");
+
+                    b.HasIndex("EmpresaId", "Produto")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Licenca_Vigente")
+                        .HasFilter("\"Status\" <> 'Cancelada'");
+
+                    b.ToTable("Licenca", "gestao");
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", b =>
                 {
                     b.Property<string>("Codigo")
@@ -571,6 +624,21 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
                         .WithMany("Unidades")
                         .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
+                        .WithMany()
+                        .HasForeignKey("Produto")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

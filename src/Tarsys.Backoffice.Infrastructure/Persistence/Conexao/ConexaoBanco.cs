@@ -64,6 +64,12 @@ public sealed class UnidadeDeTrabalho(ConexaoBanco conexao, IServiceProvider ser
                 await contexto.SaveChangesAsync(ct).ConfigureAwait(false);
             }
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Versão lida pelo cliente ficou para trás (xmin, research R4 da 002).
+            await DesfazerAsync(CancellationToken.None).ConfigureAwait(false);
+            return new Error(Error.Codigos.Conflito, "O registro foi alterado por outra pessoa. Recarregue e tente de novo.");
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violacao
                                            && traducao.Traduzir(violacao.ConstraintName) is { } erro)
         {

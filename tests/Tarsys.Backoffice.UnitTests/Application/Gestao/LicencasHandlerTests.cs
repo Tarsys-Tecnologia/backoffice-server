@@ -1,0 +1,115 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Tarsys.Backoffice.Application.Gestao.Licencas;
+using Tarsys.Backoffice.Application.Gestao.Features.Licencas;
+using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
+
+namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
+
+/// <summary>US2: casos de uso de licença.</summary>
+public sealed class LicencasHandlerTests
+{
+    private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private readonly ILicencaRepositorio _repositorio = Substitute.For<ILicencaRepositorio>();
+    private readonly FakeTimeProvider _relogio = new(_agora);
+
+    private RegistrarLicencaHandler Registrar => new(_repositorio, _relogio);
+
+    private static RegistrarLicencaCommand Comando(string produto = ProdutoTarsys.Crm) =>
+        new(Guid.CreateVersion7(), produto, "Piloto", "Trial", _agora, _agora.AddDays(60));
+
+    [Fact]
+    public async Task Registrar_EmpresaInexistente_NaoEncontrado()
+    {
+        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var resultado = await Registrar.Handle(Comando(), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
+        _repositorio.DidNotReceive().Adicionar(Arg.Any<Licenca>());
+    }
+
+    [Fact]
+    public async Task Registrar_Backoffice_RegraNegocio()
+    {
+        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _repositorio.ObterProdutoAsync(ProdutoTarsys.Backoffice, Arg.Any<CancellationToken>())
+            .Returns(new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false));
+
+        var resultado = await Registrar.Handle(Comando(ProdutoTarsys.Backoffice), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
+        _repositorio.DidNotReceive().Adicionar(Arg.Any<Licenca>());
+    }
+
+    [Fact]
+    public async Task Registrar_ProdutoDesconhecido_Validacao()
+    {
+        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var resultado = await Registrar.Handle(Comando("XYZ"), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.Validacao);
+    }
+
+    [Fact]
+    public async Task Registrar_Valida_AdicionaEDevolveOId()
+    {
+        var comando = Comando();
+        _repositorio.EmpresaExisteAsync(comando.EmpresaId, Arg.Any<CancellationToken>()).Returns(true);
+        _repositorio.ObterProdutoAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>())
+            .Returns(new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true));
+
+        var resultado = await Registrar.Handle(comando, CancellationToken.None);
+
+        resultado.IsSuccess.Should().BeTrue();
+        _repositorio.Received(1).Adicionar(Arg.Is<Licenca>(l =>
+            l.Id == resultado.Value && l.EmpresaId == comando.EmpresaId && l.Status == StatusLicenca.Trial));
+    }
+
+    [Fact]
+    public async Task Editar_LicencaInexistente_NaoEncontrado()
+    {
+        var resultado = await new EditarLicencaHandler(_repositorio, _relogio)
+            .Handle(new EditarLicencaCommand(Guid.CreateVersion7(), "Piloto", null, "1"), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
+    }
+
+    [Fact]
+    public async Task Editar_ConfereAVersaoLidaPeloCliente()
+    {
+        var licenca = Licenca.Registrar(Guid.CreateVersion7(),
+            new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true), "Piloto", StatusLicenca.Trial, _agora, null, _agora).Value;
+        _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
+
+        var resultado = await new EditarLicencaHandler(_repositorio, _relogio)
+            .Handle(new EditarLicencaCommand(licenca.Id, "Piloto 2", _agora.AddDays(30), "4242"), CancellationToken.None);
+
+        resultado.IsSuccess.Should().BeTrue();
+        _repositorio.Received(1).DefinirVersaoEsperada(licenca, 4242u);
+        licenca.Plano.Should().Be("Piloto 2");
+    }
+
+    [Fact]
+    public async Task MudarStatus_LicencaInexistente_NaoEncontrado()
+    {
+        var resultado = await new MudarStatusLicencaHandler(_repositorio, _relogio)
+            .Handle(new MudarStatusLicencaCommand(Guid.CreateVersion7(), "cancelar"), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
+    }
+
+    [Fact]
+    public void Validators_RecusamEntradasForaDoContrato()
+    {
+        new RegistrarLicencaValidator().Validate(new RegistrarLicencaCommand(Guid.Empty, "", "", "Suspensa", _agora, _agora.AddDays(-1)))
+            .Errors.Select(e => e.PropertyName).Should().Contain(["Produto", "Plano", "Status", "ValidaAte"]);
+        new EditarLicencaValidator().Validate(new EditarLicencaCommand(Guid.CreateVersion7(), "", null, "abc"))
+            .Errors.Select(e => e.PropertyName).Should().Contain(["Plano", "Versao"]);
+        new MudarStatusLicencaValidator().Validate(new MudarStatusLicencaCommand(Guid.CreateVersion7(), "apagar"))
+            .Errors.Select(e => e.PropertyName).Should().Contain("Acao");
+    }
+}

@@ -2,7 +2,7 @@
 
 Fontes: [spec 002](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros).
 
-> Esta página cresce a cada história da spec 002. Hoje cobre **criar empresa** (US1). Licenças (US2), edição e unidades (US3) e consulta (US4) entram aqui quando forem implementadas.
+> Esta página cresce a cada história da spec 002. Hoje cobre **criar empresa** (US1). Edição e unidades (US3) e consulta (US4) entram aqui quando forem implementadas. Licenças estão em [12 — Staff: licenças](12-staff-licencas.md).
 
 ## Quando acontece
 
