@@ -39,10 +39,10 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Entra:**
 - `Empresa` (código único e imutável, fuso), `Unidade`, `ProdutoTarsys` (seed `BACKOFFICE`, `CRM`, `TARSYSBOT`), `Licenca` com status e validade (sem plano completo: plano como texto);
 - empresa `TARSYS` em seed;
-- API do staff para essas entidades (§8.3), com o primeiro Administrador informado na criação da empresa (o convite em si depende da 003);
+- API do staff para essas entidades (§8.3). O primeiro Administrador **não** entra aqui: o staff o define na 003, junto com o convite [Lucas, 01/12];
 - autorização provisória do staff por chave de ambiente **só em desenvolvimento**, trocada pelo token na 003.
 
-**Não entra:** módulos, planos, parâmetros por tela, provisionamento (004).
+**Não entra:** módulos, planos, limites (`MaxUnidades`, `MaxUsuarios`: vêm com os planos na 007 [Lucas, 01/12]), parâmetros por tela, provisionamento (004).
 
 **Pronto quando:** o staff cadastra a empresa do piloto com as lojas como unidades e licença `Trial` no CRM e no Bot; `CODIGO_EMPRESA_DUPLICADO` funciona.
 
@@ -57,6 +57,7 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - sessões com tempo ocioso e máximo por cargo (§7.5), refresh rotativo, logout de todos os produtos da sessão;
 - segurança da tela (§7.7): mensagem única, bloqueio, limite por IP, registro de autenticação, CORS do token;
 - staff entrando no Backoffice (`aud = BACKOFFICE`), substituindo a chave provisória da 002;
+- "definir administrador da empresa" no cadastro do staff: cria o acesso Administrador e manda o convite (saiu da 002) [Lucas, 01/12];
 - chaves de assinatura e Data Protection persistidas.
 
 **Não entra:** gestão de acessos pelo cliente (005), modo suporte (006), eventos para os produtos (004).
@@ -79,7 +80,7 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 
 ## 005 — Gestão de acessos ("Minha empresa")
 
-**Entra:** API de acessos para Administrador e Gerente (§7.8), com regras de cargo (§7.2), limite `MaxUsuarios` ao liberar produto (§8.4), filtro por empresa e testes de isolamento (Art. II), inclusive do Gerente fora das unidades dele.
+**Entra:** API de acessos para Administrador e Gerente (§7.8), com regras de cargo (§7.2), limite `MaxUsuarios` ao liberar produto (§8.4) — aplicado só quando o plano definir o limite; até a 007 não há limite [Proposta, consequência da decisão de 01/12], filtro por empresa e testes de isolamento (Art. II), inclusive do Gerente fora das unidades dele.
 
 **Pronto quando:** o Administrador do piloto cria um Gerente; o Gerente cria um Colaborador sem e-mail com senha provisória e o desativa; o Gerente recebe `CARGO_NAO_PERMITIDO` ao tentar criar outro Gerente.
 

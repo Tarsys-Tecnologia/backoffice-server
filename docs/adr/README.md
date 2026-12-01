@@ -27,6 +27,7 @@ A documentação do CRM e do Bot ainda está incompleta e muda com frequência. 
 | # | Decisão | Status |
 |---|---|---|
 | 0012 | [Segue os padrões técnicos e de processo do Tarsys CRM](0012-segue-os-padroes-do-crm.md) | Aceita |
+| 0013 | [Ambiente de homologação (Staging) no Render, plano gratuito](0013-homologacao-no-render.md) | Aceita |
 
 ## Pendências em outros repositórios
 
