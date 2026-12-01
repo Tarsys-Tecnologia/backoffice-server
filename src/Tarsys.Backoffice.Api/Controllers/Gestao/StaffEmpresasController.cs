@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
@@ -12,6 +13,15 @@ namespace Tarsys.Backoffice.Api.Controllers.Gestao;
 [Route("api/v1/empresas")]
 public sealed class StaffEmpresasController(IDispatcher dispatcher) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] string? busca, [FromQuery] string? status,
+        [FromQuery] int pagina = 1, [FromQuery] int tamanhoPagina = 20, CancellationToken ct = default) =>
+        this.ToHttp(await dispatcher.Query(new ListarEmpresasQuery(busca, status, pagina, tamanhoPagina), ct));
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Obter(Guid id, CancellationToken ct) =>
+        this.ToHttp(await dispatcher.Query(new ObterEmpresaQuery(id), ct));
+
     [HttpPost]
     public async Task<IActionResult> Criar(CriarEmpresaRequest request, CancellationToken ct)
     {

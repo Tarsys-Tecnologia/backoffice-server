@@ -100,7 +100,7 @@ Resposta **201** com `Location: /api/v1/licencas/{id}` e `{ "id": "0193a1c4-..."
 |---|---|---|---|
 | `plano` | string | sim | 1 a 100 |
 | `validaAte` | date-time \| null | sim (pode ser `null`) | depois de `validaDe` da licença |
-| `versao` | string | sim | A `versao` que veio na leitura da licença (detalhe da empresa, US4). Número em texto |
+| `versao` | string | sim | A `versao` da licença no detalhe da empresa (`GET /api/v1/empresas/{id}`). Número em texto |
 
 ```json
 { "plano": "Piloto estendido", "validaAte": "2027-03-31T23:59:59-03:00", "versao": "1234" }
@@ -139,5 +139,5 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 ## Situação
 
 - **[Definido]** Registrar, editar e mudar situação: implementados e testados na spec 002 (US2).
-- **[Spec 002, US4]** A leitura (com `versao`) vem no detalhe da empresa, `GET /api/v1/empresas/{id}`.
+- **[Definido]** A leitura (com `versao`) vem no detalhe da empresa, `GET /api/v1/empresas/{id}` ([10](10-staff-empresas.md)).
 - **[Spec 003]** O login passa a recusar a entrada em produto sem licença `Trial` ou `Ativa` válida.

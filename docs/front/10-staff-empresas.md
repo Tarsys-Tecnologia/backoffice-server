@@ -2,7 +2,7 @@
 
 Fontes: [spec 002](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros).
 
-> Esta página cresce a cada história da spec 002. Hoje cobre **criar empresa** (US1). Edição e unidades (US3) e consulta (US4) entram aqui quando forem implementadas. Licenças estão em [12 — Staff: licenças](12-staff-licencas.md).
+> Esta página cresce a cada história da spec 002. Hoje cobre **criar empresa** (US1) e **consultar** (US4). Edição e unidades (US3) entram aqui quando forem implementadas. Licenças estão em [12 — Staff: licenças](12-staff-licencas.md).
 
 ## Quando acontece
 
@@ -44,7 +44,7 @@ sequenceDiagram
 
 Mostre o código em maiúsculas enquanto a pessoa digita: a API grava assim e ele aparece na tela de login dos clientes.
 
-## Endpoint
+## Criar empresa
 
 ### `POST /api/v1/empresas`
 
@@ -105,6 +105,102 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 }
 ```
 
+## Consultar empresas (lista e detalhe)
+
+```mermaid
+sequenceDiagram
+    actor S as Staff Tarsys
+    participant F as Front do staff
+    participant BO as Backoffice
+    S->>F: abre "Empresas"
+    F->>BO: GET /api/v1/empresas?busca=&status=&pagina=1&tamanhoPagina=20
+    BO-->>F: 200 { itens, total, pagina, tamanhoPagina }
+    S->>F: abre uma empresa
+    F->>BO: GET /api/v1/empresas/{id}
+    BO-->>F: 200 detalhe (unidades, licenças, versao) ou 404
+    F->>BO: GET /api/v1/produtos (uma vez, para os seletores)
+```
+
+### Estados da tela
+
+| Tela | Estado | O que aparece |
+|---|---|---|
+| Lista | `carregando` / `vazia` / `lista` / `erro` | Tabela: código, nome (e nome fantasia embaixo, menor), situação (`Ativa` / `Desativada`), unidades ativas. Campo de busca (código ou parte do nome; espere ~300 ms depois da última tecla), filtro de situação, paginação. Botão **Nova empresa** |
+| Lista | `vazia` com busca | "Nenhuma empresa encontrada para “{busca}”." com botão **Limpar busca** |
+| Detalhe | `carregando` / `detalhe` / `nao-encontrada` | Dados da empresa, unidades (ativas e inativas, inativas em cinza) e licenças ([12](12-staff-licencas.md)). Em 404: "Empresa não encontrada." e volta para a lista |
+
+Guarde a `versao` da empresa e de cada licença: ela vai de volta nas edições (`PUT`). Depois de qualquer alteração, recarregue o detalhe para pegar a `versao` nova.
+
+### `GET /api/v1/empresas`
+
+| Parâmetro (query) | Tipo | Obrigatório | Validação | Exemplo |
+|---|---|---|---|---|
+| `busca` | string | não | até 150. Parte do código ou do nome, sem diferenciar maiúsculas. `%` e `_` valem como texto | `exemplo` |
+| `status` | string | não | `Ativa` ou `Desativada` | `Ativa` |
+| `pagina` | int | não | ≥ 1, padrão 1 | `1` |
+| `tamanhoPagina` | int | não | 1 a 100, padrão 20 | `20` |
+
+Ordenada por nome. Resposta **200**:
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `itens[].id` | uuid | |
+| `itens[].codigo` | string | Em maiúsculas |
+| `itens[].nome` | string | |
+| `itens[].nomeFantasia` | string \| null | |
+| `itens[].status` | `Ativa` \| `Desativada` | |
+| `itens[].unidadesAtivas` | int | |
+| `total` | int | Total com os filtros, para a paginação |
+| `pagina` | int | |
+| `tamanhoPagina` | int | |
+
+```json
+{
+  "itens": [
+    { "id": "0193a1b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b", "codigo": "EXEMPLO", "nome": "Depósito Exemplo Ltda",
+      "nomeFantasia": "Depósito Exemplo", "status": "Ativa", "unidadesAtivas": 2 }
+  ],
+  "total": 1, "pagina": 1, "tamanhoPagina": 20
+}
+```
+
+Erros: 400 `VALIDACAO` (parâmetro fora da tabela), 401 `NAO_AUTORIZADO`.
+
+### `GET /api/v1/empresas/{id}`
+
+Resposta **200**:
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id`, `codigo`, `nome` | uuid, string, string | |
+| `nomeFantasia`, `documento`, `segmento` | string \| null | `documento` sem pontuação (formate na tela: CPF `000.000.000-00`, CNPJ `00.000.000/0000-00`, alfanumérico também) |
+| `contato` | `{ nome, email, telefone }` | Sempre presente; campos podem ser `null` |
+| `fusoHorario` | string | Id IANA |
+| `status` | `Ativa` \| `Desativada` | |
+| `criadaEm` | date-time | |
+| `unidades[]` | `{ id, nome, ativa }` | Na ordem em que foram criadas |
+| `licencas[]` | `{ id, produto, plano, status, validaDe, validaAte, versao }` | Inclui as canceladas (histórico); por produto, a mais nova primeiro |
+| `versao` | string | Concorrência da empresa (mandar no `PUT` da US3) |
+
+```json
+{
+  "id": "0193a1b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b", "codigo": "EXEMPLO", "nome": "Depósito Exemplo Ltda",
+  "nomeFantasia": "Depósito Exemplo", "documento": "12ABC34501DE35",
+  "contato": { "nome": "Maria", "email": "maria@exemplo.com.br", "telefone": "+5563999990000" },
+  "fusoHorario": "America/Araguaina", "segmento": null, "status": "Ativa", "criadaEm": "2026-12-01T13:24:03Z",
+  "unidades": [ { "id": "0193a1b2-...", "nome": "Loja Centro", "ativa": true } ],
+  "licencas": [ { "id": "0193a1c4-...", "produto": "CRM", "plano": "Piloto", "status": "Trial",
+                  "validaDe": "2026-12-01T03:00:00Z", "validaAte": null, "versao": "1234" } ],
+  "versao": "1233"
+}
+```
+
+Erros: 404 `NAO_ENCONTRADO`, 401 `NAO_AUTORIZADO`. As datas voltam em UTC; mostre no `fusoHorario` da empresa.
+
+### `GET /api/v1/produtos`
+
+Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel": false }, { "codigo": "CRM", ... , "licenciavel": true }, { "codigo": "TARSYSBOT", ... }]`. Use só os `licenciavel: true` no seletor de produto da licença.
+
 ## Dados que já existem
 
 - Produtos: `BACKOFFICE` (não licenciável), `CRM` e `TARSYSBOT`.
@@ -113,4 +209,5 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 ## Situação
 
 - **[Definido]** `POST /api/v1/empresas`: implementado e testado na spec 002 (US1).
+- **[Definido]** `GET /api/v1/empresas`, `GET /api/v1/empresas/{id}` e `GET /api/v1/produtos`: implementados e testados na spec 002 (US4).
 - **[Spec 003]** O header `X-Chave-Staff` sai quando o staff passar a entrar pelo login (cliente OIDC `backoffice-web`).

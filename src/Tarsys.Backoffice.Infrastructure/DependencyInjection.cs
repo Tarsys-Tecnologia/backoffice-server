@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Empresas;
+using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
 using Tarsys.Backoffice.Domain.Abstractions;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IParametroRepositorio, ParametroRepositorio>();
         services.AddScoped<IEmpresaRepositorio, EmpresaRepositorio>();
         services.AddScoped<ILicencaRepositorio, LicencaRepositorio>();
+        services.AddScoped<IConsultasGestao, ConsultasGestao>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());

@@ -125,13 +125,17 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes ⚠️
 
-- [ ] T044 [P] [US4] Integração: listagem paginada com busca por código ou nome e filtro por situação; `tamanhoPagina` > 100 → 400; detalhe com unidades, licenças e `versao`; id inexistente → 404; `GET /produtos` em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/ConsultasTests.cs` — US4-1, US4-2, FR-017
+- [X] T044 [P] [US4] Integração: listagem paginada com busca por código ou nome e filtro por situação; `tamanhoPagina` > 100 → 400; detalhe com unidades, licenças e `versao`; id inexistente → 404; `GET /produtos` em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/ConsultasTests.cs` — US4-1, US4-2, FR-017
+  > Evidência red: antes dos endpoints → `Expected 400, but found MethodNotAllowed` / `Expected OK, but found NotFound` (9 de 9). Busca com `_`: sem escapar o curinga do `ILIKE` → `Expected total to be 0, but found 3`. Restaurado → verde. Inclui 401 sem chave e o uso da `versao` do detalhe para editar a licença.
 
 ### Implementação
 
-- [ ] T045 [US4] Queries `ListarEmpresas`, `ObterEmpresa`, `ListarProdutos` com projeção e `AsNoTracking`
-- [ ] T046 [US4] Endpoints `GET /empresas`, `GET /empresas/{id}`, `GET /produtos` (`StaffProdutosController`)
-- [ ] T047 [US4] `docs/front/10-staff-empresas.md` (lista e detalhe)
+- [X] T045 [US4] Queries `ListarEmpresas`, `ObterEmpresa`, `ListarProdutos` com projeção e `AsNoTracking`
+  > Porta de leitura `IConsultasGestao` (Application) com DTOs; `ConsultasGestao` (Infrastructure) com projeção e `AsNoTracking`. Busca por `ILIKE` em código ou nome com `%`, `_` e `\` escapados; ordenação por nome. Feita antes da US3 **[Proposta: ordem trocada para entregar a `versao` do detalhe]**.
+- [X] T046 [US4] Endpoints `GET /empresas`, `GET /empresas/{id}`, `GET /produtos` (`StaffProdutosController`)
+  > `GET /empresas` e `GET /empresas/{id}` no `StaffEmpresasController`; `StaffProdutosController`.
+- [X] T047 [US4] `docs/front/10-staff-empresas.md` (lista e detalhe)
+  > Seção "Consultar empresas" em `docs/front/10-staff-empresas.md`; `12-staff-licencas.md` aponta para a `versao` do detalhe.
 
 ---
 
