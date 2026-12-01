@@ -101,7 +101,7 @@ Enquanto o login (003) não existe, o staff chama a API com uma chave configurad
 
 **Acceptance Scenarios**:
 
-1. **Given** o ambiente Development ou Staging com a chave configurada, **When** o staff chama a API com a chave certa, **Then** é atendido, e a auditoria registra "staff (chave de desenvolvimento)".
+1. **Given** o ambiente Development ou Staging com a chave configurada, **When** o staff chama a API com a chave certa, **Then** é atendido, e a auditoria registra "staff (chave provisória)".
 2. **Given** chave errada ou ausente, **When** chama, **Then** recebe 401 `NAO_AUTORIZADO`.
 3. **Given** o ambiente Production, **When** alguém chama com qualquer chave, **Then** recebe 401 `NAO_AUTORIZADO` (o esquema provisório nem é registrado fora de Development, Testes e Staging).
 
@@ -149,7 +149,7 @@ O outro sócio implementa o front do painel do staff contra uma API de verdade, 
 - **FR-007**: `ProdutoTarsys` MUST existir por seed: `BACKOFFICE`, `CRM`, `TARSYSBOT`.
 - **FR-008**: O staff MUST poder registrar licença por empresa e produto (`CRM` ou `TARSYSBOT`), com plano (texto), situação inicial `Trial` ou `Ativa`, `validaDe` e `validaAte` (opcional = sem fim).
 - **FR-009**: No máximo uma licença não cancelada por empresa e produto (índice único parcial no banco).
-- **FR-010**: Transições: `Trial → Ativa | Suspensa | Cancelada`; `Ativa → Suspensa | Cancelada`; `Suspensa → Ativa | Cancelada`; `Cancelada` é final. Transição inválida → 409 `CONFLITO`.
+- **FR-010**: Transições: `Trial → Ativa | Suspensa | Cancelada`; `Ativa → Suspensa | Cancelada`; `Suspensa → Ativa | Cancelada`; `Cancelada` é final. Transição inválida → 409 `CONFLITO`. `Trial → Ativa` por "ativar"; `Suspensa → Ativa` por "reativar"; o plano e a validade podem ser editados (prorrogar o trial) [Proposta, no plano: research R3].
 - **FR-011**: Licença para `BACKOFFICE` → 422 `REGRA_NEGOCIO`.
 
 **Empresa da Tarsys**
@@ -168,7 +168,7 @@ O outro sócio implementa o front do painel do staff contra uma API de verdade, 
 **Acesso e API**
 
 - **FR-014**: Todos os endpoints desta feature MUST exigir o staff. Até a 003, pela chave provisória do header `X-Chave-Staff` (valor em secret de ambiente, comparado em tempo constante, nunca em log) **[Proposta]**, aceita **só** nos ambientes Development, Testes e **Staging** (homologação online para o front do painel, sem dado real de cliente, só HTTPS) **[Lucas, 01/12]**. Em Production o esquema provisório não é registrado e a API responde 401 até a 003.
-- **FR-015**: A API MUST ficar sob `/api/v1/empresas`, `/api/v1/empresas/{id}/unidades`, `/api/v1/empresas/{id}/licencas`, `/api/v1/licencas/{id}/suspender|reativar|cancelar` e `/api/v1/produtos` (visão §8.3), com Controllers + CQRS (Art. V).
+- **FR-015**: A API MUST ficar sob `/api/v1/empresas`, `/api/v1/empresas/{id}/unidades`, `/api/v1/empresas/{id}/licencas`, `/api/v1/licencas/{id}` (editar plano e validade), `/api/v1/licencas/{id}/ativar|suspender|reativar|cancelar` e `/api/v1/produtos` (visão §8.3), com Controllers + CQRS (Art. V).
 - **FR-016**: Endpoints marcados `[AdministrativeAccess]`: sem filtro por empresa, toda ação auditada (Art. II).
 - **FR-017**: Listagem MUST ser paginada (padrão 20, máximo 100) com busca por código ou nome e filtro por situação.
 - **FR-018**: Erros do catálogo: `VALIDACAO`, `NAO_AUTORIZADO`, `NAO_ENCONTRADO`, `CONFLITO`, `CODIGO_EMPRESA_DUPLICADO`, `REGRA_NEGOCIO`.
