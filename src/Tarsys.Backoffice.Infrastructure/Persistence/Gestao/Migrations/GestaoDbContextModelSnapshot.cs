@@ -23,6 +23,248 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroDefinicao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string[]>("EscoposPermitidos")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)[]");
+
+                    b.Property<decimal?>("Maximo")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Minimo")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("SomenteStaff")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ValorPadrao")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("ValoresPermitidos")
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Chave")
+                        .IsUnique();
+
+                    b.ToTable("ParametroDefinicao", "gestao");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000001"),
+                            Chave = "auth.tokenAcesso.minutos",
+                            Descricao = "Validade do access token, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 15m,
+                            Minimo = 5m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "10"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000002"),
+                            Chave = "auth.sessao.colaborador.maximoHoras",
+                            Descricao = "Duração máxima da sessão do Colaborador (o turno), em horas.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 16m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "12"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000003"),
+                            Chave = "auth.sessao.colaborador.ociosoMinutos",
+                            Descricao = "Tempo sem renovar o token até a sessão do Colaborador cair, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 240m,
+                            Minimo = 5m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "120"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000004"),
+                            Chave = "auth.sessao.privilegiada.maximoHoras",
+                            Descricao = "Duração máxima da sessão de Administrador, Gerente e Staff, em horas.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 12m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "12"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000005"),
+                            Chave = "auth.sessao.privilegiada.ociosoMinutos",
+                            Descricao = "Tempo sem renovar o token até a sessão privilegiada cair, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 60m,
+                            Minimo = 5m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "30"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000006"),
+                            Chave = "auth.codigoEmail.validadeMinutos",
+                            Descricao = "Validade do código de 2FA enviado por e-mail, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 15m,
+                            Minimo = 5m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "10"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000007"),
+                            Chave = "auth.bloqueio.tentativas",
+                            Descricao = "Erros seguidos de senha até o bloqueio temporário.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 10m,
+                            Minimo = 3m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "5"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000008"),
+                            Chave = "auth.bloqueio.minutos",
+                            Descricao = "Duração do bloqueio temporário, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 60m,
+                            Minimo = 5m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "15"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000009"),
+                            Chave = "auth.senhaProvisoria.validadeHoras",
+                            Descricao = "Validade da senha provisória, em horas.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 168m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "72"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000010"),
+                            Chave = "auth.convite.validadeHoras",
+                            Descricao = "Validade do link de convite, em horas.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 168m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "72"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000011"),
+                            Chave = "auth.senha.tamanhoMinimo",
+                            Descricao = "Tamanho mínimo da senha.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 64m,
+                            Minimo = 8m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "8"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8000-000000000012"),
+                            Chave = "auth.suporte.duracaoMinutos",
+                            Descricao = "Duração da sessão de suporte do staff, em minutos.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 240m,
+                            Minimo = 15m,
+                            Modulo = "BACKOFFICE.AUTH",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "60"
+                        });
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroValor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AlteradoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DefinicaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Escopo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("EscopoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefinicaoId", "Escopo", "EscopoId")
+                        .IsUnique();
+
+                    b.ToTable("ParametroValor", "gestao");
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Infrastructure.Persistence.Comum.OutboxMensagem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -161,6 +403,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroValor", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroDefinicao", null)
+                        .WithMany()
+                        .HasForeignKey("DefinicaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -134,17 +134,22 @@ Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tes
 
 ### Testes (escrever antes e ver FALHAR) ⚠️
 
-- [ ] T046 [P] [US3] Unitário: regras de `ParametroDefinicao`/`ParametroValor` (tipo, faixa, escopo permitido) em `tests/Tarsys.Backoffice.UnitTests/Domain/ParametrosTests.cs`
-- [ ] T047 [P] [US3] Unitário: handler `DefinirValorParametro` → `PARAMETRO_FORA_DA_FAIXA` fora do mínimo/máximo em `tests/Tarsys.Backoffice.UnitTests/Application/DefinirValorParametroHandlerTests.cs` — cenário US3-4
-- [ ] T048 [P] [US3] Integração: após migrações, existem as 12 definições `auth.*` com padrões e faixas da tabela de seed; rodar de novo não duplica nem altera valores por empresa em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/SeedParametrosTests.cs` — cenários US3-1, US3-5
-- [ ] T049 [P] [US3] Integração: empresa sem valor lê o padrão; com valor lê o dela; chave inexistente lança exceção; gravação é auditada em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/LeituraParametrosTests.cs` — cenários US3-2, US3-3, SC-003
+- [X] T046 [P] [US3] Unitário: regras de `ParametroDefinicao`/`ParametroValor` (tipo, faixa, escopo permitido) em `tests/Tarsys.Backoffice.UnitTests/Domain/ParametrosTests.cs`
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.UnitTests` → CS0234 `Domain.Gestao` / `Application.Gestao` inexistentes.
+- [X] T047 [P] [US3] Unitário: handler `DefinirValorParametro` → `PARAMETRO_FORA_DA_FAIXA` fora do mínimo/máximo em `tests/Tarsys.Backoffice.UnitTests/Application/DefinirValorParametroHandlerTests.cs` — cenário US3-4
+  > Evidência red: mesmo build → CS0246 `DefinirValorParametroHandler` / `IParametroRepositorio` inexistentes.
+- [X] T048 [P] [US3] Integração: após migrações, existem as 12 definições `auth.*` com padrões e faixas da tabela de seed; rodar de novo não duplica nem altera valores por empresa em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/SeedParametrosTests.cs` — cenários US3-1, US3-5
+  > Evidência red: CS0234 no build de integração (tipos inexistentes). Ajuste do próprio teste: o Postgres mostra boolean como `t` em `concat_ws`; a consulta passou a usar `"SomenteStaff"::text`.
+- [X] T049 [P] [US3] Integração: empresa sem valor lê o padrão; com valor lê o dela; chave inexistente lança exceção; gravação é auditada em `tests/Tarsys.Backoffice.IntegrationTests/Parametros/LeituraParametrosTests.cs` — cenários US3-2, US3-3, SC-003
 
 ### Implementação
 
-- [ ] T050 [P] [US3] `ParametroDefinicao` e `ParametroValor` em `src/Tarsys.Backoffice.Domain/Gestao/Parametros/` conforme data-model.md (`ParametroDefinicao.Id`, `ParametroDefinicao.Chave`, `ParametroDefinicao.Tipo`, `ParametroDefinicao.ValorPadrao`, `ParametroDefinicao.Modulo`, `ParametroDefinicao.EscoposPermitidos`, `ParametroDefinicao.Descricao`, `ParametroDefinicao.Minimo`, `ParametroDefinicao.Maximo`, `ParametroDefinicao.ValoresPermitidos`, `ParametroDefinicao.SomenteStaff`; `ParametroValor.Id`, `ParametroValor.DefinicaoId`, `ParametroValor.Escopo`, `ParametroValor.EscopoId`, `ParametroValor.Valor`, `ParametroValor.AlteradoEm`)
-- [ ] T051 [US3] Configurações Fluent conforme data-model.md (`ParametroDefinicao.Chave` única, `ParametroDefinicao.ValorPadrao` e `ParametroValor.Valor` em jsonb, `ParametroDefinicao.EscoposPermitidos` como array, índice único `ParametroValor.DefinicaoId` + `ParametroValor.Escopo` + `ParametroValor.EscopoId`) e migração com `HasData` dos 12 `auth.*` (tabela de seed do data-model.md) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — FR-017, FR-018
-- [ ] T052 [US3] `Parametros` (`IParametros.ObterAsync<T>`) resolvendo Empresa → Sistema em `src/Tarsys.Backoffice.Infrastructure/Parametros/` — FR-019
-- [ ] T053 [US3] Caso de uso `DefinirValorParametro` (command, validator, handler), sem endpoint, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/` — FR-019, FR-020
+- [X] T050 [P] [US3] `ParametroDefinicao` e `ParametroValor` em `src/Tarsys.Backoffice.Domain/Gestao/Parametros/` conforme data-model.md (`ParametroDefinicao.Id`, `ParametroDefinicao.Chave`, `ParametroDefinicao.Tipo`, `ParametroDefinicao.ValorPadrao`, `ParametroDefinicao.Modulo`, `ParametroDefinicao.EscoposPermitidos`, `ParametroDefinicao.Descricao`, `ParametroDefinicao.Minimo`, `ParametroDefinicao.Maximo`, `ParametroDefinicao.ValoresPermitidos`, `ParametroDefinicao.SomenteStaff`; `ParametroValor.Id`, `ParametroValor.DefinicaoId`, `ParametroValor.Escopo`, `ParametroValor.EscopoId`, `ParametroValor.Valor`, `ParametroValor.AlteradoEm`)
+- [X] T051 [US3] Configurações Fluent conforme data-model.md (`ParametroDefinicao.Chave` única, `ParametroDefinicao.ValorPadrao` e `ParametroValor.Valor` em jsonb, `ParametroDefinicao.EscoposPermitidos` como array, índice único `ParametroValor.DefinicaoId` + `ParametroValor.Escopo` + `ParametroValor.EscopoId`) e migração com `HasData` dos 12 `auth.*` (tabela de seed do data-model.md) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — FR-017, FR-018
+  > Migração `AdicionarParametros` (Gestao): só `CreateTable`, índices e `InsertData` no Up (aditiva, Art. VIII).
+- [X] T052 [US3] `Parametros` (`IParametros.ObterAsync<T>`) resolvendo Empresa → Sistema em `src/Tarsys.Backoffice.Infrastructure/Parametros/` — FR-019
+- [X] T053 [US3] Caso de uso `DefinirValorParametro` (command, validator, handler), sem endpoint, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/` — FR-019, FR-020
+  > Nota: chave inexistente na gravação → `NAO_ENCONTRADO` (entrada do usuário); na leitura → `KeyNotFoundException` (erro de programação, edge case da spec).
 
 **Checkpoint**: T046–T049 verdes. SC-003 demonstrável.
 

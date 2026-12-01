@@ -6,3 +6,6 @@ using System.Diagnostics.CodeAnalysis;
 [assembly: SuppressMessage("Naming", "CA1716:Identifiers should not match keywords",
     Justification = "Nome 'Error' é o do padrão do CRM (Result/Error); o projeto é só C#.",
     Scope = "type", Target = "~T:Tarsys.Backoffice.Domain.Abstractions.Error")]
+[assembly: SuppressMessage("Naming", "CA1720:Identifier contains type name",
+    Justification = "Os valores de TipoParametro são os tipos do catálogo (data-model.md: bool, int, decimal, string, enum, json).",
+    Scope = "type", Target = "~T:Tarsys.Backoffice.Domain.Gestao.Parametros.TipoParametro")]

@@ -80,3 +80,12 @@ public interface IOutbox
 {
     void Gravar(EventoIntegracao evento);
 }
+
+/// <summary>
+/// Leitura de parâmetros com o valor já resolvido: Empresa → Sistema (FR-019). Chave inexistente é erro de
+/// programação e lança <see cref="KeyNotFoundException"/>.
+/// </summary>
+public interface IParametros
+{
+    Task<T> ObterAsync<T>(string chave, Guid? empresaId, CancellationToken ct);
+}
