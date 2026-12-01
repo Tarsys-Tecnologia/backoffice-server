@@ -128,7 +128,7 @@ O outro sócio implementa o front do painel do staff contra uma API de verdade, 
 - Código `TARSYS` → 409 `CODIGO_EMPRESA_DUPLICADO` (a empresa da Tarsys existe por seed).
 - Duas requisições criando o mesmo código ao mesmo tempo → uma cria, a outra recebe 409 (índice único no banco, não só checagem antes).
 - Edição concorrente da mesma empresa → 409 `CONFLITO` (concorrência otimista).
-- Documento (CNPJ/CPF) é opcional no trial; quando informado, só dígitos, com validação dos dígitos verificadores **[Proposta]**.
+- Documento (CNPJ/CPF) é opcional no trial; quando informado, CPF numérico ou CNPJ numérico **ou alfanumérico** (formato em vigor desde julho de 2026), sem pontuação, com validação dos dígitos verificadores **[Proposta, ajustado no plano: research R6]**.
 - Desativar empresa e provisionar produto não entram aqui (004): os endpoints não existem na 002.
 
 ## Requirements *(mandatory)*

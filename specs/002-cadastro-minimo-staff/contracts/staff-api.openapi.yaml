@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — API do staff (cadastro mínimo)
+  version: "1"
+  description: >
+    Feature 002. Todos os endpoints exigem o staff. Até a feature 003, pelo header X-Chave-Staff,
+    aceito só em Development, Testes e Staging; em Production respondem 401. Erros em ProblemDetails
+    (docs/front/00-referencia-comum.md §5) com `code` do catálogo (docs/contratos/erros.md).
+servers:
+  - url: https://localhost:5001
+    description: Desenvolvimento
+security:
+  - ChaveStaff: []
+paths:
+  /api/v1/produtos:
+    get:
+      summary: Lista os produtos da Tarsys
+      responses:
+        "200":
+          description: Produtos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Produto" } }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+  /api/v1/empresas:
+    get:
+      summary: Lista empresas (paginado)
+      parameters:
+        - { name: busca, in: query, schema: { type: string, maxLength: 150 }, description: "Parte do código ou do nome" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/StatusEmpresa" } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanhoPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: Página de empresas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaEmpresas" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+    post:
+      summary: Cria empresa com as unidades
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CriarEmpresa" }
+      responses:
+        "201":
+          description: Criada
+          headers: { Location: { schema: { type: string }, description: "/api/v1/empresas/{id}" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdCriado" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+        "409": { description: "CODIGO_EMPRESA_DUPLICADO", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+  /api/v1/empresas/{id}:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    get:
+      summary: Detalhe da empresa com unidades e licenças
+      responses:
+        "200":
+          description: Empresa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmpresaDetalhe" }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      summary: Edita os dados da empresa (o código não muda)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditarEmpresa" }
+      responses:
+        "204": { description: Alterada }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+  /api/v1/empresas/{id}/unidades:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      summary: Inclui unidade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NomeUnidade" }
+      responses:
+        "201":
+          description: Criada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdCriado" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+  /api/v1/empresas/{id}/unidades/{unidadeId}:
+    parameters: [ { $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/UnidadeId" } ]
+    put:
+      summary: Renomeia unidade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NomeUnidade" }
+      responses:
+        "204": { description: Alterada }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+  /api/v1/empresas/{id}/unidades/{unidadeId}/desativar:
+    parameters: [ { $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/UnidadeId" } ]
+    post:
+      summary: Desativa unidade (não pode ser a última ativa)
+      responses:
+        "204": { description: Desativada }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "422": { $ref: "#/components/responses/RegraNegocio" }
+  /api/v1/empresas/{id}/unidades/{unidadeId}/reativar:
+    parameters: [ { $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/UnidadeId" } ]
+    post:
+      summary: Reativa unidade
+      responses:
+        "204": { description: Reativada }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+  /api/v1/empresas/{id}/licencas:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      summary: Registra licença de um produto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrarLicenca" }
+      responses:
+        "201":
+          description: Registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdCriado" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+        "422": { $ref: "#/components/responses/RegraNegocio" }
+  /api/v1/licencas/{id}:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    put:
+      summary: Edita plano e validade (ex.: prorrogar o trial)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditarLicenca" }
+      responses:
+        "204": { description: Alterada }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+  /api/v1/licencas/{id}/{acao}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { name: acao, in: path, required: true, schema: { type: string, enum: [ativar, suspender, reativar, cancelar] } }
+    post:
+      summary: Muda a situação da licença (ver data-model.md, transições)
+      responses:
+        "204": { description: Alterada }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+components:
+  securitySchemes:
+    ChaveStaff:
+      type: apiKey
+      in: header
+      name: X-Chave-Staff
+      description: Provisória até a 003; só Development, Testes e Staging.
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    UnidadeId: { name: unidadeId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Validacao: { description: "VALIDACAO (com errors por campo)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    NaoAutorizado: { description: "NAO_AUTORIZADO", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    NaoEncontrado: { description: "NAO_ENCONTRADO", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    Conflito: { description: "CONFLITO (versão desatualizada, transição inválida, licença vigente ou unidade com o mesmo nome)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    RegraNegocio: { description: "REGRA_NEGOCIO", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+  schemas:
+    StatusEmpresa: { type: string, enum: [Ativa, Desativada] }
+    StatusLicenca: { type: string, enum: [Trial, Ativa, Suspensa, Cancelada] }
+    CodigoProduto: { type: string, enum: [BACKOFFICE, CRM, TARSYSBOT] }
+    IdCriado:
+      type: object
+      required: [id]
+      properties: { id: { type: string, format: uuid } }
+    Produto:
+      type: object
+      required: [codigo, nome, licenciavel]
+      properties:
+        codigo: { $ref: "#/components/schemas/CodigoProduto" }
+        nome: { type: string }
+        licenciavel: { type: boolean }
+    Contato:
+      type: object
+      properties:
+        nome: { type: [string, "null"], maxLength: 150 }
+        email: { type: [string, "null"], format: email, maxLength: 254 }
+        telefone: { type: [string, "null"], pattern: "^\\+?[0-9]{10,19}$" }
+    CriarEmpresa:
+      type: object
+      required: [codigo, nome, unidades]
+      properties:
+        codigo: { type: string, pattern: "^[A-Za-z0-9]{3,20}$", example: "exemplo" }
+        nome: { type: string, minLength: 1, maxLength: 150 }
+        nomeFantasia: { type: [string, "null"], maxLength: 150 }
+        documento: { type: [string, "null"], description: "CPF (11 dígitos) ou CNPJ (14, numérico ou alfanumérico), sem pontuação" }
+        contato: { $ref: "#/components/schemas/Contato" }
+        fusoHorario: { type: string, default: "America/Araguaina", description: "Id IANA" }
+        segmento: { type: [string, "null"], maxLength: 100 }
+        unidades:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/NomeUnidade" }
+    EditarEmpresa:
+      type: object
+      required: [nome, fusoHorario, versao]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 150 }
+        nomeFantasia: { type: [string, "null"], maxLength: 150 }
+        documento: { type: [string, "null"] }
+        contato: { $ref: "#/components/schemas/Contato" }
+        fusoHorario: { type: string }
+        segmento: { type: [string, "null"], maxLength: 100 }
+        versao: { type: string, description: "A que veio no GET" }
+    NomeUnidade:
+      type: object
+      required: [nome]
+      properties: { nome: { type: string, minLength: 1, maxLength: 100 } }
+    EmpresaResumo:
+      type: object
+      required: [id, codigo, nome, status, unidadesAtivas]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        nomeFantasia: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/StatusEmpresa" }
+        unidadesAtivas: { type: integer }
+    PaginaEmpresas:
+      type: object
+      required: [itens, total, pagina, tamanhoPagina]
+      properties:
+        itens: { type: array, items: { $ref: "#/components/schemas/EmpresaResumo" } }
+        total: { type: integer }
+        pagina: { type: integer }
+        tamanhoPagina: { type: integer }
+    Unidade:
+      type: object
+      required: [id, nome, ativa]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        ativa: { type: boolean }
+    Licenca:
+      type: object
+      required: [id, produto, plano, status, validaDe, versao]
+      properties:
+        id: { type: string, format: uuid }
+        produto: { $ref: "#/components/schemas/CodigoProduto" }
+        plano: { type: string }
+        status: { $ref: "#/components/schemas/StatusLicenca" }
+        validaDe: { type: string, format: date-time }
+        validaAte: { type: [string, "null"], format: date-time }
+        versao: { type: string }
+    EmpresaDetalhe:
+      type: object
+      required: [id, codigo, nome, fusoHorario, status, criadaEm, unidades, licencas, versao]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        nomeFantasia: { type: [string, "null"] }
+        documento: { type: [string, "null"] }
+        contato: { $ref: "#/components/schemas/Contato" }
+        fusoHorario: { type: string }
+        segmento: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/StatusEmpresa" }
+        criadaEm: { type: string, format: date-time }
+        unidades: { type: array, items: { $ref: "#/components/schemas/Unidade" } }
+        licencas: { type: array, items: { $ref: "#/components/schemas/Licenca" } }
+        versao: { type: string }
+    RegistrarLicenca:
+      type: object
+      required: [produto, plano, status, validaDe]
+      properties:
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        plano: { type: string, minLength: 1, maxLength: 100 }
+        status: { type: string, enum: [Trial, Ativa] }
+        validaDe: { type: string, format: date-time }
+        validaAte: { type: [string, "null"], format: date-time }
+    EditarLicenca:
+      type: object
+      required: [plano, validaAte, versao]
+      properties:
+        plano: { type: string, minLength: 1, maxLength: 100 }
+        validaAte: { type: [string, "null"], format: date-time }
+        versao: { type: string }
+    Problema:
+      type: object
+      required: [type, title, status, instance, code, correlationId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string }
+        correlationId: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
