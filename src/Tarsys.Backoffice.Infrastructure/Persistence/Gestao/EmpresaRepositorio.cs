@@ -10,8 +10,13 @@ public sealed class EmpresaRepositorio(GestaoDbContext contexto) : IEmpresaRepos
     public Task<bool> CodigoExisteAsync(string codigo, CancellationToken ct) =>
         contexto.Set<Empresa>().AnyAsync(e => e.Codigo == codigo, ct);
 
-    public Task<Empresa?> ObterAsync(Guid id, CancellationToken ct) =>
-        contexto.Set<Empresa>().Include(e => e.Unidades).SingleOrDefaultAsync(e => e.Id == id, ct);
+    public async Task<Empresa?> ObterAsync(Guid id, CancellationToken ct)
+    {
+        // Trava a empresa na transação do command; a segunda alteração espera e lê o estado já gravado.
+        await contexto.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM gestao.\"Empresa\" WHERE \"Id\" = {id} FOR UPDATE", ct).ConfigureAwait(false);
+        return await contexto.Set<Empresa>().Include(e => e.Unidades).SingleOrDefaultAsync(e => e.Id == id, ct).ConfigureAwait(false);
+    }
 
     public void Adicionar(Empresa empresa) => contexto.Set<Empresa>().Add(empresa);
 

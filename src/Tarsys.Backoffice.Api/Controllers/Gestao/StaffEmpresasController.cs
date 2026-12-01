@@ -4,6 +4,8 @@ using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
+using Tarsys.Backoffice.Application.Gestao.Features.Empresas.EditarEmpresa;
+using Tarsys.Backoffice.Application.Gestao.Features.Empresas.Unidades;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
 
@@ -40,9 +42,53 @@ public sealed class StaffEmpresasController(IDispatcher dispatcher) : Controller
             ? Created($"/api/v1/empresas/{resultado.Value}", new IdCriado(resultado.Value))
             : this.ToHttp(resultado);
     }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Editar(Guid id, EditarEmpresaRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        // O código não está no request: se vier no corpo, é ignorado (FR-004).
+        return this.ToNoContent(await dispatcher.Send(new EditarEmpresaCommand(id, request.Nome ?? string.Empty,
+            request.NomeFantasia, request.Documento, request.Contato, request.FusoHorario, request.Segmento,
+            request.Versao ?? string.Empty), ct));
+    }
+
+    [HttpPost("{id:guid}/unidades")]
+    public async Task<IActionResult> IncluirUnidade(Guid id, NomeUnidadeRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var resultado = await dispatcher.Send(new IncluirUnidadeCommand(id, request.Nome ?? string.Empty), ct);
+        return resultado.IsSuccess
+            ? Created($"/api/v1/empresas/{id}/unidades/{resultado.Value}", new IdCriado(resultado.Value))
+            : this.ToHttp(resultado);
+    }
+
+    [HttpPut("{id:guid}/unidades/{unidadeId:guid}")]
+    public async Task<IActionResult> RenomearUnidade(Guid id, Guid unidadeId, NomeUnidadeRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new RenomearUnidadeCommand(id, unidadeId, request.Nome ?? string.Empty), ct));
+    }
+
+    [HttpPost("{id:guid}/unidades/{unidadeId:guid}/desativar")]
+    public async Task<IActionResult> DesativarUnidade(Guid id, Guid unidadeId, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new MudarUnidadeCommand(id, unidadeId, AcaoUnidade.Desativar), ct));
+
+    [HttpPost("{id:guid}/unidades/{unidadeId:guid}/reativar")]
+    public async Task<IActionResult> ReativarUnidade(Guid id, Guid unidadeId, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new MudarUnidadeCommand(id, unidadeId, AcaoUnidade.Reativar), ct));
 }
 
 public sealed record NomeUnidadeRequest(string? Nome);
+
+public sealed record EditarEmpresaRequest(
+    string? Nome,
+    string? NomeFantasia,
+    string? Documento,
+    ContatoDto? Contato,
+    string? FusoHorario,
+    string? Segmento,
+    string? Versao);
 
 public sealed record CriarEmpresaRequest(
     string? Codigo,

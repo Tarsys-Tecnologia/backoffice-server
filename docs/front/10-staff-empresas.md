@@ -2,7 +2,7 @@
 
 Fontes: [spec 002](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros).
 
-> Esta página cresce a cada história da spec 002. Hoje cobre **criar empresa** (US1) e **consultar** (US4). Edição e unidades (US3) entram aqui quando forem implementadas. Licenças estão em [12 — Staff: licenças](12-staff-licencas.md).
+> Esta página cresce a cada história da spec 002. Cobre **criar** (US1), **editar** (US3) e **consultar** (US4). Unidades estão em [11 — Staff: unidades](11-staff-unidades.md). Licenças estão em [12 — Staff: licenças](12-staff-licencas.md).
 
 ## Quando acontece
 
@@ -105,6 +105,69 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 }
 ```
 
+## Editar empresa
+
+Abre do detalhe da empresa (botão **Editar**). Unidades têm a página própria: [11 — Staff: unidades](11-staff-unidades.md).
+
+```mermaid
+sequenceDiagram
+    actor S as Staff Tarsys
+    participant F as Front do staff
+    participant BO as Backoffice
+    F->>BO: GET /api/v1/empresas/{id}
+    BO-->>F: 200 (dados + versao)
+    S->>F: altera e salva
+    F->>BO: PUT /api/v1/empresas/{id} (com a versao lida)
+    alt salva
+        BO-->>F: 204
+        F->>BO: GET /api/v1/empresas/{id} (versao nova)
+    else outra pessoa salvou antes
+        BO-->>F: 409 CONFLITO
+        F->>S: "Alterada por outra pessoa. Recarregue."
+    end
+```
+
+### Estados da tela
+
+| Tela | Estado | O que aparece |
+|---|---|---|
+| Formulário de edição | `editando` | Mesmos campos da criação, **sem unidades**. O código aparece só para leitura (não muda nunca) |
+| Formulário de edição | `enviando` / `erro-campos` | Como na criação |
+| Formulário de edição | `conflito-versao` | "Esta empresa foi alterada por outra pessoa. Recarregue para ver a versão atual." com **Recarregar** (descarta o que foi digitado, depois de confirmar) |
+
+### `PUT /api/v1/empresas/{id}`
+
+O corpo **substitui** todos os campos editáveis: mande todos, inclusive os que não mudaram. Campo opcional ausente ou `null` apaga o valor (ex.: `segmento: null`).
+
+| Campo | Tipo | Obrigatório | Validação |
+|---|---|---|---|
+| `nome` | string | sim | 1 a 150 |
+| `nomeFantasia` | string \| null | não | até 150 |
+| `documento` | string \| null | não | Como na criação (CPF, CNPJ numérico ou alfanumérico) |
+| `contato` | `{ nome, email, telefone }` \| null | não | Como na criação |
+| `fusoHorario` | string | sim | Id IANA (vazio vira `America/Araguaina`) |
+| `segmento` | string \| null | não | até 100 |
+| `versao` | string | sim | A `versao` do detalhe (`GET /api/v1/empresas/{id}`) |
+
+`codigo` no corpo é ignorado.
+
+```json
+{
+  "nome": "Depósito Exemplo Ltda", "nomeFantasia": "Depósito Exemplo", "documento": "12ABC34501DE35",
+  "contato": { "nome": "Maria", "email": "maria@exemplo.com.br", "telefone": "+5563999990000" },
+  "fusoHorario": "America/Araguaina", "segmento": "Materiais de construção", "versao": "1233"
+}
+```
+
+Resposta **204**. Entra na auditoria com o antes e o depois.
+
+| Status | `code` | Quando | O que a tela faz |
+|---|---|---|---|
+| 400 | `VALIDACAO` | Campo fora das regras ou `versao` não numérica | Mensagem embaixo do campo |
+| 401 | `NAO_AUTORIZADO` | Chave ausente ou errada, ou produção | Faixa no topo |
+| 404 | `NAO_ENCONTRADO` | Empresa não existe | "Empresa não encontrada." e volta para a lista |
+| 409 | `CONFLITO` | `versao` desatualizada | Estado `conflito-versao` |
+
 ## Consultar empresas (lista e detalhe)
 
 ```mermaid
@@ -180,7 +243,7 @@ Resposta **200**:
 | `criadaEm` | date-time | |
 | `unidades[]` | `{ id, nome, ativa }` | Na ordem em que foram criadas |
 | `licencas[]` | `{ id, produto, plano, status, validaDe, validaAte, versao }` | Inclui as canceladas (histórico); por produto, a mais nova primeiro |
-| `versao` | string | Concorrência da empresa (mandar no `PUT` da US3) |
+| `versao` | string | Concorrência da empresa (mandar no `PUT /api/v1/empresas/{id}`) |
 
 ```json
 {
@@ -210,4 +273,5 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 
 - **[Definido]** `POST /api/v1/empresas`: implementado e testado na spec 002 (US1).
 - **[Definido]** `GET /api/v1/empresas`, `GET /api/v1/empresas/{id}` e `GET /api/v1/produtos`: implementados e testados na spec 002 (US4).
+- **[Definido]** `PUT /api/v1/empresas/{id}`: implementado e testado na spec 002 (US3).
 - **[Spec 003]** O header `X-Chave-Staff` sai quando o staff passar a entrar pelo login (cliente OIDC `backoffice-web`).
