@@ -59,6 +59,14 @@ builder.Services.AddScoped<ICorrelacao, CorrelacaoDoRequest>();
 // Acesso do staff (spec 002, research R7/R8): chave provisória até a 003; política Staff exige o cargo.
 builder.Services.Configure<StaffOpcoes>(builder.Configuration.GetSection("Staff"));
 builder.Services.Configure<CorsOpcoes>(builder.Configuration.GetSection("Cors"));
+// CORS só para as origens configuradas (research R10 da 002); lista vazia = nenhuma origem liberada.
+var origensCors = builder.Configuration.GetSection("Cors:Origens").Get<string[]>() ?? [];
+builder.Services.AddCors(opcoes => opcoes.AddPolicy(CorsOpcoes.Politica, politica => politica
+    .WithOrigins(origensCors)
+    .WithMethods("GET", "POST", "PUT", "DELETE")
+    .WithHeaders("Content-Type", AcessoStaff.Cabecalho, CorrelacaoMiddleware.Header, "Authorization")
+    .WithExposedHeaders("Location", CorrelacaoMiddleware.Header)
+    .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 builder.Services.AddAuthentication(AcessoStaff.Esquema)
     .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { });
 builder.Services.AddAuthorizationBuilder()
@@ -98,6 +106,7 @@ var app = builder.Build();
 app.UseMiddleware<CorrelacaoMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
+app.UseCors(CorsOpcoes.Politica);
 app.UseAuthentication();
 app.UseAuthorization();
 

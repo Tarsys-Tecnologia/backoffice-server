@@ -109,15 +109,21 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes ⚠️
 
-- [ ] T038 [P] [US3] Unitário: `Empresa.DesativarUnidade` na última ativa → `REGRA_NEGOCIO`; renomear para nome já usado → `CONFLITO`
-- [ ] T039 [P] [US3] Integração: editar empresa (o código não muda mesmo se vier no corpo), `versao` desatualizada → 409 em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/EmpresasTests.cs` — US1-3, FR-004
-- [ ] T040 [P] [US3] Integração: incluir, renomear, desativar e reativar unidade; desativar a última ativa → 422 `REGRA_NEGOCIO` — US3-1, US3-2
+- [X] T038 [P] [US3] Unitário: `Empresa.DesativarUnidade` na última ativa → `REGRA_NEGOCIO`; renomear para nome já usado → `CONFLITO`
+  > Já cobertos em `EmpresaTests.cs` desde a US1 (`DesativarUnidade_UltimaAtiva_RegraNegocio`, `RenomearUnidade_ParaNomeJaUsado_Conflito`). Handlers em `tests/Tarsys.Backoffice.UnitTests/Application/Gestao/EdicaoEmpresaHandlerTests.cs`; evidência red: `dotnet build` → CS0234/CS0246 `EditarEmpresa`, `Unidades` inexistentes.
+- [X] T039 [P] [US3] Integração: editar empresa (o código não muda mesmo se vier no corpo), `versao` desatualizada → 409 em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/EmpresasTests.cs` — US1-3, FR-004
+  > Em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/EdicaoEmpresaTests.cs` (arquivo próprio da US3). Inclui `codigo` no corpo ignorado, auditoria e 400 para fuso Windows, `versao` não numérica e nome vazio.
+- [X] T040 [P] [US3] Integração: incluir, renomear, desativar e reativar unidade; desativar a última ativa → 422 `REGRA_NEGOCIO` — US3-1, US3-2
+  > Inclui nome repetido em outra caixa → 409, unidade de outra empresa → 404 e corrida: desativar as duas últimas ativas ao mesmo tempo → uma 204 e uma 422. Evidência red da corrida: sem a trava da empresa → `Expected ... to equal UnprocessableEntity, but found NoContent` em 3 de 3 rodadas (a empresa ficava sem unidade ativa). Restaurado → verde.
 
 ### Implementação
 
-- [ ] T041 [US3] Casos de uso `EditarEmpresa`, `IncluirUnidade`, `RenomearUnidade`, `DesativarUnidade`, `ReativarUnidade`
-- [ ] T042 [US3] Endpoints `PUT /empresas/{id}` e de unidades no `StaffEmpresasController`
-- [ ] T043 [US3] `docs/front/10-staff-empresas.md` (edição) e `docs/front/11-staff-unidades.md`
+- [X] T041 [US3] Casos de uso `EditarEmpresa`, `IncluirUnidade`, `RenomearUnidade`, `DesativarUnidade`, `ReativarUnidade`
+  > `EditarEmpresa` e `Unidades` (incluir, renomear, desativar/reativar) em `src/Tarsys.Backoffice.Application/Gestao/Features/Empresas/`. `EmpresaRepositorio.ObterAsync` trava a linha da empresa (`SELECT ... FOR UPDATE`) na transação do command: alterações da mesma empresa rodam em série **[Proposta]**.
+- [X] T042 [US3] Endpoints `PUT /empresas/{id}` e de unidades no `StaffEmpresasController`
+  > `PUT /empresas/{id}`, `POST /empresas/{id}/unidades` (201 + `Location`), `PUT /empresas/{id}/unidades/{unidadeId}`, `POST .../desativar` e `.../reativar`.
+- [X] T043 [US3] `docs/front/10-staff-empresas.md` (edição) e `docs/front/11-staff-unidades.md`
+  > Seção "Editar empresa" em `docs/front/10-staff-empresas.md` e `docs/front/11-staff-unidades.md` (linha 11 no índice).
 
 ---
 
@@ -143,13 +149,17 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ### Testes ⚠️
 
-- [ ] T048 [P] [US6] Integração: com `Cors:Origens` configurado, pré-requisição (`OPTIONS`) da origem permitida recebe os headers CORS; outra origem não — FR-022
-- [ ] T049 [P] [US6] Build local da imagem (`docker build`) e `docker run` com `ASPNETCORE_ENVIRONMENT=Staging` contra o Postgres do compose: `/health/ready` 200 — FR-020
+- [X] T048 [P] [US6] Integração: com `Cors:Origens` configurado, pré-requisição (`OPTIONS`) da origem permitida recebe os headers CORS; outra origem não — FR-022
+  > Em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/CorsTests.cs` (pré-requisição permitida sem a chave, outra origem sem headers, `Location` e `X-Correlation-Id` expostos). Evidência red: sem CORS → `Expected NoContent, but found MethodNotAllowed` e header ausente.
+- [X] T049 [P] [US6] Build local da imagem (`docker build`) e `docker run` com `ASPNETCORE_ENVIRONMENT=Staging` contra o Postgres do compose: `/health/ready` 200 — FR-020
+  > `docker build` ok; `docker run` em Staging contra o Postgres do compose (banco descartável `backoffice_staging_local`, apagado depois): migrações aplicadas, `/health/ready` 200, `/api/v1/produtos` sem chave 401, `/openapi/v1.json` 200, pré-requisição da origem configurada 204 com `Access-Control-Allow-Origin`, processo como usuário `app`. Avisos esperados do Data Protection (chaves efêmeras, R9).
 
 ### Implementação
 
-- [ ] T050 [US6] `Dockerfile` multi-estágio (sdk:10.0 → aspnet:10.0, usuário `app`, `ASPNETCORE_HTTP_PORTS`) e `.dockerignore` — research R9
-- [ ] T051 [US6] Política CORS a partir de `Cors:Origens`; `appsettings.Staging.json` sem segredo (`Banco:AplicarMigracoesAoIniciar=true`, e-mail desligado) — research R9, R10, FR-023
+- [X] T050 [US6] `Dockerfile` multi-estágio (sdk:10.0 → aspnet:10.0, usuário `app`, `ASPNETCORE_HTTP_PORTS`) e `.dockerignore` — research R9
+  > O build copia o `.editorconfig` (as migrações são código gerado e ficam fora dos analisadores). O `global.json` não entra na imagem: a imagem `sdk:10.0` traz o SDK.
+- [X] T051 [US6] Política CORS a partir de `Cors:Origens`; `appsettings.Staging.json` sem segredo (`Banco:AplicarMigracoesAoIniciar=true`, e-mail desligado) — research R9, R10, FR-023
+  > Política `Fronts` com `Cors:Origens`; métodos GET/POST/PUT/DELETE; headers `Content-Type`, `X-Chave-Staff`, `X-Correlation-Id`, `Authorization`; expõe `Location` e `X-Correlation-Id`. `appsettings.Staging.json` só com migrações ao subir e o diretório das chaves. Passo a passo do painel em `docs/processo/homologacao-render.md`.
 - [ ] T052 [US6] Deploy no Render (workspace do Lucas): Postgres gratuito, web service docker da branch combinada, variáveis de ambiente, health check `/health/ready` — **aguarda o workspace**
 - [ ] T053 [US6] `docs/front/00-referencia-comum.md` §1 com a URL de homologação; rodar a seção "Homologação" do quickstart
 

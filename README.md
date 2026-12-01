@@ -45,6 +45,8 @@ dotnet run --project src/Tarsys.Backoffice.Api --launch-profile https
 
 Detalhes e cenários de validação: [quickstart da 001](specs/001-fundacao/quickstart.md).
 
+Homologação online (Render): [docs/processo/homologacao-render.md](docs/processo/homologacao-render.md).
+
 ## Testes
 
 ```powershell

@@ -29,6 +29,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     public CapturaDeLogs Logs { get; } = new();
 
     /// <summary>Chave provisória do staff usada nos testes (32+ caracteres).</summary>
+    public const string OrigemFrontTeste = "https://front.teste";
+
     public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
 
     public Mailpit Mailpit { get; } = new();
@@ -67,6 +69,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("ConnectionStrings:Backoffice", ConnectionString);
         builder.UseSetting("Outbox:IntervaloSegundos", "1");
         builder.UseSetting("Staff:ChaveProvisoria", ChaveStaffTeste);
+        builder.UseSetting("Cors:Origens:0", OrigemFrontTeste);
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");
