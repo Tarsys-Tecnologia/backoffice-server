@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft
+**Status**: Aprovada no G1 em 2026-12-01 (Lucas)
 
 **Input**: User description: "Feature 002 do roadmap (docs/produto/roadmap-features.md): Empresa (código único e imutável, fuso), Unidade, ProdutoTarsys (seed BACKOFFICE, CRM, TARSYSBOT), Licença com status e validade (plano como texto), empresa TARSYS em seed, API do staff para essas entidades (visão §8.3), primeiro Administrador informado na criação da empresa, autorização provisória do staff por chave de ambiente só em desenvolvimento."
 
