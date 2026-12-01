@@ -109,17 +109,17 @@ Enquanto o login (003) não existe, o staff chama a API com uma chave configurad
 
 ### User Story 6 - API de homologação online para o front do painel (Priority: P1)
 
-O outro sócio implementa o front do painel do staff contra uma API de verdade, online, sem depender da máquina do Lucas. A API roda no Render (plano gratuito), em ambiente , com banco próprio, HTTPS e a chave provisória do staff. Nunca guarda dado real de cliente.
+O outro sócio implementa o front do painel do staff contra uma API de verdade, online, sem depender da máquina do Lucas. A API roda no Render (plano gratuito), em ambiente `Staging`, com banco próprio, HTTPS e a chave provisória do staff. Nunca guarda dado real de cliente.
 
 **Why this priority**: o front do painel é entrega de dezembro [Lucas] e precisa da API online desde já.
 
-**Independent Test**: a partir do navegador ou de um cliente HTTP fora da rede da Tarsys, chamar  e criar uma empresa com a chave.
+**Independent Test**: a partir do navegador ou de um cliente HTTP fora da rede da Tarsys, chamar `/health/ready` e criar uma empresa com a chave.
 
 **Acceptance Scenarios**:
 
-1. **Given** o serviço publicado no Render a partir da branch combinada, **When** alguém chama , **Then** recebe 200 (depois de acordar, se estava dormindo).
+1. **Given** o serviço publicado no Render a partir da branch combinada, **When** alguém chama `https://<servico>.onrender.com/health/ready`, **Then** recebe 200 (depois de "acordar", se estava dormindo).
 2. **Given** a chave do staff de homologação, **When** o front cria e consulta empresas, **Then** funciona como em desenvolvimento, e as migrações do banco de homologação estão aplicadas.
-3. **Given** chamada sem a chave, **When** chega à API do staff, **Then** recebe 401 .
+3. **Given** chamada sem a chave, **When** chega à API do staff, **Then** recebe 401 `NAO_AUTORIZADO`.
 4. **Given** a API de homologação, **When** o front chama de outra origem (o domínio do front), **Then** o CORS libera só as origens configuradas para Staging.
 
 ### Edge Cases
@@ -159,9 +159,9 @@ O outro sócio implementa o front do painel do staff contra uma API de verdade, 
 
 **Homologação online (Staging)**
 
-- **FR-020**: A API MUST ter um  (imagem de runtime do .NET 10, usuário não root, porta por variável ) usado pelo Render e, depois, pela VPS. **[Proposta]**
-- **FR-021**: O ambiente de homologação MUST rodar no **Render, plano gratuito** **[Lucas, 01/12]**, num workspace que o Lucas cria **[Lucas]**: um web service () e um Postgres. Limites aceitos: a API dorme sem uso e o Postgres gratuito expira (recriar ou passar a pago). Segredos (connection string, chave do staff) só em variáveis de ambiente do Render.
-- **FR-022**: Em Staging, as migrações MUST ser aplicadas ao iniciar (), e o CORS MUST liberar só as origens do front de homologação (configuração).
+- **FR-020**: A API MUST ter um `Dockerfile` (imagem de runtime do .NET 10, usuário não root, porta pela variável `PORT`) usado pelo Render e, depois, pela VPS. **[Proposta]**
+- **FR-021**: O ambiente de homologação MUST rodar no **Render, plano gratuito** **[Lucas, 01/12]**, num workspace que o Lucas cria **[Lucas]**: um web service (`ASPNETCORE_ENVIRONMENT=Staging`) e um Postgres. Limites aceitos: a API dorme sem uso e o Postgres gratuito expira (recriar ou passar a pago). Segredos (connection string, chave do staff) só em variáveis de ambiente do Render.
+- **FR-022**: Em Staging, as migrações MUST ser aplicadas ao iniciar (`Banco:AplicarMigracoesAoIniciar=true`), e o CORS MUST liberar só as origens do front de homologação (configuração).
 - **FR-023**: Staging nunca recebe dado real de cliente; e-mail fica desligado ou apontado para um SMTP de teste. **[Proposta]**
 - **FR-024**: A hospedagem do staging fora da VPS é exceção à stack da constituição e MUST ser registrada em ADR. **[Proposta]**
 

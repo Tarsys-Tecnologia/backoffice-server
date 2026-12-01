@@ -19,6 +19,7 @@ Status **Proposta** = decisão do Claude (ou do pacote de entrada), aceita por p
 | 0009 | [Serviços chamam o Backoffice e uns aos outros com client credentials](0009-client-credentials-entre-servicos.md) | Proposta |
 | 0010 | [Tempos de sessão e regras de segurança como parâmetros](0010-tempos-de-sessao-como-parametros.md) | Aceita |
 | 0011 | [Modo suporte do staff com sessão de suporte e claim `act`](0011-modo-suporte-do-staff-com-claim-act.md) | Proposta |
+| 0013 | [Ambiente de homologação (Staging) no Render, plano gratuito](0013-homologacao-no-render.md) | Aceita |
 
 ## Decisões herdadas do Tarsys CRM
 
@@ -27,7 +28,6 @@ A documentação do CRM e do Bot ainda está incompleta e muda com frequência. 
 | # | Decisão | Status |
 |---|---|---|
 | 0012 | [Segue os padrões técnicos e de processo do Tarsys CRM](0012-segue-os-padroes-do-crm.md) | Aceita |
-| 0013 | [Ambiente de homologação (Staging) no Render, plano gratuito](0013-homologacao-no-render.md) | Aceita |
 
 ## Pendências em outros repositórios
 
