@@ -88,10 +88,10 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 
 | Status | `code` | Quando | O que a tela faz |
 |---|---|---|---|
-| 400 | `VALIDACAO` | Campo fora das regras acima; `errors` traz a lista por campo (ex.: `"Unidades"`, `"FusoHorario"`, `"Documento"`) | Mensagem embaixo de cada campo |
+| 400 | `VALIDACAO` | Campo fora das regras acima; `errors` traz a lista por campo em camelCase, como no JSON (ex.: `"unidades"`, `"unidades[0]"`, `"fusoHorario"`, `"documento"`, `"contato.email"`) | Mensagem embaixo de cada campo |
 | 401 | `NAO_AUTORIZADO` | Sem `X-Chave-Staff`, chave errada, ou ambiente de produção | Faixa no topo; não tente de novo automaticamente |
 | 409 | `CODIGO_EMPRESA_DUPLICADO` | Já existe empresa com o código (inclusive em outra caixa, ou `TARSYS`). Vale também quando duas pessoas salvam o mesmo código ao mesmo tempo: só uma ganha | Erro no campo **Código**: "Este código já está em uso." |
-| 409 | `CONFLITO` | Duas unidades com o mesmo nome | Erro na lista de unidades |
+| 400 | `VALIDACAO` | Duas unidades com o mesmo nome no pedido (sem diferenciar maiúsculas): `errors.unidades` | Erro na lista de unidades |
 
 ```json
 {

@@ -167,11 +167,16 @@ A US5 (acesso provisório do staff) bloqueia todos os endpoints e por isso está
 
 ## Phase 8: Polish
 
-- [ ] T054 [P] Conferir as respostas da API contra `contracts/staff-api.openapi.yaml` e os fluxos 10–12 contra a API (Art. VII)
-- [ ] T055 [P] Atualizar `docs/padroes/README.md` (pasta `Seguranca/` da API, tradução de unicidade) e o índice de `docs/front/README.md`
-- [ ] T056 Gerar e revisar o SQL idempotente da migração (Art. VIII) em `specs/002-cadastro-minimo-staff/sql/`
-- [ ] T057 Revisão final com checklist de segurança (chave provisória, dados de contato fora do log, CORS) e conferência de que `Segmento` não entra em nenhuma regra (FR-006, Art. I) em `specs/002-cadastro-minimo-staff/revisao.md` (Art. XI)
-- [ ] T058 Rodar o cenário do "Pronto quando" do quickstart
+- [X] T054 [P] Conferir as respostas da API contra `contracts/staff-api.openapi.yaml` e os fluxos 10–12 contra a API (Art. VII)
+  > Ver [revisao.md](revisao.md#t054--api-contra-o-contrato-e-contra-os-fluxos-do-front-art-vii): teste `ContratoStaffTests` (12 operações, nos dois sentidos) e duas correções (erro de unidades repetidas na doc 10; `errors` em camelCase em cada parte).
+- [X] T055 [P] Atualizar `docs/padroes/README.md` (pasta `Seguranca/` da API, tradução de unicidade) e o índice de `docs/front/README.md`
+  > Feito.
+- [X] T056 Gerar e revisar o SQL idempotente da migração (Art. VIII) em `specs/002-cadastro-minimo-staff/sql/`
+  > `sql/gestao.sql` revisado (ver revisao.md).
+- [X] T057 Revisão final com checklist de segurança (chave provisória, dados de contato fora do log, CORS) e conferência de que `Segmento` não entra em nenhuma regra (FR-006, Art. I) em `specs/002-cadastro-minimo-staff/revisao.md` (Art. XI)
+  > Ver revisao.md. Teste novo `LogsSemDadosDeContatoTests`; evidência red: com `EnableSensitiveDataLogging` → falhou.
+- [X] T058 Rodar o cenário do "Pronto quando" do quickstart
+  > Rodado contra a imagem Docker em Staging. Achou um bug (licença com data `-03:00` → 500), corrigido com teste (ver revisao.md).
 
 ---
 
