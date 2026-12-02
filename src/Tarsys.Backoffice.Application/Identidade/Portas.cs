@@ -68,8 +68,19 @@ public interface ISenhasComuns
     bool Contem(string senha);
 }
 
-/// <summary>Encerra as sessões de login do acesso e revoga as autorizações OIDC dele (spec FR-024).</summary>
+/// <summary>Encerra as sessões de login do acesso e revoga os tokens OIDC dele (spec FR-024).</summary>
 public interface IRevogacaoSessoes
 {
-    Task RevogarAsync(Guid acessoId, CancellationToken ct);
+    /// <param name="acessoId">Acesso cujas sessões caem.</param>
+    /// <param name="exceto">Sessão de login que continua (a de quem trocou a senha), ou nulo para todas.</param>
+    /// <param name="ct">Cancelamento.</param>
+    Task RevogarAsync(Guid acessoId, Guid? exceto, CancellationToken ct);
+}
+
+/// <summary>Links do front de login mandados por e-mail (configuração do ambiente).</summary>
+public interface IEnderecosLogin
+{
+    string Ativar(string token);
+
+    string RedefinirSenha(string token);
 }

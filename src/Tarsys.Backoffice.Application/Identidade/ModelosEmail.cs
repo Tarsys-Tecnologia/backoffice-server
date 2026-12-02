@@ -7,6 +7,7 @@ namespace Tarsys.Backoffice.Application.Identidade;
 public static class ModelosEmail
 {
     public const string AssuntoCodigo = "Seu código de acesso Tarsys";
+    public const string AssuntoConvite = "Seu acesso Tarsys: defina sua senha";
 
     public static MensagemEmail Codigo(string email, string nome, string codigo, int validadeMinutos)
     {
@@ -15,5 +16,19 @@ public static class ModelosEmail
         var html = $"<p>Olá, {WebUtility.HtmlEncode(nome)}.</p><p>Seu código de acesso é <strong style=\"font-size:20px\">{codigo}</strong>. " +
                    $"Ele vale {validadeMinutos} minutos.</p><p>Se não foi você que tentou entrar, ignore este e-mail e troque sua senha.</p>";
         return new MensagemEmail([new DestinatarioEmail(email, nome)], AssuntoCodigo, html, texto, "codigo-login");
+    }
+
+    public static MensagemEmail Convite(string email, string nome, string codigoEmpresa, string nomeEmpresa, string usuario, string link,
+        int validadeHoras)
+    {
+        var texto = $"Olá, {nome}.\n\nFoi criado um acesso para você na empresa {nomeEmpresa}.\n\n" +
+                    $"Código da empresa: {codigoEmpresa}\nUsuário: {usuario}\n\n" +
+                    $"Defina sua senha neste link (vale {validadeHoras} horas e só pode ser usado uma vez):\n{link}\n\n" +
+                    "Se você não esperava este e-mail, ignore.";
+        var html = $"<p>Olá, {WebUtility.HtmlEncode(nome)}.</p><p>Foi criado um acesso para você na empresa {WebUtility.HtmlEncode(nomeEmpresa)}.</p>" +
+                   $"<p>Código da empresa: <strong>{WebUtility.HtmlEncode(codigoEmpresa)}</strong><br>Usuário: <strong>{WebUtility.HtmlEncode(usuario)}</strong></p>" +
+                   $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">Definir minha senha</a> (vale {validadeHoras} horas e só pode ser usado uma vez).</p>" +
+                   "<p>Se você não esperava este e-mail, ignore.</p>";
+        return new MensagemEmail([new DestinatarioEmail(email, nome)], AssuntoConvite, html, texto, "convite");
     }
 }

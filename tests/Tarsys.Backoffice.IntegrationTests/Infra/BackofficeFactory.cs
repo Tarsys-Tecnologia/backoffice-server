@@ -76,6 +76,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Cors:Origens:0", OrigemFrontTeste);
         builder.UseSetting("Oidc:Emissor", EmissorTeste);
         builder.UseSetting("Login:UrlFront", UrlFrontLogin);
+        builder.UseSetting("Login:UrlAtivar", "https://login.teste/ativar");
+        builder.UseSetting("Login:UrlRedefinirSenha", "https://login.teste/redefinir-senha");
         builder.UseSetting("Oidc:Clientes:crm-web:Tipo", "publico");
         builder.UseSetting("Oidc:Clientes:crm-web:RedirectUris:0", "https://crm.teste/callback");
         builder.UseSetting("Oidc:Clientes:crm-web:PostLogoutRedirectUris:0", "https://crm.teste/");

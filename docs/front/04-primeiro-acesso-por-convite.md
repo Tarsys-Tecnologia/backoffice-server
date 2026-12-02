@@ -17,9 +17,9 @@ sequenceDiagram
     A->>BO: POST /api/v1/acessos (com e-mail) — fluxo 09
     BO->>P: e-mail com https://login.tarsys.com.br/ativar?token=...
     P->>FL: abre o link
-    FL->>BO: GET /api/v1/autenticacao/convites/{token}
+    FL->>BO: POST /api/v1/autenticacao/convite { token }
     alt convite válido
-        BO-->>FL: 200 { codigoEmpresa, usuario, nome, regrasSenha }
+        BO-->>FL: 200 { codigoEmpresa, usuario, nome, regrasSenha, validaAte }
         P->>FL: nova senha + confirmação
         FL->>BO: POST /api/v1/autenticacao/ativar
         BO-->>FL: 204 (acesso Ativo, e-mail confirmado)
@@ -41,16 +41,16 @@ sequenceDiagram
 
 ## Passo a passo
 
-1. A rota `https://login.tarsys.com.br/ativar?token=<token>` **[Proposta]** lê o `token` da URL e chama `GET /convites/{token}`.
+1. A rota `https://login.tarsys.com.br/ativar?token=<token>` **[Definido na 003]** lê o `token` da URL e chama `POST /api/v1/autenticacao/convite` com o token **no corpo** (nunca no caminho da URL da API, para não cair em log). Antes, `GET /sessao` para pegar o `csrf`.
 2. Mostra os dados e o formulário com as regras de senha que vieram na resposta.
 3. Confere na tela que as duas senhas são iguais e cumprem as regras; `POST /ativar`.
-4. Sucesso → estado `concluido`. A pessoa entra pelo fluxo 02 e, como tem e-mail confirmado, passa pelo código (fluxo 03) se o cargo exigir. Entrar direto depois de ativar: **[Spec 003]**.
+4. Sucesso → estado `concluido`. A pessoa entra pelo fluxo 02 (a ativação **não** abre sessão; a tela pode preencher código da empresa e usuário) e passa pelo código (fluxo 03) se o cargo exigir. **[Definido na 003]**
 
 ## Endpoints
 
-### `GET https://login.tarsys.com.br/api/v1/autenticacao/convites/{token}` **[Proposta, Spec 003]**
+### `POST https://login.tarsys.com.br/api/v1/autenticacao/convite` **[Definido na 003]**
 
-Sem CSRF. `token` na rota, codificado com `encodeURIComponent`.
+Headers: `Content-Type: application/json`, `X-CSRF-TOKEN`. Corpo: `{ "token": "<o da URL, sem alterar>" }`. Não consome o convite (só consulta).
 
 Resposta 200:
 
@@ -60,7 +60,7 @@ Resposta 200:
 | `usuario` | string | Ex.: `carlos` |
 | `nome` | string | Nome da pessoa |
 | `regrasSenha.tamanhoMinimo` | int | Valor de `auth.senha.tamanhoMinimo` para a empresa (8 por padrão) |
-| `regrasSenha.tamanhoMaximo` | int | 128 **[Proposta]** |
+| `regrasSenha.tamanhoMaximo` | int | 128 |
 | `validaAte` | string (date-time UTC) | Fim da validade do convite |
 
 ```json
@@ -73,7 +73,7 @@ Resposta 200:
 }
 ```
 
-### `POST https://login.tarsys.com.br/api/v1/autenticacao/ativar` **[Definido o endpoint; corpo Proposta]**
+### `POST https://login.tarsys.com.br/api/v1/autenticacao/ativar` **[Definido na 003]**
 
 Headers: `Content-Type: application/json`, `X-CSRF-TOKEN`.
 
@@ -84,7 +84,7 @@ Headers: `Content-Type: application/json`, `X-CSRF-TOKEN`.
 
 A confirmação de senha é só da tela: **não** vai no corpo. Resposta **204** sem corpo.
 
-**Regras de senha** (validar na tela e esperar a mesma validação do back) **[Proposta, visão §7.3]**:
+**Regras de senha** (validar na tela e esperar a mesma validação do back) **[Definido na 003, visão §7.3]**:
 - no mínimo `regrasSenha.tamanhoMinimo` caracteres e no máximo `regrasSenha.tamanhoMaximo`;
 - diferente do nome de usuário (sem diferenciar maiúsculas);
 - fora da lista de senhas muito comuns (só o back confere; a tela mostra o erro que voltar);
@@ -116,8 +116,8 @@ A confirmação de senha é só da tela: **não** vai no corpo. Resposta **204**
 |---|---|
 | Validade do convite | `auth.convite.validadeHoras` = 72 h |
 | Uso | Único: depois de ativar, o link responde `LINK_INVALIDO` |
-| Reenviar convite | Quem criou o acesso, no fluxo 09 (`POST /api/v1/acessos/{id}/reenviar-convite`); o link anterior deixa de valer **[Proposta]** |
+| Reenviar convite | O staff (fluxo 13, `POST /api/v1/empresas/{empresaId}/acessos/{id}/reenviar-convite`) e, na 005, quem criou o acesso (fluxo 09); o link anterior deixa de valer **[Definido na 003]** |
 
 ## Situação
 
-**[Proposta]**. `GET /convites/{token}`, rota `/ativar` e entrada automática depois de ativar: **[Spec 003]**.
+**Definido e implementado na 003** (fase 5): link `/ativar?token=` (validade `auth.convite.validadeHoras`, uso único, reenvio invalida o anterior), consulta e ativação com o token no corpo, regras de senha (mínimo da empresa, máximo 128, diferente do usuário, fora da lista de senhas comuns), e-mail confirmado ao ativar. Ativar não abre sessão: a pessoa entra pelo fluxo 02.

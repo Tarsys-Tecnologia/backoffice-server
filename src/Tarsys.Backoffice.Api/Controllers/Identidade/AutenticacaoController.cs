@@ -28,7 +28,8 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
         var situacao = resultado.Value;
         var csrf = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
         return Ok(new SessaoResponse(situacao.Autenticado, situacao.Etapa, situacao.Nome, situacao.Usuario,
-            situacao.CodigoEmpresa, situacao.EmailMascarado, csrf!));
+            situacao.CodigoEmpresa, situacao.EmailMascarado,
+            situacao.TamanhoMinimoSenha is { } minimo ? new RegrasSenhaResponse(minimo, SituacaoSessao.TamanhoMaximoSenha) : null, csrf!));
     }
 
     [HttpPost("entrar")]
@@ -101,6 +102,40 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
         return Accepted();
     }
 
+    [HttpPost("convite")]
+    [ExigeCsrf]
+    public async Task<IActionResult> Convite(TokenRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var resultado = await dispatcher.Query(new ConsultarConviteQuery(request.Token ?? string.Empty), ct);
+        return resultado.IsSuccess
+            ? Ok(new ConviteResponse(resultado.Value.Nome, resultado.Value.Usuario, resultado.Value.CodigoEmpresa,
+                new RegrasSenhaResponse(resultado.Value.TamanhoMinimoSenha, resultado.Value.TamanhoMaximoSenha), resultado.Value.ValidaAte))
+            : this.ToHttp(resultado);
+    }
+
+    [HttpPost("ativar")]
+    [ExigeCsrf]
+    public async Task<IActionResult> Ativar(AtivarRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new AtivarCommand(request.Token ?? string.Empty, request.NovaSenha ?? string.Empty), ct));
+    }
+
+    [HttpPost("trocar-senha")]
+    [ExigeCsrf]
+    public async Task<IActionResult> TrocarSenha(TrocarSenhaRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await SessaoLoginCookie.SessaoIdAsync(HttpContext) is not { } sessaoId)
+        {
+            return SemSessao();
+        }
+
+        var resultado = await dispatcher.Send(new TrocarSenhaCommand(sessaoId, request.SenhaAtual, request.NovaSenha ?? string.Empty), ct);
+        return resultado.IsSuccess ? Ok(new EtapaResponse(resultado.Value.Etapa ?? "Concluido", null, null)) : this.ToHttp(resultado);
+    }
+
     private IActionResult SemSessao() =>
         this.ToHttp(Result<Unit>.Failure(new Error(Error.Codigos.NaoAutorizado, "Sessão de login vencida. Entre de novo.")));
 }
@@ -109,8 +144,18 @@ public sealed record EntrarRequest(string? CodigoEmpresa, string? Usuario, strin
 
 public sealed record CodigoRequest(string? Codigo);
 
+public sealed record TokenRequest(string? Token);
+
+public sealed record AtivarRequest(string? Token, string? NovaSenha);
+
+public sealed record TrocarSenhaRequest(string? SenhaAtual, string? NovaSenha);
+
+public sealed record RegrasSenhaResponse(int TamanhoMinimo, int TamanhoMaximo);
+
+public sealed record ConviteResponse(string Nome, string Usuario, string CodigoEmpresa, RegrasSenhaResponse RegrasSenha, DateTimeOffset ValidaAte);
+
 /// <summary><c>EmailMascarado</c> e <c>ReenvioEmSegundos</c> só na etapa <c>CodigoEmail</c>.</summary>
 public sealed record EtapaResponse(string Etapa, string? EmailMascarado, int? ReenvioEmSegundos);
 
 public sealed record SessaoResponse(bool Autenticado, string? Etapa, string? Nome, string? Usuario, string? CodigoEmpresa,
-    string? EmailMascarado, string Csrf);
+    string? EmailMascarado, RegrasSenhaResponse? RegrasSenha, string Csrf);

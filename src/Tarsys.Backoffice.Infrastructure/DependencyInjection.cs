@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<IGestaoConsulta, GestaoConsulta>();
         services.AddScoped<IAcessoRepositorio, AcessoRepositorio>();
         services.AddScoped<ISessaoRepositorio, SessaoRepositorio>();
+        services.AddScoped<IRevogacaoSessoes, RevogacaoSessoes>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());

@@ -43,7 +43,7 @@ public sealed class Identidades(BackofficeFactory factory)
     /// <summary>Acesso ativo com senha definida (sem convite), direto no banco.</summary>
     public async Task<AcessoTeste> AcessoAsync(EmpresaTeste empresa, Cargo cargo = Cargo.Colaborador, string[]? produtos = null,
         Guid[]? unidades = null, string? email = null, bool doisFatores = false, string senha = "cavalo bateria grampo",
-        Action<Acesso, Pessoa>? ajustar = null)
+        Action<Acesso, Pessoa>? ajustar = null, bool ativo = true, bool comSenha = true)
     {
         ArgumentNullException.ThrowIfNull(empresa);
         var usuario = $"u{Guid.NewGuid():N}"[..12];
@@ -52,10 +52,18 @@ public sealed class Identidades(BackofficeFactory factory)
         var hash = escopo.ServiceProvider.GetRequiredService<IHashSenha>();
         var agora = DateTimeOffset.UtcNow;
         var pessoa = Pessoa.Criar($"Pessoa {usuario}", email ?? (cargo.Privilegiado() || doisFatores ? $"{usuario}@exemplo.test" : null), doisFatores, agora).Value;
-        pessoa.DefinirSenha(hash.Gerar(senha));
+        if (comSenha)
+        {
+            pessoa.DefinirSenha(hash.Gerar(senha));
+        }
+
         var acesso = Acesso.Criar(pessoa, empresa.Id, Usuario.Criar(usuario).Value, cargo, unidades ?? [empresa.Loja1],
             produtos ?? (cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"]), agora).Value;
-        acesso.Ativar(agora);
+        if (ativo)
+        {
+            acesso.Ativar(agora);
+        }
+
         ajustar?.Invoke(acesso, pessoa);
         contexto.AddRange(pessoa, acesso);
         await contexto.SaveChangesAsync(Ct);

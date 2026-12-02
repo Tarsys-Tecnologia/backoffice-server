@@ -102,7 +102,7 @@ paths:
           description: Convite válido
           content:
             application/json:
-              schema: { type: object, required: [nome, usuario, codigoEmpresa, nomeEmpresa], properties: { nome: { type: string }, usuario: { type: string }, codigoEmpresa: { type: string }, nomeEmpresa: { type: string } } }
+              schema: { type: object, required: [nome, usuario, codigoEmpresa, regrasSenha, validaAte], properties: { nome: { type: string }, usuario: { type: string }, codigoEmpresa: { type: string }, regrasSenha: { type: object, properties: { tamanhoMinimo: { type: integer }, tamanhoMaximo: { type: integer } } }, validaAte: { type: string, format: date-time } } }
         "410": { $ref: "#/components/responses/LinkInvalido" }
   /api/v1/autenticacao/ativar:
     post:
@@ -169,6 +169,7 @@ components:
         usuario: { type: [string, "null"] }
         codigoEmpresa: { type: [string, "null"] }
         emailMascarado: { type: [string, "null"], description: "Só na etapa CodigoEmail, ex.: j•••@exemplo.com.br" }
+        regrasSenha: { type: [object, "null"], description: "Com sessão: { tamanhoMinimo, tamanhoMaximo } (tela de troca de senha)" }
         csrf: { type: string }
     TokenLink:
       type: object

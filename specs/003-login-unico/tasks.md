@@ -127,15 +127,21 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ### Testes ⚠️
 
-- [ ] T039 [P] [US3] Unitário: `TokenUsoUnico` — uso único, vencimento, invalidação por reenvio em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/TokenUsoUnicoTests.cs` (data-model.md `TokenUsoUnico.UsadoEm`, `TokenUsoUnico.InvalidadoEm`)
-- [ ] T040 [P] [US3] Integração: convite — `POST /convite` com o token no corpo devolve nome/usuário/empresa; `POST /ativar` com senha válida → acesso `Ativo`, e-mail confirmado, link inválido depois (410 `LINK_INVALIDO`); vencido → 410; senha fora da política → 400; nenhuma rota tem o token no caminho em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/ConviteTests.cs` — US3-1, US3-2, US3-5, FR-012
-- [ ] T041 [P] [US3] Integração: senha provisória — `entrar` dá `TrocarSenha` e nenhum token sai antes; `trocar-senha` conclui e revoga as outras sessões do acesso; provisória vencida → `CREDENCIAIS_INVALIDAS`; troca voluntária exige `senhaAtual` em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/SenhaProvisoriaTests.cs` — US3-3, US3-4, FR-009, FR-013
+- [X] T039 [P] [US3] Unitário: `TokenUsoUnico` — uso único, vencimento, invalidação por reenvio em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/TokenUsoUnicoTests.cs` (data-model.md `TokenUsoUnico.UsadoEm`, `TokenUsoUnico.InvalidadoEm`)
+  > Feito na fase 2, em `SessoesTests.cs` (uso único, vencimento, invalidação).
+- [X] T040 [P] [US3] Integração: convite — `POST /convite` com o token no corpo devolve nome/usuário/empresa; `POST /ativar` com senha válida → acesso `Ativo`, e-mail confirmado, link inválido depois (410 `LINK_INVALIDO`); vencido → 410; senha fora da política → 400; nenhuma rota tem o token no caminho em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/ConviteTests.cs` — US3-1, US3-2, US3-5, FR-012
+  > Em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/PrimeiroAcessoTests.cs`, lendo o link do convite no Mailpit. Inclui reenvio (o anterior → 410, o novo vale), vencido → 410 e teste de que nenhuma rota da API tem `{token}` no caminho. Os testes de integração foram escritos depois dos endpoints (o vermelho desta fase está nos unitários); prova de que pegam o erro: sem a revogação das outras sessões → `Expected renovacao ... BadRequest, but found OK`.
+- [X] T041 [P] [US3] Integração: senha provisória — `entrar` dá `TrocarSenha` e nenhum token sai antes; `trocar-senha` conclui e revoga as outras sessões do acesso; provisória vencida → `CREDENCIAIS_INVALIDAS`; troca voluntária exige `senhaAtual` em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/SenhaProvisoriaTests.cs` — US3-3, US3-4, FR-009, FR-013
+  > Inclui `regrasSenha` no `GET /sessao` (pedido do fluxo 05; o teste falhou antes com `KeyNotFoundException`) e a troca voluntária derrubando a sessão do outro navegador enquanto a de quem trocou continua.
 
 ### Implementação
 
-- [ ] T042 [US3] Casos de uso `ConsultarConvite`, `Ativar`, `TrocarSenha` e serviço de convite (gera token, guarda hash, manda e-mail, invalida anteriores) em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `TokenUsoUnico.AcessoId`, `TokenUsoUnico.Finalidade`, `TokenUsoUnico.HashToken`, `TokenUsoUnico.ExpiraEm`, `Pessoa.SenhaProvisoriaAte`, `Pessoa.EmailConfirmado`)
-- [ ] T043 [US3] Modelo de e-mail do convite e endpoints `convite`, `ativar`, `trocar-senha`
-- [ ] T044 [US3] `docs/front/04-primeiro-acesso-por-convite.md` (token no corpo, não na URL) e `05-senha-provisoria-e-troca-obrigatoria.md` fechados
+- [X] T042 [US3] Casos de uso `ConsultarConvite`, `Ativar`, `TrocarSenha` e serviço de convite (gera token, guarda hash, manda e-mail, invalida anteriores) em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `TokenUsoUnico.AcessoId`, `TokenUsoUnico.Finalidade`, `TokenUsoUnico.HashToken`, `TokenUsoUnico.ExpiraEm`, `Pessoa.SenhaProvisoriaAte`, `Pessoa.EmailConfirmado`)
+  > Casos de uso `EnviarConvite` (comando reaproveitado pela fase 6 para criar acesso e reenviar convite), `ConsultarConvite`, `Ativar` e `TrocarSenha` em `PrimeiroAcesso.cs`, com testes unitários em `PrimeiroAcessoHandlerTests.cs` (evidência red: CS0246 nos handlers e em `IEnderecosLogin`). Nova senha igual à provisória → `VALIDACAO` (regra do fluxo 05, teste falhou antes). `IRevogacaoSessoes` implementada aqui (adianta parte da T050): encerra as outras sessões de login e revoga autorizações e tokens OIDC do `sub`.
+- [X] T043 [US3] Modelo de e-mail do convite e endpoints `convite`, `ativar`, `trocar-senha`
+  > Convite pela fila de e-mail (não pelo envio imediato); links por `Login:UrlAtivar` e `Login:UrlRedefinirSenha`.
+- [X] T044 [US3] `docs/front/04-primeiro-acesso-por-convite.md` (token no corpo, não na URL) e `05-senha-provisoria-e-troca-obrigatoria.md` fechados
+  > Fluxos 04 e 05 fechados; contrato `autenticacao-api` alinhado (resposta do `convite` e `regrasSenha` na sessão).
 
 ---
 

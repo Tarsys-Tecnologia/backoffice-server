@@ -90,6 +90,7 @@ builder.Services.AddSingleton<IHashSenha, HashSenhaIdentity>();
 builder.Services.AddSingleton<IGeradorSegredo, GeradorSegredo>();
 builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
 builder.Services.AddHostedService<CadastroClientesOidc>();
+builder.Services.AddSingleton<IEnderecosLogin, EnderecosLogin>();
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.
 // Exporta por OTLP só se OTEL_EXPORTER_OTLP_ENDPOINT estiver configurado.
