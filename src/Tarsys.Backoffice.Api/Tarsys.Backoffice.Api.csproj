@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="OpenIddict.AspNetCore" Version="7.10.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
@@ -22,4 +23,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Lista de senhas comuns (spec 003, research R6; origem e licença em Recursos/LEIA-ME.md). -->
+    <EmbeddedResource Include="Recursos/senhas-comuns.txt" LogicalName="Tarsys.Backoffice.Api.Recursos.senhas-comuns.txt" />
+  </ItemGroup>
 </Project>

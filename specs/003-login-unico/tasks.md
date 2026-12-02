@@ -14,10 +14,14 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ## Phase 1: Setup
 
-- [ ] T001 Adicionar `OpenIddict.AspNetCore` 7.10.0 em `src/Tarsys.Backoffice.Api/Tarsys.Backoffice.Api.csproj` e `OpenIddict.EntityFrameworkCore` 7.10.0 em `src/Tarsys.Backoffice.Infrastructure/Tarsys.Backoffice.Infrastructure.csproj`; build e `NuGetAudit` limpos — research R1
-- [ ] T002 [P] Embutir a lista de senhas comuns aprovada (research R6) em `src/Tarsys.Backoffice.Api/Recursos/senhas-comuns.txt` com a origem e a licença em `src/Tarsys.Backoffice.Api/Recursos/LEIA-ME.md`
-- [ ] T003 [P] ADR-0014 "Hash de senha do Identity sem UserManager" em `docs/adr/0014-hash-do-identity-sem-usermanager.md` e nota na ADR-0002 apontando para ela; índice `docs/adr/README.md` — research R2
-- [ ] T004 [P] Erros novos em `src/Tarsys.Backoffice.Domain/Abstractions/Error.cs` (`CREDENCIAIS_INVALIDAS`, `CODIGO_INVALIDO`, `MUITAS_TENTATIVAS`, `LINK_INVALIDO`, `USUARIO_DUPLICADO`) e o mapeamento de status em `src/Tarsys.Backoffice.Api/Http/Problemas.cs` (401, 401, 429, 410, 409); catálogo `docs/contratos/erros.md` — spec FR-034
+- [X] T001 Adicionar `OpenIddict.AspNetCore` 7.10.0 em `src/Tarsys.Backoffice.Api/Tarsys.Backoffice.Api.csproj` e `OpenIddict.EntityFrameworkCore` 7.10.0 em `src/Tarsys.Backoffice.Infrastructure/Tarsys.Backoffice.Infrastructure.csproj`; build e `NuGetAudit` limpos — research R1
+  > Instalados com `dotnet add package`; build sem aviso e `NuGetAudit` limpo (nenhuma vulnerabilidade conhecida).
+- [X] T002 [P] Embutir a lista de senhas comuns aprovada (research R6) em `src/Tarsys.Backoffice.Api/Recursos/senhas-comuns.txt` com a origem e a licença em `src/Tarsys.Backoffice.Api/Recursos/LEIA-ME.md`
+  > `10k-most-common.txt` do SecLists baixado em 2026-12-02 num diretório isolado, conferido (texto ASCII, 10.001 linhas, sem caractere de controle) e somado a 75 senhas óbvias em português; 10.076 linhas únicas em minúsculas. Licença MIT conferida com o original. Embutido como `EmbeddedResource`; o leitor entra na T018.
+- [X] T003 [P] ADR-0014 "Hash de senha do Identity sem UserManager" em `docs/adr/0014-hash-do-identity-sem-usermanager.md` e nota na ADR-0002 apontando para ela; índice `docs/adr/README.md` — research R2
+  > Feito. ADR-0002 com status apontando para a 0014; índice atualizado.
+- [X] T004 [P] Erros novos em `src/Tarsys.Backoffice.Domain/Abstractions/Error.cs` (`CREDENCIAIS_INVALIDAS`, `CODIGO_INVALIDO`, `MUITAS_TENTATIVAS`, `LINK_INVALIDO`, `USUARIO_DUPLICADO`, `CARGO_NAO_PERMITIDO`) e o mapeamento de status em `src/Tarsys.Backoffice.Api/Http/Problemas.cs` (401, 401, 429, 410, 409, 403); catálogo `docs/contratos/erros.md` — spec FR-034
+  > Teste `tests/Tarsys.Backoffice.IntegrationTests/Http/CatalogoErrosTests.cs`. Evidência red: `dotnet build` → CS0117 `Error.Codigos` sem `CredenciaisInvalidas`, `CodigoInvalido`, `CargoNaoPermitido`... Verde depois. Incluído `CARGO_NAO_PERMITIDO` (403), que o catálogo `erros.md` e a visão §9.3 usam para o último Administrador; contrato `staff-acessos-api` e T045 alinhados (antes diziam `REGRA_NEGOCIO`). `erros.md` já tinha os códigos.
 
 ---
 
@@ -111,7 +115,7 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ### Testes ⚠️
 
-- [ ] T045 [P] [US4] Unitário: handlers `CriarAcesso`/`EditarAcesso`/`MudarSituacaoAcesso` — `USUARIO_DUPLICADO`, e-mail obrigatório por cargo, unidade de outra empresa e produto sem licença → `REGRA_NEGOCIO`, último Administrador ativo não desativa nem rebaixa, `StaffTarsys` só na `TARSYS` em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/AcessosHandlerTests.cs` — FR-030, FR-031a
+- [ ] T045 [P] [US4] Unitário: handlers `CriarAcesso`/`EditarAcesso`/`MudarSituacaoAcesso` — `USUARIO_DUPLICADO`, e-mail obrigatório por cargo, unidade de outra empresa e produto sem licença → `REGRA_NEGOCIO`, último Administrador ativo não desativa nem rebaixa (`CARGO_NAO_PERMITIDO`, catálogo `erros.md`), `StaffTarsys` só na `TARSYS` em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/AcessosHandlerTests.cs` — FR-030, FR-031a
 - [ ] T046 [P] [US4] Integração: staff entra pelo `backoffice-web` (código do e-mail) e chama a API do staff com o Bearer; token de outro cargo ou de `crm-web` → 403; sem token → 401; em Production a chave é recusada e o Bearer aceito; fora de Production a chave ainda funciona e gera log de aviso sem a chave em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/AcessoStaffTests.cs` — US4-1, US4-2, FR-029, SC-007
 - [ ] T047 [P] [US4] Integração: definir administrador (POST com cargo `Administrador`) → `Pendente`, todas as unidades, produtos de licença não cancelada, convite no Mailpit; criar colaborador sem e-mail + senha provisória (mostrada uma vez) → ele entra e troca a senha; desativar → sessões caem e `entrar` dá `CREDENCIAIS_INVALIDAS`; reativar volta; `versao` velha → 409; duas pessoas com o **mesmo e-mail** na mesma empresa recebem convites independentes e cada uma ativa o próprio acesso (FR-002); auditoria sem senha em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/StaffAcessosTests.cs` — US4-3 a US4-6
 - [ ] T048 [P] [US4] Integração: comando `criar-staff` cria o `StaffTarsys` `Pendente` e manda o convite; com staff ativo, recusa em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CriarStaffComandoTests.cs` — FR-031

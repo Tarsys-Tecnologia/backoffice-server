@@ -20,6 +20,7 @@ Status **Proposta** = decisão do Claude (ou do pacote de entrada), aceita por p
 | 0010 | [Tempos de sessão e regras de segurança como parâmetros](0010-tempos-de-sessao-como-parametros.md) | Aceita |
 | 0011 | [Modo suporte do staff com sessão de suporte e claim `act`](0011-modo-suporte-do-staff-com-claim-act.md) | Proposta |
 | 0013 | [Ambiente de homologação (Staging) no Render, plano gratuito](0013-homologacao-no-render.md) | Aceita |
+| 0014 | [Do ASP.NET Core Identity, só o hash e a validação de senha](0014-hash-do-identity-sem-usermanager.md) | Aceita (altera a 0002) |
 
 ## Decisões herdadas do Tarsys CRM
 

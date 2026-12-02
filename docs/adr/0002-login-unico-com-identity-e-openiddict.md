@@ -1,7 +1,7 @@
 # ADR-0002: Login único próprio com ASP.NET Core Identity + OpenIddict
 
 ## Status
-Aceita
+Aceita. Parte do Identity alterada pela [ADR-0014](0014-hash-do-identity-sem-usermanager.md) (02/12): do Identity, só o hash de senha.
 
 ## Data
 2026-11-26

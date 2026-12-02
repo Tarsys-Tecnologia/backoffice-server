@@ -52,7 +52,8 @@ paths:
         "400": { description: VALIDACAO }
         "404": { description: NAO_ENCONTRADO }
         "409": { description: "CONFLITO (versao desatualizada)" }
-        "422": { description: "REGRA_NEGOCIO (rebaixar o último Administrador ativo; produto sem licença)" }
+        "403": { description: "CARGO_NAO_PERMITIDO (rebaixar o último Administrador ativo)" }
+        "422": { description: "REGRA_NEGOCIO (produto sem licença)" }
   /api/v1/empresas/{empresaId}/acessos/{id}/{acao}:
     parameters:
       - { $ref: "#/components/parameters/EmpresaId" }
@@ -64,7 +65,8 @@ paths:
         "204": { description: Feito }
         "404": { description: NAO_ENCONTRADO }
         "409": { description: "CONFLITO (ação inválida para a situação, ex.: reenviar convite de acesso Ativo)" }
-        "422": { description: "REGRA_NEGOCIO (desativar o último Administrador ativo; reenviar convite sem e-mail)" }
+        "403": { description: "CARGO_NAO_PERMITIDO (desativar o último Administrador ativo)" }
+        "422": { description: "REGRA_NEGOCIO (reenviar convite sem e-mail)" }
   /api/v1/empresas/{empresaId}/acessos/{id}/senha-provisoria:
     parameters: [ { $ref: "#/components/parameters/EmpresaId" }, { $ref: "#/components/parameters/Id" } ]
     post:

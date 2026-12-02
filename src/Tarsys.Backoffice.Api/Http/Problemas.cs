@@ -19,6 +19,12 @@ public static class Problemas
         [Error.Codigos.Conflito] = (StatusCodes.Status409Conflict, "Conflito"),
         [Error.Codigos.CodigoEmpresaDuplicado] = (StatusCodes.Status409Conflict, "Código da empresa já existe"),
         [Error.Codigos.RegraNegocio] = (StatusCodes.Status422UnprocessableEntity, "Regra de negócio"),
+        [Error.Codigos.CredenciaisInvalidas] = (StatusCodes.Status401Unauthorized, "Credenciais inválidas"),
+        [Error.Codigos.CodigoInvalido] = (StatusCodes.Status401Unauthorized, "Código inválido"),
+        [Error.Codigos.MuitasTentativas] = (StatusCodes.Status429TooManyRequests, "Muitas tentativas"),
+        [Error.Codigos.LinkInvalido] = (StatusCodes.Status410Gone, "Link inválido"),
+        [Error.Codigos.UsuarioDuplicado] = (StatusCodes.Status409Conflict, "Usuário já existe"),
+        [Error.Codigos.CargoNaoPermitido] = (StatusCodes.Status403Forbidden, "Cargo não permitido"),
         [Error.Codigos.ParametroForaDaFaixa] = (StatusCodes.Status422UnprocessableEntity, "Parâmetro fora da faixa"),
         [Error.Codigos.ErroInterno] = (StatusCodes.Status500InternalServerError, "Erro interno"),
     };

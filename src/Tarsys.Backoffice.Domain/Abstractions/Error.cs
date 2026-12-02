@@ -22,6 +22,12 @@ public sealed record Error(string Code, string Message)
         public const string Conflito = "CONFLITO";
         public const string CodigoEmpresaDuplicado = "CODIGO_EMPRESA_DUPLICADO";
         public const string RegraNegocio = "REGRA_NEGOCIO";
+        public const string CredenciaisInvalidas = "CREDENCIAIS_INVALIDAS";
+        public const string CodigoInvalido = "CODIGO_INVALIDO";
+        public const string MuitasTentativas = "MUITAS_TENTATIVAS";
+        public const string LinkInvalido = "LINK_INVALIDO";
+        public const string UsuarioDuplicado = "USUARIO_DUPLICADO";
+        public const string CargoNaoPermitido = "CARGO_NAO_PERMITIDO";
         public const string ParametroForaDaFaixa = "PARAMETRO_FORA_DA_FAIXA";
         public const string ErroInterno = "ERRO_INTERNO";
     }
