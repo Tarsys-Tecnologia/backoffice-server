@@ -53,6 +53,7 @@ public sealed partial class ContratoStaffTests(BackofficeFactory factory)
         using var json = JsonDocument.Parse(await factory.CreateClient().GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken));
         var geradas = json.RootElement.GetProperty("paths").EnumerateObject()
             .Where(p => _prefixosStaff.Any(prefixo => p.Name.StartsWith(prefixo, StringComparison.Ordinal)))
+            .Where(p => !p.Name.Contains("/acessos", StringComparison.Ordinal)) // acessos: contrato da 003 (staff-acessos-api)
             .SelectMany(p => p.Value.EnumerateObject().Select(m => $"{m.Name.ToUpperInvariant()} {p.Name}"))
             .ToHashSet(StringComparer.Ordinal);
 

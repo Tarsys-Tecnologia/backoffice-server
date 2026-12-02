@@ -17,6 +17,13 @@ public interface IAcessoRepositorio
     void Adicionar(Pessoa pessoa, Acesso acesso);
 
     void DefinirVersaoEsperada(Acesso acesso, uint versao);
+
+    Task<int> ContarAdministradoresAtivosAsync(Guid empresaId, CancellationToken ct);
+
+    Task<bool> ExisteStaffAtivoAsync(CancellationToken ct);
+
+    /// <summary>Trava as alterações de acessos da empresa até o fim da transação (regra do último Administrador sob concorrência).</summary>
+    Task TravarEmpresaAsync(Guid empresaId, CancellationToken ct);
 }
 
 /// <summary>Sessão de login, código do e-mail, tokens de uso único e registro de autenticação.</summary>

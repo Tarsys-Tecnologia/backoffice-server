@@ -18,6 +18,10 @@ public sealed class Identidades(BackofficeFactory factory)
 
     public sealed record AcessoTeste(Guid Id, Guid PessoaId, Guid EmpresaId, string Codigo, string Usuario, string Senha);
 
+    /// <summary>A empresa da Tarsys (seed da 002): o staff é um acesso dela.</summary>
+    public static readonly EmpresaTeste Tarsys = new(global::Tarsys.Backoffice.Application.Contratos.IGestaoConsulta.IdEmpresaTarsys, "TARSYS",
+        Guid.Parse("0193a100-0000-7000-8000-000000000002"), Guid.Parse("0193a100-0000-7000-8000-000000000002"));
+
     /// <summary>Empresa com duas lojas e licença <c>Trial</c> nos produtos pedidos.</summary>
     public async Task<EmpresaTeste> EmpresaAsync(params string[] licencas)
     {

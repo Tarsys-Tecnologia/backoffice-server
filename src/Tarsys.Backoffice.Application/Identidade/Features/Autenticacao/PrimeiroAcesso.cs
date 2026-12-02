@@ -52,34 +52,9 @@ public sealed class EnviarConviteHandler(
     public async Task<Result<Unit>> Handle(EnviarConviteCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var agora = relogio.GetUtcNow();
-        if (await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is not var (acesso, pessoa))
-        {
-            return new Error(Error.Codigos.NaoEncontrado, "Acesso não encontrado.");
-        }
-
-        if (pessoa.Email is null)
-        {
-            return new Error(Error.Codigos.RegraNegocio, "O acesso não tem e-mail: use a senha provisória.");
-        }
-
-        if (acesso.Situacao != SituacaoAcesso.Pendente)
-        {
-            return new Error(Error.Codigos.Conflito, "Só um acesso pendente recebe convite.");
-        }
-
-        foreach (var anterior in await sessoes.TokensValidosAsync(acesso.Id, FinalidadeToken.Convite, agora, ct).ConfigureAwait(false))
-        {
-            anterior.Invalidar(agora);
-        }
-
-        var empresa = await gestao.ObterEmpresaAsync(acesso.EmpresaId, ct).ConfigureAwait(false)
-                      ?? throw new InvalidOperationException($"Empresa {acesso.EmpresaId} do acesso {acesso.Id} não existe.");
-        var horas = await parametros.ObterAsync<int>("auth.convite.validadeHoras", acesso.EmpresaId, ct).ConfigureAwait(false);
-        var token = gerador.TokenLink();
-        sessoes.Adicionar(TokenUsoUnico.Criar(acesso.Id, FinalidadeToken.Convite, token, agora, TimeSpan.FromHours(horas)));
-        fila.Enfileirar(ModelosEmail.Convite(pessoa.Email, pessoa.Nome, empresa.Codigo, empresa.Nome, acesso.Usuario, enderecos.Ativar(token), horas));
-        return Result<Unit>.Success(Unit.Value);
+        return await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is var (acesso, pessoa)
+            ? await new Convites(sessoes, gestao, gerador, fila, enderecos, parametros, relogio).EnviarAsync(acesso, pessoa, ct).ConfigureAwait(false)
+            : new Error(Error.Codigos.NaoEncontrado, "Acesso não encontrado.");
     }
 }
 

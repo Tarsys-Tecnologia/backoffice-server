@@ -29,9 +29,11 @@ O front **nunca lê nem grava** esses cookies; só manda as chamadas com `creden
 
 `SameSite=Lax` é necessário porque a sessão precisa sobreviver ao redirecionamento de volta do produto para `/connect/authorize`.
 
-### 2.1 Acesso provisório do painel do staff (até a feature 005 fora de produção) **[Definido na 002; prazo: Lucas, 02/12]**
+### 2.1 Acesso do painel do staff **[Definido na 003; chave: Lucas, 02/12]**
 
-Enquanto o login único não existe, o **painel do staff** (só ele) chama a API administrativa (`/api/v1/empresas`, `/api/v1/licencas`, `/api/v1/produtos`) com um header:
+**Padrão (003):** o painel entra pelo fluxo 01 com `client_id=backoffice-web` (o staff passa pelo código do e-mail) e chama a API administrativa (`/api/v1/empresas`, `/api/v1/licencas`, `/api/v1/produtos`, `/api/v1/empresas/{id}/acessos`) com `Authorization: Bearer <access token>`. O token precisa ser do `backoffice-web` (`aud = BACKOFFICE`, `cargo = StaffTarsys`); de outro cliente ou cargo → **403** `PROIBIDO`. Renovar como no fluxo 07.
+
+**Provisório (até a 005, fora de produção):** o mesmo acesso com um header:
 
 | Header | Valor | Onde vale |
 |---|---|---|
@@ -40,7 +42,7 @@ Enquanto o login único não existe, o **painel do staff** (só ele) chama a API
 - **Production nunca aceita a chave**: toda chamada responde 401.
 - Sem o header ou com a chave errada → **401** com `code = "NAO_AUTORIZADO"` (ProblemDetails, seção 5). A tela mostra "Chave do staff inválida ou ausente" e pede a chave de novo.
 - Guardar a chave **só em memória** (ou `sessionStorage` durante a sessão do navegador); nunca em `localStorage`, no código do front, em log ou em URL.
-- A partir da 003 o painel entra pelo fluxo 01 (`client_id=backoffice-web`) e manda `Authorization: Bearer <token>`; os endpoints e as respostas não mudam. O header `X-Chave-Staff` continua aceito fora de produção **até a 005**, para o painel não quebrar enquanto o login do front fica pronto. [Lucas, 02/12]
+- O header continua aceito fora de produção **até a 005**, para o painel não quebrar enquanto o login do front fica pronto; cada uso gera um aviso no log da API. Com `Authorization: Bearer` no pedido, vale o token (a chave é ignorada). [Lucas, 02/12]
 
 ### 2.2 Front de login na homologação (Staging) **[Lucas, 02/12; Spec 003, FR-011a]**
 

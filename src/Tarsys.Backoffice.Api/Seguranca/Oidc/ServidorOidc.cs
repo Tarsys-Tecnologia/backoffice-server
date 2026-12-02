@@ -87,6 +87,12 @@ public static class ServidorOidc
                     // Development e Testes rodam em HTTP local; em Staging/Production o TLS termina no proxy (research R8).
                     aspNetCore.DisableTransportSecurityRequirement();
                 }
+            })
+            .AddValidation(o =>
+            {
+                // A API do staff aceita os tokens que este mesmo servidor emitiu (research R10).
+                o.UseLocalServer();
+                o.UseAspNetCore();
             });
 
         return services;

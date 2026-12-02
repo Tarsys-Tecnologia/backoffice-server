@@ -40,6 +40,7 @@ A situação de cada ponto vem marcada:
 | 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002 | Criar, editar e consultar implementados |
 | 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002 | Incluir, renomear, desativar e reativar implementados |
 | 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002 | Registrar, editar e mudar situação implementados |
+| 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite |
 
 Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os fronts dos produtos) e telas do staff de cadastro (002). Entram quando as specs forem escritas.
 

@@ -8,7 +8,7 @@ Fontes: [spec 002](../../specs/002-cadastro-minimo-staff/spec.md), [contrato Ope
 
 Alguém do staff da Tarsys cadastra um cliente novo: a empresa (o "tenant") e as unidades dela (lojas, filiais). Sem empresa não há licença, acesso nem login nos produtos.
 
-Até a spec 003 não existe login do staff: o front manda o header `X-Chave-Staff` em toda chamada ([00 §2.1](00-referencia-comum.md)). Só funciona em desenvolvimento e homologação; em produção a API responde 401.
+Autenticação ([00 §2.1](00-referencia-comum.md)): o painel entra pelo login (fluxo 01, `client_id=backoffice-web`, com o código do e-mail) e manda `Authorization: Bearer <token>`. Fora de produção, e só até a 005, ainda vale o header `X-Chave-Staff`. Depois de criar a empresa, o próximo passo é **definir o administrador** dela ([13 — Staff: acessos](13-staff-acessos.md)).
 
 ## Diagrama
 
@@ -19,7 +19,7 @@ sequenceDiagram
     participant BO as Backoffice
     S->>F: Nova empresa
     F->>F: valida campos (mesmas regras da API)
-    F->>BO: POST /api/v1/empresas (X-Chave-Staff)
+    F->>BO: POST /api/v1/empresas (Bearer do staff)
     alt criada
         BO-->>F: 201 { id } + Location
         F->>S: abre a empresa criada
@@ -48,7 +48,7 @@ Mostre o código em maiúsculas enquanto a pessoa digita: a API grava assim e el
 
 ### `POST /api/v1/empresas`
 
-Headers: `X-Chave-Staff: <chave>`, `Content-Type: application/json`.
+Headers: `Authorization: Bearer <token do staff>` (ou `X-Chave-Staff` fora de produção, até a 005), `Content-Type: application/json`.
 
 | Campo | Tipo | Obrigatório | Validação | Exemplo |
 |---|---|---|---|---|
@@ -89,7 +89,8 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 | Status | `code` | Quando | O que a tela faz |
 |---|---|---|---|
 | 400 | `VALIDACAO` | Campo fora das regras acima; `errors` traz a lista por campo em camelCase, como no JSON (ex.: `"unidades"`, `"unidades[0]"`, `"fusoHorario"`, `"documento"`, `"contato.email"`) | Mensagem embaixo de cada campo |
-| 401 | `NAO_AUTORIZADO` | Sem `X-Chave-Staff`, chave errada, ou ambiente de produção | Faixa no topo; não tente de novo automaticamente |
+| 401 | `NAO_AUTORIZADO` | Sem token (ou chave), token vencido, chave errada, ou chave em produção | Voltar ao login do painel; não tente de novo automaticamente |
+| 403 | `PROIBIDO` | Token que não é do staff (outro cliente ou outro cargo) | "Sem permissão." |
 | 409 | `CODIGO_EMPRESA_DUPLICADO` | Já existe empresa com o código (inclusive em outra caixa, ou `TARSYS`). Vale também quando duas pessoas salvam o mesmo código ao mesmo tempo: só uma ganha | Erro no campo **Código**: "Este código já está em uso." |
 | 400 | `VALIDACAO` | Duas unidades com o mesmo nome no pedido (sem diferenciar maiúsculas): `errors.unidades` | Erro na lista de unidades |
 
@@ -274,4 +275,4 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 - **[Definido]** `POST /api/v1/empresas`: implementado e testado na spec 002 (US1).
 - **[Definido]** `GET /api/v1/empresas`, `GET /api/v1/empresas/{id}` e `GET /api/v1/produtos`: implementados e testados na spec 002 (US4).
 - **[Definido]** `PUT /api/v1/empresas/{id}`: implementado e testado na spec 002 (US3).
-- **[Spec 003]** O header `X-Chave-Staff` sai quando o staff passar a entrar pelo login (cliente OIDC `backoffice-web`).
+- **[Definido na 003]** O staff entra pelo login (cliente `backoffice-web`); o header `X-Chave-Staff` vale só fora de produção e sai na 005. Definir o administrador e os demais acessos: fluxo 13.

@@ -34,6 +34,16 @@ public sealed class AcessoRepositorio(IdentidadeDbContext contexto) : IAcessoRep
     public void DefinirVersaoEsperada(Acesso acesso, uint versao) =>
         contexto.Entry(acesso).Property(a => a.Versao).OriginalValue = versao;
 
+    public Task<int> ContarAdministradoresAtivosAsync(Guid empresaId, CancellationToken ct) =>
+        contexto.Set<Acesso>().CountAsync(a => a.EmpresaId == empresaId && a.Cargo == Cargo.Administrador && a.Situacao == SituacaoAcesso.Ativo, ct);
+
+    public Task<bool> ExisteStaffAtivoAsync(CancellationToken ct) =>
+        contexto.Set<Acesso>().AnyAsync(a => a.Cargo == Cargo.StaffTarsys && a.Situacao == SituacaoAcesso.Ativo, ct);
+
+    public Task TravarEmpresaAsync(Guid empresaId, CancellationToken ct) =>
+        // Trava de transação do Postgres pela empresa: alterações de acessos da mesma empresa rodam uma depois da outra.
+        contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({empresaId.ToString()}, 0))", ct);
+
     private Task<Pessoa> PessoaAsync(Acesso acesso, CancellationToken ct) =>
         contexto.Set<Pessoa>().SingleAsync(p => p.Id == acesso.PessoaId, ct);
 }

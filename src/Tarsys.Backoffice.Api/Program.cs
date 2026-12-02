@@ -66,8 +66,17 @@ builder.Services.AddSingleton<Microsoft.AspNetCore.Cors.Infrastructure.ICorsPoli
 builder.Services.AddAuthentication(AcessoStaff.Esquema)
     .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { })
     .AddSessaoLogin();
+builder.Services.AddAuthentication()
+    .AddPolicyScheme(AcessoStaff.EsquemaComposto, AcessoStaff.EsquemaComposto, o => o.ForwardDefaultSelector = contexto =>
+        contexto.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? OpenIddict.Validation.AspNetCore.OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
+            : AcessoStaff.Esquema);
+// Staff (spec 003, research R10): token do Backoffice do cliente backoffice-web com cargo StaffTarsys, ou a chave fora de Production.
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(AcessoStaff.Politica, p => p.RequireClaim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff));
+    .AddPolicy(AcessoStaff.Politica, p => p.AddAuthenticationSchemes(AcessoStaff.EsquemaComposto).RequireAssertion(c =>
+        c.User.HasClaim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff)
+        && (c.User.Identities.Any(i => i.AuthenticationType == AcessoStaff.Esquema)
+            || (c.User.HasClaim("aud", AcessoStaff.AudienciaBackoffice) && c.User.HasClaim("client_id", AcessoStaff.ClienteStaff)))));
 builder.Services.AddScoped<IUsuarioAtual, UsuarioDoRequest>();
 
 builder.Services.AddApplication();
@@ -117,6 +126,14 @@ var aplicarMigracoes = app.Configuration.GetValue(
 if (aplicarMigracoes)
 {
     await AplicarMigracoesAsync(app).ConfigureAwait(false);
+}
+
+// Comandos de linha (spec 003, research R9): rodam e saem sem subir o servidor.
+if (Tarsys.Backoffice.Api.Comandos.Comandos.EhComando(args))
+{
+    Environment.ExitCode = await Tarsys.Backoffice.Api.Comandos.Comandos.ExecutarAsync(app.Services, args, Console.Out, CancellationToken.None)
+        .ConfigureAwait(false);
+    return;
 }
 
 app.MapHealthChecks("/health", Saude.Opcoes(app.Environment, _ => false));

@@ -14,8 +14,13 @@ namespace Tarsys.Backoffice.IntegrationTests.Infra;
 /// T021 (spec 003): navegador + front de login + front do produto, em HTTPS de teste, com cookies, CSRF e PKCE
 /// (fluxos 01 e 02 de <c>docs/front</c>).
 /// </summary>
-public sealed class ClienteOidc(BackofficeFactory factory)
+public sealed class ClienteOidc(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory, Mailpit mailpit)
 {
+    public ClienteOidc(BackofficeFactory factory)
+        : this(factory, factory?.Mailpit ?? throw new ArgumentNullException(nameof(factory)))
+    {
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public HttpClient Http { get; } = factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -119,6 +124,22 @@ public sealed class ClienteOidc(BackofficeFactory factory)
 
         var codigo = CodigoDe(await AutorizarAsync(cliente, pkce));
         var token = await TrocarCodigoAsync(cliente, codigo, pkce);
+        var texto = await token.Content.ReadAsStringAsync(Ct);
+        return token.IsSuccessStatusCode ? JsonDocument.Parse(texto) : throw new InvalidOperationException($"token: {token.StatusCode} {texto}");
+    }
+
+    /// <summary>Fluxo de quem passa pelo código do e-mail (lido no Mailpit): authorize → entrar → código → authorize → token.</summary>
+    public async Task<JsonDocument> LoginComCodigoAsync(string cliente, Identidades.AcessoTeste acesso)
+    {
+        ArgumentNullException.ThrowIfNull(acesso);
+        var pkce = NovoPkce();
+        await AutorizarAsync(cliente, pkce);
+        (await EntrarAsync(acesso.Codigo, acesso.Usuario, acesso.Senha)).EnsureSuccessStatusCode();
+        var mensagem = await mailpit.AguardarMensagemParaAsync($"{acesso.Usuario}@exemplo.test", "Seu código de acesso Tarsys",
+            TimeSpan.FromSeconds(10), Ct) ?? throw new InvalidOperationException("O código não chegou.");
+        var codigo = System.Text.RegularExpressions.Regex.Match(mensagem.GetProperty("Text").GetString()!, @"\b(\d{6})\b").Groups[1].Value;
+        (await PostAsync("/api/v1/autenticacao/codigo", new { codigo })).EnsureSuccessStatusCode();
+        var token = await TrocarCodigoAsync(cliente, CodigoDe(await AutorizarAsync(cliente, pkce)), pkce);
         var texto = await token.Content.ReadAsStringAsync(Ct);
         return token.IsSuccessStatusCode ? JsonDocument.Parse(texto) : throw new InvalidOperationException($"token: {token.StatusCode} {texto}");
     }

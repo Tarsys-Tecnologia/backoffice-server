@@ -29,6 +29,12 @@ public sealed class CorsOpcoes
 /// <summary>Nomes de esquema, política e claims do acesso do staff (research R7 e R8 da spec 002).</summary>
 public static class AcessoStaff
 {
+    /// <summary>Esquema da API do staff: Bearer do OpenIddict quando há <c>Authorization: Bearer</c>; senão a chave provisória.</summary>
+    public const string EsquemaComposto = "Staff";
+
+    public const string ClienteStaff = "backoffice-web";
+    public const string AudienciaBackoffice = "BACKOFFICE";
+
     public const string Esquema = "ChaveStaff";
     public const string Politica = "Staff";
     public const string Cabecalho = "X-Chave-Staff";
@@ -75,11 +81,16 @@ public sealed class ChaveStaffHandler(
             return Task.FromResult(AuthenticateResult.Fail("Chave do staff inválida."));
         }
 
+        _avisoChave(Logger, null);
         var identidade = new ClaimsIdentity(
             [new Claim("name", AcessoStaff.NomeProvisorio), new Claim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff)],
             AcessoStaff.Esquema, "name", AcessoStaff.ClaimCargo);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identidade), AcessoStaff.Esquema)));
     }
+
+    // Spec 003 (FR-029): a chave vale fora de Production até a 005; cada uso fica no log, sem a chave.
+    private static readonly Action<ILogger, Exception?> _avisoChave = LoggerMessage.Define(LogLevel.Warning, new EventId(3029, "ChaveStaffUsada"),
+        "Chave provisória do staff usada: o painel deve passar a entrar pelo login (a chave sai na 005)");
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties) =>
         EscreverAsync(StatusCodes.Status401Unauthorized, new Error(Error.Codigos.NaoAutorizado, "Acesso não autorizado."));
