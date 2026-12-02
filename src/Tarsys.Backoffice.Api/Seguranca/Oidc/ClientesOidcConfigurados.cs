@@ -158,8 +158,20 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
 /// CORS por caminho (spec FR-022): <c>/connect/token</c> e <c>/connect/revoke</c> só para as origens dos clientes OIDC;
 /// o resto da API pela política <c>Cors:Origens</c> (spec 002).
 /// </summary>
-public sealed class PoliticaCors(IConfiguration configuracao) : ICorsPolicyProvider
+public sealed class PoliticaCors(IConfiguration configuracao, IHostEnvironment ambiente) : ICorsPolicyProvider
 {
+    // API de autenticação (FR-011a): só em Staging, com credenciais (o cookie da sessão) e o header do CSRF.
+    private readonly CorsPolicy? _autenticacao = ambiente.IsStaging()
+        ? new CorsPolicyBuilder()
+            .WithOrigins(configuracao.GetSection("Cors:Origens").Get<string[]>() ?? [])
+            .WithMethods("GET", "POST")
+            .WithHeaders("Content-Type", SessaoLoginCookie.CabecalhoCsrf, CorrelacaoMiddleware.Header)
+            .WithExposedHeaders(CorrelacaoMiddleware.Header, "Retry-After")
+            .AllowCredentials()
+            .SetPreflightMaxAge(TimeSpan.FromHours(1))
+            .Build()
+        : null;
+
     private readonly CorsPolicy _api = new CorsPolicyBuilder()
         .WithOrigins(configuracao.GetSection("Cors:Origens").Get<string[]>() ?? [])
         .WithMethods("GET", "POST", "PUT", "DELETE")
@@ -179,6 +191,11 @@ public sealed class PoliticaCors(IConfiguration configuracao) : ICorsPolicyProvi
     {
         ArgumentNullException.ThrowIfNull(context);
         var caminho = context.Request.Path;
+        if (caminho.StartsWithSegments("/api/v1/autenticacao"))
+        {
+            return Task.FromResult(_autenticacao);
+        }
+
         return Task.FromResult<CorsPolicy?>(caminho.StartsWithSegments("/connect/token") || caminho.StartsWithSegments("/connect/revoke")
             ? _token
             : _api);

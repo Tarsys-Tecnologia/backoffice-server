@@ -23,8 +23,10 @@ public sealed class EntrarHandlerTests
     private readonly ISessaoRepositorio _sessoes = Substitute.For<ISessaoRepositorio>();
     private readonly IHashSenha _hash = Substitute.For<IHashSenha>();
     private readonly ICorrelacao _correlacao = Substitute.For<ICorrelacao>();
+    private readonly IOrigemRequest _origem = Substitute.For<IOrigemRequest>();
     private readonly IGeradorSegredo _gerador = Substitute.For<IGeradorSegredo>();
     private readonly IEnvioEmail _email = Substitute.For<IEnvioEmail>();
+    private readonly IFilaEmail _fila = Substitute.For<IFilaEmail>();
     private readonly IParametros _parametros = Substitute.For<IParametros>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
@@ -35,12 +37,16 @@ public sealed class EntrarHandlerTests
         _hash.Conferir(Arg.Any<string>(), Arg.Any<string>()).Returns((false, (string?)null));
         _hash.Conferir("hash-certo", "senha-certa").Returns((true, (string?)null));
         _correlacao.Id.Returns("corr-1");
+        _origem.Ip.Returns("10.0.0.1");
+        _origem.Navegador.Returns("Navegador de teste");
         _gerador.Codigo().Returns("048392");
         _email.EnviarAsync(Arg.Any<MensagemEmail>(), Arg.Any<CancellationToken>()).Returns(Result<Unit>.Success(Unit.Value));
         _parametros.ObterAsync<int>("auth.codigoEmail.validadeMinutos", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(10);
+        _parametros.ObterAsync<int>("auth.bloqueio.tentativas", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(5);
+        _parametros.ObterAsync<int>("auth.bloqueio.minutos", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(15);
     }
 
-    private EntrarHandler Handler => new(_gestao, _acessos, _sessoes, _hash, _gerador, _email, _parametros, _correlacao, _relogio);
+    private EntrarHandler Handler => new(_gestao, _acessos, _sessoes, _hash, _gerador, _email, _fila, _parametros, _correlacao, _origem, _relogio);
 
     private (Acesso Acesso, Pessoa Pessoa) Cadastrar(Cargo cargo = Cargo.Colaborador, bool ativo = true, string? email = null,
         bool doisFatores = false, DateTimeOffset? provisoriaAte = null)
@@ -67,7 +73,7 @@ public sealed class EntrarHandlerTests
     }
 
     private static EntrarCommand Comando(string codigo = "exemplo", string usuario = "joana", string senha = "senha-certa") =>
-        new(codigo, usuario, senha, "10.0.0.1", "Navegador de teste");
+        new(codigo, usuario, senha);
 
     [Theory]
     [InlineData("exemplo")]
@@ -208,12 +214,64 @@ public sealed class EntrarHandlerTests
     }
 
     [Fact]
+    public async Task QuintoErroSeguido_BloqueiaRegistraEAvisaPorEmail()
+    {
+        var (_, pessoa) = Cadastrar(email: "joana@exemplo.test");
+
+        for (var i = 0; i < 5; i++)
+        {
+            (await Handler.Handle(Comando(senha: "errada"), CancellationToken.None)).Value.Recusado.Should().BeTrue();
+        }
+
+        pessoa.Bloqueada(_agora).Should().BeTrue();
+        pessoa.BloqueadaAte.Should().Be(_agora.AddMinutes(15));
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.Bloqueio));
+        _fila.Received(1).Enfileirar(Arg.Is<MensagemEmail>(m => m.Assunto == ModelosEmail.AssuntoBloqueio));
+    }
+
+    [Fact]
+    public async Task Bloqueada_SenhaCertaRecusadaComMotivoBloqueada_SemContarErro()
+    {
+        var (_, pessoa) = Cadastrar();
+        for (var i = 0; i < 5; i++)
+        {
+            await Handler.Handle(Comando(senha: "errada"), CancellationToken.None);
+        }
+
+        var resultado = await Handler.Handle(Comando(), CancellationToken.None);
+
+        resultado.Value.Recusado.Should().BeTrue();
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Motivo == "Bloqueada"));
+        _hash.Received().Conferir("hash-certo", "senha-certa"); // o hash é conferido assim mesmo (tempo igual, SC-003)
+        _sessoes.DidNotReceive().Adicionar(Arg.Any<SessaoLogin>());
+        pessoa.ErrosSeguidos.Should().Be(0);
+
+        _relogio.Advance(TimeSpan.FromMinutes(15));
+        (await Handler.Handle(Comando(), CancellationToken.None)).Value.Recusado.Should().BeFalse("o bloqueio acabou");
+    }
+
+    [Fact]
+    public async Task Acerto_ZeraOsErrosSeguidos()
+    {
+        var (_, pessoa) = Cadastrar();
+        for (var i = 0; i < 4; i++)
+        {
+            await Handler.Handle(Comando(senha: "errada"), CancellationToken.None);
+        }
+
+        await Handler.Handle(Comando(), CancellationToken.None);
+
+        pessoa.ErrosSeguidos.Should().Be(0);
+        _fila.DidNotReceive().Enfileirar(Arg.Any<MensagemEmail>());
+    }
+
+    [Fact]
     public void Validator_FormatosDoContrato()
     {
-        var erros = new EntrarValidator().Validate(new EntrarCommand("a b", "x", "", null, null)).Errors.Select(e => e.PropertyName);
+        var erros = new EntrarValidator().Validate(new EntrarCommand("a b", "x", "")).Errors.Select(e => e.PropertyName);
 
         erros.Should().Contain(["CodigoEmpresa", "Usuario", "Senha"]);
-        new EntrarValidator().Validate(new EntrarCommand("exemplo", "Joana.Lima", "s", null, null)).IsValid.Should().BeTrue();
+        new EntrarValidator().Validate(new EntrarCommand("exemplo", "Joana.Lima", "s")).IsValid.Should().BeTrue();
     }
 
     private async Task<Tarsys.Backoffice.Domain.Abstractions.Result<ResultadoEntrar>> PrepararEEntrar(Action preparar)

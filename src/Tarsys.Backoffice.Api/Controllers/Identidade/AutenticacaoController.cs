@@ -39,7 +39,7 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
     {
         ArgumentNullException.ThrowIfNull(request);
         var resultado = await dispatcher.Send(new EntrarCommand(request.CodigoEmpresa ?? string.Empty, request.Usuario ?? string.Empty,
-            request.Senha ?? string.Empty, HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
+            request.Senha ?? string.Empty), ct);
         if (!resultado.IsSuccess)
         {
             return this.ToHttp(resultado);
@@ -141,8 +141,7 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
     [ExigeCsrf]
     public async Task<IActionResult> Sair(CancellationToken ct)
     {
-        var resultado = await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext),
-            HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
+        var resultado = await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext)), ct);
         await HttpContext.SignOutAsync(SessaoLoginCookie.Esquema);
         return this.ToNoContent(resultado);
     }

@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -107,8 +108,15 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Email:Remetente:Nome", "Tarsys (teste)");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Url", "https://receptor-teste.local/webhooks");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Segredo", SegredoTeste);
+        // Todos os testes saem do mesmo "IP": o limite por IP (FR-026) fica alto aqui e é testado com limites baixos à parte.
+        foreach (var limite in new[] { "Entrar", "Codigo", "CodigoReenviar", "EsqueciSenha", "Links", "Token" })
+        {
+            builder.UseSetting($"LimiteTentativas:{limite}", "100000");
+        }
+
         builder.ConfigureTestServices(services =>
         {
+            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, IpDaConexaoDeTeste>();
             services.AddSingleton<ILogEventSink>(Logs);
             services.AddHttpClient<EntregadorWebhook>().ConfigurePrimaryHttpMessageHandler(() => Receptor);
             services.AdicionarContexto<ExemploDbContext>(ExemploDbContext.Esquema);
@@ -129,13 +137,19 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         (Oidc.DescobertaTests.Certificado("assinatura").Pfx, Oidc.DescobertaTests.Certificado("criptografia").Pfx,
          Oidc.DescobertaTests.Certificado("data-protection").Pfx));
 
-    /// <summary>Ambiente Production nos testes: sem migrações na subida e com os certificados que Production exige (spec 003).</summary>
-    public static void ComoProducao(IWebHostBuilder builder)
+    /// <summary>Ambiente Production nos testes: sem migrações na subida, com os certificados e os hosts que Production exige (spec 003).</summary>
+    public static void ComoProducao(IWebHostBuilder builder) => ComoAmbienteProtegido(builder, "Production");
+
+    /// <summary>Ambiente Staging (homologação) nos testes, com os certificados que ele exige (spec 003, FR-011a).</summary>
+    public static void ComoStaging(IWebHostBuilder builder) => ComoAmbienteProtegido(builder, "Staging");
+
+    private static void ComoAmbienteProtegido(IWebHostBuilder builder, string ambiente)
     {
         ArgumentNullException.ThrowIfNull(builder);
         var (assinatura, criptografia, dataProtection) = _certificadosProducao.Value;
-        builder.UseEnvironment("Production");
+        builder.UseEnvironment(ambiente);
         builder.UseSetting("Banco:AplicarMigracoesAoIniciar", "false");
+        builder.UseSetting("AllowedHosts", "localhost");
         builder.UseSetting("Oidc:Certificados:Assinatura:0:Pfx", assinatura);
         builder.UseSetting("Oidc:Certificados:Assinatura:0:Senha", "senha-teste");
         builder.UseSetting("Oidc:Certificados:Criptografia:0:Pfx", criptografia);
@@ -151,6 +165,26 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         await using var comando = new NpgsqlCommand(sql, conexao);
         return (T)(await comando.ExecuteScalarAsync())!;
     }
+}
+
+/// <summary>
+/// O TestServer não tem IP de conexão: este filtro dá a cada request o IP do header <see cref="Cabecalho"/> (o "par TCP"
+/// do teste) ou 127.0.0.1, para o limite por IP, o proxy confiável e o registro de autenticação terem o que ler.
+/// </summary>
+public sealed class IpDaConexaoDeTeste : Microsoft.AspNetCore.Hosting.IStartupFilter
+{
+    public const string Cabecalho = "X-Ip-Conexao-Teste";
+
+    public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
+    {
+        app.Use((contexto, proximo) =>
+        {
+            var ip = contexto.Request.Headers[Cabecalho].ToString();
+            contexto.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(string.IsNullOrEmpty(ip) ? "127.0.0.1" : ip);
+            return proximo(contexto);
+        });
+        next(app);
+    };
 }
 
 [CollectionDefinition(Nome)]

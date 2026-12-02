@@ -78,8 +78,7 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
     public async Task<IActionResult> Sair(CancellationToken ct)
     {
         // Encerra a sessão de login: todos os produtos abertos nela deixam de renovar (spec FR-021).
-        await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext),
-            HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
+        await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext)), ct);
         await HttpContext.SignOutAsync(SessaoLoginCookie.Esquema);
         // Sem post_logout_redirect_uri, volta para o front de login; com um não cadastrado, o OpenIddict recusa antes (invalid_request).
         var front = configuracao["Login:UrlFront"] ?? "/";

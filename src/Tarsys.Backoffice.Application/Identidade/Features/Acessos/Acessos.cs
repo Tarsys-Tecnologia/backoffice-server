@@ -226,7 +226,7 @@ public sealed class EditarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsu
 
         if (acesso.RevogacaoPendente)
         {
-            await revogacao.RevogarAsync(acesso.Id, null, ct).ConfigureAwait(false);
+            await revogacao.RevogarAsync(acesso.Id, null, "AcessoAlterado", ct).ConfigureAwait(false);
         }
 
         return Result<Unit>.Success(Unit.Value);
@@ -258,7 +258,7 @@ public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevo
         var resultado = acesso.Desativar(agora);
         if (resultado.IsSuccess)
         {
-            await revogacao.RevogarAsync(acesso.Id, null, ct).ConfigureAwait(false);
+            await revogacao.RevogarAsync(acesso.Id, null, "AcessoDesativado", ct).ConfigureAwait(false);
         }
 
         return resultado;
@@ -304,7 +304,7 @@ public sealed class GerarSenhaProvisoriaHandler(
         var senha = gerador.SenhaProvisoria();
         var validaAte = relogio.GetUtcNow().AddHours(horas);
         pessoa.DefinirSenhaProvisoria(hash.Gerar(senha), validaAte);
-        await revogacao.RevogarAsync(acesso.Id, null, ct).ConfigureAwait(false);
+        await revogacao.RevogarAsync(acesso.Id, null, "SenhaProvisoria", ct).ConfigureAwait(false);
         return Result<SenhaProvisoriaGerada>.Success(new SenhaProvisoriaGerada(senha, validaAte));
     }
 }

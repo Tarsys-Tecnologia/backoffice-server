@@ -73,6 +73,17 @@ public interface ICorrelacao
 }
 
 /// <summary>
+/// De onde veio o request atual, para o registro de autenticação (spec 003, FR-027): IP já corrigido pelo proxy
+/// confiável (FR-028) e navegador (User-Agent). Nulos fora de um request HTTP.
+/// </summary>
+public interface IOrigemRequest
+{
+    string? Ip { get; }
+
+    string? Navegador { get; }
+}
+
+/// <summary>
 /// Evento para outro sistema. <see cref="Dados"/> vira o corpo do evento, no mesmo nível do envelope
 /// (<c>eventId</c>, <c>eventType</c>, <c>version</c>, <c>occurredAt</c>, <c>tenantId</c>, <c>correlationId</c>), como no CRM.
 /// </summary>

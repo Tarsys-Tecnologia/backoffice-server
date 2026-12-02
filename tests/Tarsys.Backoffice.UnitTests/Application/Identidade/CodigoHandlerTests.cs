@@ -22,6 +22,7 @@ public sealed class CodigoHandlerTests
     private readonly IEnvioEmail _email = Substitute.For<IEnvioEmail>();
     private readonly IParametros _parametros = Substitute.For<IParametros>();
     private readonly ICorrelacao _correlacao = Substitute.For<ICorrelacao>();
+    private readonly IOrigemRequest _origem = Substitute.For<IOrigemRequest>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
     public CodigoHandlerTests()
@@ -53,9 +54,9 @@ public sealed class CodigoHandlerTests
         return (sessao, codigo, pessoa);
     }
 
-    private ConfirmarCodigoHandler Confirmar => new(_sessoes, _acessos, _correlacao, _relogio);
+    private ConfirmarCodigoHandler Confirmar => new(_sessoes, _acessos, _correlacao, _origem, _relogio);
 
-    private ReenviarCodigoHandler Reenviar => new(_sessoes, _acessos, _gerador, _email, _parametros, _correlacao, _relogio);
+    private ReenviarCodigoHandler Reenviar => new(_sessoes, _acessos, _gerador, _email, _parametros, _correlacao, _origem, _relogio);
 
     [Fact]
     public async Task Confirmar_CodigoCerto_ConcluiComOtp()

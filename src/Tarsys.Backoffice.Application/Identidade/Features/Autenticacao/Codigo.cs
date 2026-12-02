@@ -41,7 +41,7 @@ internal static class EtapaCodigo
     }
 }
 
-public sealed class ConfirmarCodigoHandler(ISessaoRepositorio sessoes, IAcessoRepositorio acessos, ICorrelacao correlacao, TimeProvider relogio)
+public sealed class ConfirmarCodigoHandler(ISessaoRepositorio sessoes, IAcessoRepositorio acessos, ICorrelacao correlacao, IOrigemRequest origem, TimeProvider relogio)
     : ICommandHandler<ConfirmarCodigoCommand, ResultadoEtapa>
 {
     public async Task<Result<ResultadoEtapa>> Handle(ConfirmarCodigoCommand command, CancellationToken ct)
@@ -64,7 +64,7 @@ public sealed class ConfirmarCodigoHandler(ISessaoRepositorio sessoes, IAcessoRe
             }
 
             sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.CodigoFalha, codigo.Esgotado ? "Esgotado" : "CodigoErrado",
-                acesso.EmpresaId, acesso.Id, null, null, correlacao.Id, agora));
+                acesso.EmpresaId, acesso.Id, origem.Ip, origem.Navegador, correlacao.Id, agora));
             return Result<ResultadoEtapa>.Success(new ResultadoEtapa(true, null));
         }
 
@@ -82,6 +82,7 @@ public sealed class ReenviarCodigoHandler(
     IEnvioEmail email,
     IParametros parametros,
     ICorrelacao correlacao,
+    IOrigemRequest origem,
     TimeProvider relogio) : ICommandHandler<ReenviarCodigoCommand, ResultadoReenvio>
 {
     public async Task<Result<ResultadoReenvio>> Handle(ReenviarCodigoCommand command, CancellationToken ct)
@@ -109,7 +110,7 @@ public sealed class ReenviarCodigoHandler(
         }
 
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.CodigoEnviado, "Reenvio", acesso.EmpresaId, acesso.Id,
-            null, null, correlacao.Id, agora));
+            origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<ResultadoReenvio>.Success(new ResultadoReenvio(0));
     }
 }

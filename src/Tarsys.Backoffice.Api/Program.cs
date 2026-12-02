@@ -65,7 +65,7 @@ builder.Services.AddCors();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Cors.Infrastructure.ICorsPolicyProvider, PoliticaCors>();
 builder.Services.AddAuthentication(AcessoStaff.Esquema)
     .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { })
-    .AddSessaoLogin();
+    .AddSessaoLogin(builder.Environment);
 builder.Services.AddAuthentication()
     .AddPolicyScheme(AcessoStaff.EsquemaComposto, AcessoStaff.EsquemaComposto, o => o.ForwardDefaultSelector = contexto =>
         contexto.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
@@ -101,6 +101,11 @@ builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
 builder.Services.AddHostedService<CadastroClientesOidc>();
 builder.Services.AddHostedService<LimpezaOidc>();
 builder.Services.AddSingleton<IEnderecosLogin, EnderecosLogin>();
+builder.Services.AddScoped<IOrigemRequest, OrigemDoRequest>();
+
+// Segurança da tela (spec 003, FR-026, FR-028): limite por IP, IP real só de proxy confiável e hosts aceitos.
+builder.Services.AddLimiteTentativas(builder.Configuration);
+LimiteTentativas.ExigirHostsRestritos(builder.Configuration, builder.Environment);
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.
 // Exporta por OTLP só se OTEL_EXPORTER_OTLP_ENDPOINT estiver configurado.
@@ -115,10 +120,12 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
 
 var app = builder.Build();
 
+app.UseProxyConfiavel(app.Configuration);
 app.UseMiddleware<CorrelacaoMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 app.UseCors(CorsOpcoes.Politica);
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

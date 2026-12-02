@@ -134,15 +134,16 @@ Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md). O header
 
 Resposta 429 com `code = "MUITAS_TENTATIVAS"` e header **`Retry-After: <segundos>`**. A tela desabilita o botão e mostra contagem regressiva: "Muitas tentativas. Tente de novo em 2 min."
 
-| Endpoint | Limite | Situação |
+| Endpoint | Limite por IP (janela deslizante de 1 min) | Situação |
 |---|---|---|
-| `POST /autenticacao/entrar` | 10 por minuto por IP | **[Proposta, Spec 003]** |
-| `POST /autenticacao/codigo` | 10 por minuto por IP (além das 5 por código) | **[Proposta, Spec 003]** |
-| `POST /autenticacao/codigo/reenviar` | 1 a cada 60 s por sessão | **[Definido: 60 s]** |
-| `POST /autenticacao/esqueci-senha` | 5 a cada 15 min por IP | **[Proposta, Spec 003]** |
-| `POST /autenticacao/ativar`, `/redefinir-senha` | 10 por minuto por IP | **[Proposta, Spec 003]** |
+| `POST /autenticacao/entrar` | 10 | **[Definido, Spec 003 fase 8]** |
+| `POST /autenticacao/codigo` | 10 (além das 5 tentativas por código) | **[Definido, Spec 003 fase 8]** |
+| `POST /autenticacao/codigo/reenviar` | 5 (além de 1 a cada 60 s por sessão) | **[Definido, Spec 003 fase 8]** |
+| `POST /autenticacao/esqueci-senha` | 5 | **[Definido, Spec 003 fase 8]** |
+| `POST /autenticacao/convite`, `/ativar`, `/redefinir-senha` | 10 | **[Definido, Spec 003 fase 8]** |
+| `POST /connect/token` | 30 | **[Definido, Spec 003 fase 8]** |
 
-O front não deve fixar esses números: usa sempre o `Retry-After`.
+Os números ficam na configuração da API (seção `LimiteTentativas`) e podem mudar sem aviso: o front não deve fixá-los, usa sempre o `Retry-After`. Atrás do proxy, o IP é o do cliente (cabeçalho `X-Forwarded-For` aceito só do proxy configurado).
 
 ## 7. OIDC nos fronts dos produtos
 

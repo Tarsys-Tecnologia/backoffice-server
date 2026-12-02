@@ -8,7 +8,7 @@ using Tarsys.Backoffice.Domain.Identidade.Sessoes;
 namespace Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
 
 /// <summary>Código da empresa + usuário + senha (spec FR-006, FR-007; contrato autenticacao-api).</summary>
-public sealed record EntrarCommand(string CodigoEmpresa, string Usuario, string Senha, string? Ip, string? Navegador)
+public sealed record EntrarCommand(string CodigoEmpresa, string Usuario, string Senha)
     : ICommand<ResultadoEntrar>;
 
 /// <summary>
@@ -40,8 +40,10 @@ public sealed class EntrarHandler(
     IHashSenha hash,
     IGeradorSegredo gerador,
     IEnvioEmail email,
+    IFilaEmail fila,
     IParametros parametros,
     ICorrelacao correlacao,
+    IOrigemRequest origem,
     TimeProvider relogio) : ICommandHandler<EntrarCommand, ResultadoEntrar>
 {
     // Hash de uma senha aleatória: conferido quando o acesso não existe, para o tempo de resposta não denunciar o motivo (FR-007).
@@ -66,11 +68,31 @@ public sealed class EntrarHandler(
             return Recusar(command, encontrado is null ? "UsuarioInexistente" : "SemSenha", empresa.Id, encontrado?.Acesso.Id, agora);
         }
 
+        // A senha é conferida antes de olhar o bloqueio: o tempo de resposta é o mesmo nos dois casos (SC-003).
         var (confere, novoHash) = hash.Conferir(pessoa.HashSenha, command.Senha);
+        if (pessoa.Bloqueada(agora))
+        {
+            return Registrar(EventoAutenticacao.LoginFalha, "Bloqueada", empresa.Id, acesso.Id, agora);
+        }
+
         if (!confere)
         {
-            return Registrar(command, EventoAutenticacao.LoginFalha, "SenhaErrada", empresa.Id, acesso.Id, agora);
+            var tentativas = await parametros.ObterAsync<int>("auth.bloqueio.tentativas", empresa.Id, ct).ConfigureAwait(false);
+            var minutos = await parametros.ObterAsync<int>("auth.bloqueio.minutos", empresa.Id, ct).ConfigureAwait(false);
+            if (pessoa.RegistrarErroDeSenha(agora, tentativas, minutos))
+            {
+                sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.Bloqueio, null, empresa.Id, acesso.Id,
+                    origem.Ip, origem.Navegador, correlacao.Id, agora));
+                if (pessoa.Email is not null)
+                {
+                    fila.Enfileirar(ModelosEmail.Bloqueio(pessoa.Email, pessoa.Nome, minutos));
+                }
+            }
+
+            return Registrar(EventoAutenticacao.LoginFalha, "SenhaErrada", empresa.Id, acesso.Id, agora);
         }
+
+        pessoa.RegistrarAcerto();
 
         var motivo = acesso.Situacao switch
         {
@@ -81,7 +103,7 @@ public sealed class EntrarHandler(
         };
         if (motivo is not null)
         {
-            return Registrar(command, EventoAutenticacao.LoginFalha, motivo, empresa.Id, acesso.Id, agora);
+            return Registrar(EventoAutenticacao.LoginFalha, motivo, empresa.Id, acesso.Id, agora);
         }
 
         if (novoHash is not null)
@@ -92,10 +114,10 @@ public sealed class EntrarHandler(
         EtapaLogin? etapa = pessoa.ExigeCodigo(acesso.Cargo) ? EtapaLogin.CodigoEmail
             : pessoa.PrecisaTrocarSenha ? EtapaLogin.TrocarSenha
             : null;
-        var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, command.Ip, command.Navegador, agora);
+        var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, origem.Ip, origem.Navegador, agora);
         sessoes.Adicionar(sessao);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.LoginSucesso, etapa?.ToString(), empresa.Id, acesso.Id,
-            command.Ip, command.Navegador, correlacao.Id, agora));
+            origem.Ip, origem.Navegador, correlacao.Id, agora));
         if (etapa == EtapaLogin.CodigoEmail)
         {
             var enviado = await EtapaCodigo.EnviarAsync(sessao.Id, empresa.Id, pessoa, sessoes, gerador, email, parametros, agora, ct)
@@ -106,7 +128,7 @@ public sealed class EntrarHandler(
             }
 
             sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.CodigoEnviado, null, empresa.Id, acesso.Id,
-                command.Ip, command.Navegador, correlacao.Id, agora));
+                origem.Ip, origem.Navegador, correlacao.Id, agora));
         }
 
         return Result<ResultadoEntrar>.Success(new ResultadoEntrar(false, sessao.Id, etapa?.ToString(),
@@ -117,13 +139,13 @@ public sealed class EntrarHandler(
     {
         _hashFicticio ??= hash.Gerar(Guid.NewGuid().ToString("N"));
         hash.Conferir(_hashFicticio, command.Senha);
-        return Registrar(command, EventoAutenticacao.LoginFalha, motivo, empresaId, acessoId, agora);
+        return Registrar(EventoAutenticacao.LoginFalha, motivo, empresaId, acessoId, agora);
     }
 
-    private Result<ResultadoEntrar> Registrar(EntrarCommand command, EventoAutenticacao evento, string motivo, Guid? empresaId,
+    private Result<ResultadoEntrar> Registrar(EventoAutenticacao evento, string motivo, Guid? empresaId,
         Guid? acessoId, DateTimeOffset agora)
     {
-        sessoes.Registrar(RegistroAutenticacao.Registrar(evento, motivo, empresaId, acessoId, command.Ip, command.Navegador, correlacao.Id, agora));
+        sessoes.Registrar(RegistroAutenticacao.Registrar(evento, motivo, empresaId, acessoId, origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<ResultadoEntrar>.Success(ResultadoEntrar.Recusa);
     }
 }

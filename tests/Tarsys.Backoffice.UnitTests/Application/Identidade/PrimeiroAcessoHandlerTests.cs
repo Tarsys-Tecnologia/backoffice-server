@@ -29,6 +29,7 @@ public sealed class PrimeiroAcessoHandlerTests
     private readonly ISenhasComuns _comuns = Substitute.For<ISenhasComuns>();
     private readonly IRevogacaoSessoes _revogacao = Substitute.For<IRevogacaoSessoes>();
     private readonly ICorrelacao _correlacao = Substitute.For<ICorrelacao>();
+    private readonly IOrigemRequest _origem = Substitute.For<IOrigemRequest>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
     public PrimeiroAcessoHandlerTests()
@@ -115,7 +116,7 @@ public sealed class PrimeiroAcessoHandlerTests
             .Handle(new ConsultarConviteQuery(token), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.LinkInvalido);
     }
 
-    private AtivarHandler Ativar => new(_sessoes, _acessos, _hash, _comuns, _parametros, _correlacao, _relogio);
+    private AtivarHandler Ativar => new(_sessoes, _acessos, _hash, _comuns, _parametros, _correlacao, _origem, _relogio);
 
     [Fact]
     public async Task Ativar_DefineSenhaConfirmaEmailAtivaEUsaOLink()
@@ -155,7 +156,7 @@ public sealed class PrimeiroAcessoHandlerTests
         (await Ativar.Handle(new AtivarCommand("token-do-link", "cavalo bateria"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.LinkInvalido);
     }
 
-    private TrocarSenhaHandler Trocar => new(_sessoes, _acessos, _hash, _comuns, _parametros, _revogacao, _correlacao, _relogio);
+    private TrocarSenhaHandler Trocar => new(_sessoes, _acessos, _hash, _comuns, _parametros, _revogacao, _correlacao, _origem, _relogio);
 
     private SessaoLogin Sessao(Acesso acesso, EtapaLogin? etapa)
     {
@@ -177,7 +178,7 @@ public sealed class PrimeiroAcessoHandlerTests
         sessao.Concluida.Should().BeTrue();
         pessoa.PrecisaTrocarSenha.Should().BeFalse();
         acesso.Situacao.Should().Be(SituacaoAcesso.Ativo);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, sessao.Id, Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(acesso.Id, sessao.Id, Arg.Any<string>(), Arg.Any<CancellationToken>());
         _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.SenhaTrocada));
     }
 

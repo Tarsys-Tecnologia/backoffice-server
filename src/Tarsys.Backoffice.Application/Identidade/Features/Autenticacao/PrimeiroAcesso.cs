@@ -98,6 +98,7 @@ public sealed class AtivarHandler(
     ISenhasComuns comuns,
     IParametros parametros,
     ICorrelacao correlacao,
+    IOrigemRequest origem,
     TimeProvider relogio) : ICommandHandler<AtivarCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(AtivarCommand command, CancellationToken ct)
@@ -123,7 +124,7 @@ public sealed class AtivarHandler(
         pessoa.ConfirmarEmail();
         acesso.Ativar(agora);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.ConviteAceito, null, acesso.EmpresaId, acesso.Id,
-            null, null, correlacao.Id, agora));
+            origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<Unit>.Success(Unit.Value);
     }
 }
@@ -141,6 +142,7 @@ public sealed class TrocarSenhaHandler(
     IParametros parametros,
     IRevogacaoSessoes revogacao,
     ICorrelacao correlacao,
+    IOrigemRequest origem,
     TimeProvider relogio) : ICommandHandler<TrocarSenhaCommand, ResultadoEtapa>
 {
     public async Task<Result<ResultadoEtapa>> Handle(TrocarSenhaCommand command, CancellationToken ct)
@@ -179,9 +181,9 @@ public sealed class TrocarSenhaHandler(
 
         sessao.ConcluirTrocaDeSenha();
         sessao.RegistrarAtividade(agora);
-        await revogacao.RevogarAsync(acesso.Id, sessao.Id, ct).ConfigureAwait(false);
+        await revogacao.RevogarAsync(acesso.Id, sessao.Id, "SenhaTrocada", ct).ConfigureAwait(false);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SenhaTrocada, null, acesso.EmpresaId, acesso.Id,
-            null, null, correlacao.Id, agora));
+            origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<ResultadoEtapa>.Success(new ResultadoEtapa(false, null));
     }
 }

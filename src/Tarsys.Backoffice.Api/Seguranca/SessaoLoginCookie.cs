@@ -11,6 +11,7 @@ namespace Tarsys.Backoffice.Api.Seguranca;
 /// <summary>
 /// Cookie da sessão em <c>login.tarsys.com.br</c> (<c>tarsys.sessao</c>, research R4 e R8 da spec 003): carrega só o id da
 /// <c>SessaoLogin</c>; httpOnly, Secure, <c>SameSite=Lax</c>. O estado da sessão (etapa, ocioso, máximo) fica no banco.
+/// Só em Staging os dois cookies saem <c>SameSite=None</c>, para o front de login de outra origem (FR-011a).
 /// </summary>
 public static class SessaoLoginCookie
 {
@@ -20,16 +21,18 @@ public static class SessaoLoginCookie
     public const string CabecalhoCsrf = "X-CSRF-TOKEN";
     public const string ClaimSessao = "sessao_id";
 
-    public static AuthenticationBuilder AddSessaoLogin(this AuthenticationBuilder builder)
+    public static AuthenticationBuilder AddSessaoLogin(this AuthenticationBuilder builder, IHostEnvironment ambiente)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(ambiente);
+        var entreOrigens = ambiente.IsStaging();
         builder.Services.AddAntiforgery(o =>
         {
             o.HeaderName = CabecalhoCsrf;
             o.Cookie.Name = NomeCookieCsrf;
             o.Cookie.HttpOnly = true;
             o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            o.Cookie.SameSite = SameSiteMode.Strict;
+            o.Cookie.SameSite = entreOrigens ? SameSiteMode.None : SameSiteMode.Strict;
             o.Cookie.Path = "/";
         });
         return builder.AddCookie(Esquema, o =>
@@ -37,7 +40,7 @@ public static class SessaoLoginCookie
             o.Cookie.Name = NomeCookie;
             o.Cookie.HttpOnly = true;
             o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.SameSite = entreOrigens ? SameSiteMode.None : SameSiteMode.Lax;
             o.Cookie.Path = "/";
             o.Events.OnRedirectToLogin = c =>
             {

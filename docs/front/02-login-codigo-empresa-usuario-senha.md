@@ -139,4 +139,4 @@ Resposta 200 + `Set-Cookie: tarsys.sessao=...; HttpOnly; Secure; SameSite=Lax; P
 
 ## Situação
 
-**Definido e implementado na 003** (fase 3): `GET /sessao`, `entrar` com CSRF, cookie `tarsys.sessao` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sem prazo: some ao fechar o navegador; quem manda é a sessão no servidor) e `CREDENCIAIS_INVALIDAS` para qualquer recusa. Bloqueio por erros seguidos e limite por IP: fase 8 da 003.
+**Definido e implementado na 003** (fase 3): `GET /sessao`, `entrar` com CSRF, cookie `tarsys.sessao` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sem prazo: some ao fechar o navegador; quem manda é a sessão no servidor) e `CREDENCIAIS_INVALIDAS` para qualquer recusa. Fase 8: bloqueio por erros seguidos (a senha é conferida mesmo bloqueada, para o tempo de resposta não denunciar o bloqueio; o aviso por e-mail tem o assunto "Seu acesso Tarsys foi bloqueado por alguns minutos"), limite por IP (429 com `Retry-After`) e tempo de resposta igual para todas as recusas, medido em teste.

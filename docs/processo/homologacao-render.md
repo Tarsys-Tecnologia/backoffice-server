@@ -43,6 +43,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `ConnectionStrings__Backoffice` | `Host=<hostname interno>;Port=5432;Database=tarsys_backoffice;Username=backoffice;Password=<senha>` (o Npgsql não aceita o formato `postgres://...` da "Internal Database URL"; monte assim) |
 | `Staff__ChaveProvisoria` | a chave do passo 2 |
 | `Cors__Origens__0` | a origem do front do seu sócio, ex.: `http://localhost:5173` (sem barra no fim). Mais origens: `Cors__Origens__1`, `Cors__Origens__2`... |
+| `Proxy__RedesConfiaveis__0` | a rede de onde o proxy do Render chama o serviço, em CIDR (spec 003, FR-028). **Confirme o valor com o suporte ou a documentação do Render antes de usar.** Sem ela, a API ignora o `X-Forwarded-For` e vê todo mundo com o IP do proxy: o limite de tentativas (10 `entrar` por minuto) passa a valer para todos os usuários juntos |
+| `AllowedHosts` | opcional em Staging; ex.: `backoffice-homologacao.onrender.com`. Em Production é obrigatório (a API não sobe com `*`) |
 
 5. **Create Web Service**. O primeiro deploy compila a imagem (alguns minutos) e aplica as migrações ao subir.
 

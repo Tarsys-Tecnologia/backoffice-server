@@ -138,7 +138,7 @@ public sealed class AcessosHandlerTests
         resultado.IsSuccess.Should().BeTrue();
         acesso.Cargo.Should().Be(Cargo.Gerente);
         _acessos.Received(1).DefinirVersaoEsperada(acesso, 7u);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class AcessosHandlerTests
 
         (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "desativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Desativado);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "reativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Ativo);
@@ -187,7 +187,7 @@ public sealed class AcessosHandlerTests
         resultado.Value.Should().Be(new SenhaProvisoriaGerada("k7mq3vxa9ret", _agora.AddHours(72)));
         pessoa.HashSenha.Should().Be("hash:k7mq3vxa9ret");
         pessoa.PrecisaTrocarSenha.Should().BeTrue();
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

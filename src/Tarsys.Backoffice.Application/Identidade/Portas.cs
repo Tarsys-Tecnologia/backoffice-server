@@ -80,8 +80,9 @@ public interface IRevogacaoSessoes
 {
     /// <param name="acessoId">Acesso cujas sessões caem.</param>
     /// <param name="exceto">Sessão de login que continua (a de quem trocou a senha), ou nulo para todas.</param>
+    /// <param name="motivo">Motivo interno, para o registro de autenticação (ex.: <c>AcessoAlterado</c>).</param>
     /// <param name="ct">Cancelamento.</param>
-    Task RevogarAsync(Guid acessoId, Guid? exceto, CancellationToken ct);
+    Task RevogarAsync(Guid acessoId, Guid? exceto, string motivo, CancellationToken ct);
 }
 
 /// <summary>Links do front de login mandados por e-mail (configuração do ambiente).</summary>

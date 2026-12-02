@@ -8,6 +8,18 @@ public static class ModelosEmail
 {
     public const string AssuntoCodigo = "Seu código de acesso Tarsys";
     public const string AssuntoConvite = "Seu acesso Tarsys: defina sua senha";
+    public const string AssuntoBloqueio = "Seu acesso Tarsys foi bloqueado por alguns minutos";
+
+    /// <summary>Aviso de bloqueio por erros seguidos de senha (FR-025): sem dizer de onde veio, só o que fazer.</summary>
+    public static MensagemEmail Bloqueio(string email, string nome, int minutos)
+    {
+        var texto = $"Olá, {nome}.\n\nErraram a sua senha várias vezes seguidas e o seu acesso ficou bloqueado por {minutos} minutos.\n\n" +
+                    "Se foi você, espere e tente de novo, ou use \"Esqueci a senha\". Se não foi você, troque a sua senha assim que entrar.";
+        var html = $"<p>Olá, {WebUtility.HtmlEncode(nome)}.</p><p>Erraram a sua senha várias vezes seguidas e o seu acesso ficou bloqueado por " +
+                   $"{minutos} minutos.</p><p>Se foi você, espere e tente de novo, ou use \"Esqueci a senha\". " +
+                   "Se não foi você, troque a sua senha assim que entrar.</p>";
+        return new MensagemEmail([new DestinatarioEmail(email, nome)], AssuntoBloqueio, html, texto, "bloqueio");
+    }
 
     public static MensagemEmail Codigo(string email, string nome, string codigo, int validadeMinutos)
     {
