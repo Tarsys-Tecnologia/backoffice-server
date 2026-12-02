@@ -46,6 +46,27 @@ public sealed class Mailpit : IAsyncDisposable
         return null;
     }
 
+    /// <summary>Último e-mail para o destinatário com o assunto (spec 003: código, convite e redefinição).</summary>
+    public async Task<JsonElement?> AguardarMensagemParaAsync(string email, string assunto, TimeSpan limite, CancellationToken ct)
+    {
+        var fim = DateTimeOffset.UtcNow + limite;
+        while (DateTimeOffset.UtcNow < fim)
+        {
+            var consulta = Uri.EscapeDataString($"to:\"{email}\" subject:\"{assunto}\"");
+            var busca = await _api!.GetFromJsonAsync<JsonElement>($"/api/v1/search?query={consulta}", ct);
+            var mensagens = busca.GetProperty("messages");
+            if (mensagens.GetArrayLength() > 0)
+            {
+                var id = mensagens[0].GetProperty("ID").GetString();
+                return await _api!.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}", ct);
+            }
+
+            await Task.Delay(250, ct);
+        }
+
+        return null;
+    }
+
     public async ValueTask DisposeAsync()
     {
         _api?.Dispose();

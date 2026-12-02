@@ -16,7 +16,7 @@ public sealed record EntrarCommand(string CodigoEmpresa, string Usuario, string 
 /// gravar o registro de autenticação; a API responde <c>CREDENCIAIS_INVALIDAS</c>.
 /// </summary>
 /// <remarks><see cref="Etapa"/>: <c>CodigoEmail</c>, <c>TrocarSenha</c> ou nulo (concluído); texto, para a API não depender do domínio.</remarks>
-public sealed record ResultadoEntrar(bool Recusado, Guid? SessaoId, string? Etapa)
+public sealed record ResultadoEntrar(bool Recusado, Guid? SessaoId, string? Etapa, string? EmailMascarado = null)
 {
     public static readonly ResultadoEntrar Recusa = new(true, null, null);
 }
@@ -38,6 +38,9 @@ public sealed class EntrarHandler(
     IAcessoRepositorio acessos,
     ISessaoRepositorio sessoes,
     IHashSenha hash,
+    IGeradorSegredo gerador,
+    IEnvioEmail email,
+    IParametros parametros,
     ICorrelacao correlacao,
     TimeProvider relogio) : ICommandHandler<EntrarCommand, ResultadoEntrar>
 {
@@ -93,7 +96,21 @@ public sealed class EntrarHandler(
         sessoes.Adicionar(sessao);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.LoginSucesso, etapa?.ToString(), empresa.Id, acesso.Id,
             command.Ip, command.Navegador, correlacao.Id, agora));
-        return Result<ResultadoEntrar>.Success(new ResultadoEntrar(false, sessao.Id, etapa?.ToString()));
+        if (etapa == EtapaLogin.CodigoEmail)
+        {
+            var enviado = await EtapaCodigo.EnviarAsync(sessao.Id, empresa.Id, pessoa, sessoes, gerador, email, parametros, agora, ct)
+                .ConfigureAwait(false);
+            if (!enviado.IsSuccess)
+            {
+                return enviado.Error!;
+            }
+
+            sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.CodigoEnviado, null, empresa.Id, acesso.Id,
+                command.Ip, command.Navegador, correlacao.Id, agora));
+        }
+
+        return Result<ResultadoEntrar>.Success(new ResultadoEntrar(false, sessao.Id, etapa?.ToString(),
+            etapa == EtapaLogin.CodigoEmail ? MascaraEmail.Aplicar(pessoa.Email) : null));
     }
 
     private Result<ResultadoEntrar> Recusar(EntrarCommand command, string motivo, Guid? empresaId, Guid? acessoId, DateTimeOffset agora)

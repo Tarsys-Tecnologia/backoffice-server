@@ -52,6 +52,9 @@ public sealed class CodigoVerificacao : Entity
         return Result<Unit>.Success(Unit.Value);
     }
 
+    /// <summary>Um código novo foi enviado: este deixa de valer.</summary>
+    public void Invalidar(DateTimeOffset agora) => UsadoEm ??= agora;
+
     public TimeSpan EsperaParaReenvio(DateTimeOffset agora)
     {
         var espera = EnviadoEm + IntervaloReenvio - agora;

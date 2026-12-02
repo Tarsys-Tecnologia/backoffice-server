@@ -47,7 +47,7 @@ Enviar automaticamente ao completar 6 dígitos: **[Proposta]**.
 
 1. Ao abrir a tela, `GET /sessao` traz `emailMascarado` e `csrf` (fluxo 02).
 2. `POST /codigo` com o código. Resposta `Concluido` → navegar para o `retorno`; `TrocarSenha` → fluxo 05.
-3. **Reenviar** só depois de 60 s → `POST /codigo/reenviar`. O código anterior deixa de valer. **[Proposta]**
+3. **Reenviar** só depois de 60 s → `POST /codigo/reenviar`. O código anterior deixa de valer. **[Definido na 003]** A resposta do `entrar` já traz `emailMascarado` e `reenvioEmSegundos: 60` para a tela montar a contagem sem chamar `GET /sessao`.
 
 ## Endpoints
 
@@ -73,9 +73,10 @@ Headers: `X-CSRF-TOKEN`; corpo vazio. Resposta **202** sem corpo.
 
 | `code` | HTTP | Quando | Tela |
 |---|---|---|---|
-| `CODIGO_INVALIDO` | 401 | Código errado ou vencido | Estado `codigo-invalido`. Tentativas restantes: **[Spec 003]** |
+| `CODIGO_INVALIDO` | 401 | Código errado ou vencido (a API não diz quantas tentativas restam) | Estado `codigo-invalido`. Depois da 5ª, a sessão parcial acaba: a próxima chamada responde `NAO_AUTORIZADO` |
 | `MUITAS_TENTATIVAS` | 429 | `reenviar` antes de 60 s; limite por IP | Manter **Reenviar** desabilitado pelo `Retry-After` |
-| `NAO_AUTORIZADO` | 401 | Sessão parcial vencida, ou as 5 tentativas acabaram **[Proposta]** | Estado `sessao-expirada` |
+| `NAO_AUTORIZADO` | 401 | Sem sessão parcial na etapa do código: vencida, encerrada, ou as 5 tentativas acabaram | Estado `sessao-expirada` |
+| `ENVIO_EMAIL_FALHOU` | 422 | O servidor de e-mail recusou o envio (no `entrar` ou no `reenviar`) | "Não conseguimos enviar o código agora. Tente de novo em instantes." |
 | `VALIDACAO` | 400 | Código fora do formato; CSRF ausente | Mensagem no campo |
 
 ```json
@@ -94,10 +95,10 @@ Headers: `X-CSRF-TOKEN`; corpo vazio. Resposta **202** sem corpo.
 | Regra | Valor | Situação |
 |---|---|---|
 | Validade do código | `auth.codigoEmail.validadeMinutos` = 10 min | Definido |
-| Tentativas por código | 5; depois, a sessão parcial acaba e a pessoa entra de novo | Definido o 5; o que acontece depois: Proposta |
+| Tentativas por código | 5; depois, a sessão parcial acaba e a pessoa entra de novo | Definido |
 | Reenvio liberado após | 60 s | Definido |
-| Código anterior ao reenviar | Deixa de valer | Proposta |
+| Código anterior ao reenviar | Deixa de valer | Definido |
 
 ## Situação
 
-Regras definidas pelo Lucas. `emailMascarado`, contador de tentativas e efeito da 5ª tentativa: **[Spec 003]**.
+**Definido e implementado na 003** (fase 4): código de 6 dígitos por e-mail na hora (o código nunca vai no assunto), validade `auth.codigoEmail.validadeMinutos`, 5 tentativas com a sessão parcial encerrada depois, reenvio só após 60 s (`429` com `Retry-After`), `emailMascarado` no `entrar` e no `GET /sessao`, `amr = ["pwd","otp"]` no token.

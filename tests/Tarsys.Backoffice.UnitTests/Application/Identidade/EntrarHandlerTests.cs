@@ -5,6 +5,7 @@ using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Identidade;
 using Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
+using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
@@ -22,6 +23,9 @@ public sealed class EntrarHandlerTests
     private readonly ISessaoRepositorio _sessoes = Substitute.For<ISessaoRepositorio>();
     private readonly IHashSenha _hash = Substitute.For<IHashSenha>();
     private readonly ICorrelacao _correlacao = Substitute.For<ICorrelacao>();
+    private readonly IGeradorSegredo _gerador = Substitute.For<IGeradorSegredo>();
+    private readonly IEnvioEmail _email = Substitute.For<IEnvioEmail>();
+    private readonly IParametros _parametros = Substitute.For<IParametros>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
     public EntrarHandlerTests()
@@ -31,9 +35,12 @@ public sealed class EntrarHandlerTests
         _hash.Conferir(Arg.Any<string>(), Arg.Any<string>()).Returns((false, (string?)null));
         _hash.Conferir("hash-certo", "senha-certa").Returns((true, (string?)null));
         _correlacao.Id.Returns("corr-1");
+        _gerador.Codigo().Returns("048392");
+        _email.EnviarAsync(Arg.Any<MensagemEmail>(), Arg.Any<CancellationToken>()).Returns(Result<Unit>.Success(Unit.Value));
+        _parametros.ObterAsync<int>("auth.codigoEmail.validadeMinutos", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(10);
     }
 
-    private EntrarHandler Handler => new(_gestao, _acessos, _sessoes, _hash, _correlacao, _relogio);
+    private EntrarHandler Handler => new(_gestao, _acessos, _sessoes, _hash, _gerador, _email, _parametros, _correlacao, _relogio);
 
     private (Acesso Acesso, Pessoa Pessoa) Cadastrar(Cargo cargo = Cargo.Colaborador, bool ativo = true, string? email = null,
         bool doisFatores = false, DateTimeOffset? provisoriaAte = null)
@@ -161,6 +168,32 @@ public sealed class EntrarHandlerTests
         Cadastrar(cargo, doisFatores: doisFatores);
 
         (await Handler.Handle(Comando(), CancellationToken.None)).Value.Etapa.Should().Be("CodigoEmail");
+    }
+
+    [Fact]
+    public async Task EtapaCodigoEmail_CriaOCodigoEMandaOEmailNaHora()
+    {
+        Cadastrar(Cargo.Administrador);
+
+        var resultado = await Handler.Handle(Comando(), CancellationToken.None);
+
+        resultado.Value.EmailMascarado.Should().Be("j•••@exemplo.test");
+        _sessoes.Received(1).Adicionar(Arg.Is<CodigoVerificacao>(c =>
+            c.SessaoLoginId == resultado.Value.SessaoId && c.ExpiraEm == _agora.AddMinutes(10) && c.Conferir("048392", _agora).IsSuccess));
+        await _email.Received(1).EnviarAsync(Arg.Is<MensagemEmail>(m =>
+            m.Para.Single().Email == "joana@exemplo.test" && m.Texto.Contains("048392", StringComparison.Ordinal)
+            && !m.Assunto.Contains("048392", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.CodigoEnviado));
+    }
+
+    [Fact]
+    public async Task EtapaCodigoEmail_EnvioFalhou_DevolveOErroDoEnvio()
+    {
+        Cadastrar(Cargo.Administrador);
+        _email.EnviarAsync(Arg.Any<MensagemEmail>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Unit>.Failure(new Error("ENVIO_EMAIL_FALHOU", "Falhou.")));
+
+        (await Handler.Handle(Comando(), CancellationToken.None)).Error!.Code.Should().Be("ENVIO_EMAIL_FALHOU");
     }
 
     [Fact]

@@ -107,14 +107,19 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ### Testes ⚠️
 
-- [ ] T034 [P] [US2] Unitário: `CodigoVerificacao` — validade do parâmetro, 5 tentativas, reenvio só após 60 s, hash nunca igual ao código em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/CodigoVerificacaoTests.cs` (data-model.md `CodigoVerificacao.Tentativas`, `CodigoVerificacao.EnviadoEm`)
-- [ ] T035 [P] [US2] Integração: Administrador → `entrar` dá `CodigoEmail` (com `emailMascarado`) e o authorize não emite código; código do Mailpit → `Concluido` → token com `amr = ["pwd","otp"]`; código errado 5× → `CODIGO_INVALIDO` e a sessão parcial acaba; reenvio antes de 60 s → 429 com `Retry-After`; Colaborador com 2FA ligado também passa pelo código em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CodigoEmailTests.cs` — US2-1 a US2-4, SC-002
+- [X] T034 [P] [US2] Unitário: `CodigoVerificacao` — validade do parâmetro, 5 tentativas, reenvio só após 60 s, hash nunca igual ao código em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/CodigoVerificacaoTests.cs` (data-model.md `CodigoVerificacao.Tentativas`, `CodigoVerificacao.EnviadoEm`)
+  > Feito na fase 2, em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessoesTests.cs`. Na fase 4, `CodigoVerificacao.Invalidar` (código anterior deixa de valer no reenvio), coberto em `CodigoHandlerTests`.
+- [X] T035 [P] [US2] Integração: Administrador → `entrar` dá `CodigoEmail` (com `emailMascarado`) e o authorize não emite código; código do Mailpit → `Concluido` → token com `amr = ["pwd","otp"]`; código errado 5× → `CODIGO_INVALIDO` e a sessão parcial acaba; reenvio antes de 60 s → 429 com `Retry-After`; Colaborador com 2FA ligado também passa pelo código em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CodigoEmailTests.cs` — US2-1 a US2-4, SC-002
+  > Em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CodigoEmailTests.cs`, lendo o código do e-mail real no Mailpit (busca por destinatário). Evidência red: `codigo` e `codigo/reenviar` → 404, e `entrar` sem `emailMascarado` (4 de 5). Verde depois. Confere também que o código não vai no assunto.
 
 ### Implementação
 
-- [ ] T036 [US2] Casos de uso `ConfirmarCodigo` e `ReenviarCodigo`; `Entrar` passa a exigir o código pelo cargo/`Pessoa.DoisFatoresLigado` em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `CodigoVerificacao.SessaoLoginId`, `CodigoVerificacao.HashCodigo`, `CodigoVerificacao.ExpiraEm`, `CodigoVerificacao.UsadoEm`, `Pessoa.DoisFatoresLigado`)
-- [ ] T037 [US2] Modelo de e-mail do código em `src/Tarsys.Backoffice.Infrastructure/Email/Modelos/` e endpoints `codigo`, `codigo/reenviar` no `AutenticacaoController`
-- [ ] T038 [US2] `docs/front/03-codigo-por-email-2fa.md` fechado
+- [X] T036 [US2] Casos de uso `ConfirmarCodigo` e `ReenviarCodigo`; `Entrar` passa a exigir o código pelo cargo/`Pessoa.DoisFatoresLigado` em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `CodigoVerificacao.SessaoLoginId`, `CodigoVerificacao.HashCodigo`, `CodigoVerificacao.ExpiraEm`, `CodigoVerificacao.UsadoEm`, `Pessoa.DoisFatoresLigado`)
+  > Testes unitários `CodigoHandlerTests` e dois novos em `EntrarHandlerTests` (código criado e e-mail enviado na hora; falha de envio devolve `ENVIO_EMAIL_FALHOU`). Evidência red: CS0246 `ConfirmarCodigoHandler`/`ReenviarCodigoHandler`. A recusa do código é sucesso do caso de uso, para gravar a tentativa; a 5ª encerra a sessão parcial.
+- [X] T037 [US2] Modelo de e-mail do código em `src/Tarsys.Backoffice.Infrastructure/Email/Modelos/` e endpoints `codigo`, `codigo/reenviar` no `AutenticacaoController`
+  > Modelo em `src/Tarsys.Backoffice.Application/Identidade/ModelosEmail.cs` (texto e HTML; o código nunca no assunto). `entrar` devolve `emailMascarado` e `reenvioEmSegundos`.
+- [X] T038 [US2] `docs/front/03-codigo-por-email-2fa.md` fechado
+  > Feito.
 
 ---
 
