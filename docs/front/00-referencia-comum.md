@@ -29,7 +29,7 @@ O front **nunca lê nem grava** esses cookies; só manda as chamadas com `creden
 
 `SameSite=Lax` é necessário porque a sessão precisa sobreviver ao redirecionamento de volta do produto para `/connect/authorize`.
 
-### 2.1 Acesso provisório do painel do staff (até a feature 003) **[Definido na 002]**
+### 2.1 Acesso provisório do painel do staff (até a feature 005 fora de produção) **[Definido na 002; prazo: Lucas, 02/12]**
 
 Enquanto o login único não existe, o **painel do staff** (só ele) chama a API administrativa (`/api/v1/empresas`, `/api/v1/licencas`, `/api/v1/produtos`) com um header:
 
@@ -40,7 +40,36 @@ Enquanto o login único não existe, o **painel do staff** (só ele) chama a API
 - **Production nunca aceita a chave**: toda chamada responde 401.
 - Sem o header ou com a chave errada → **401** com `code = "NAO_AUTORIZADO"` (ProblemDetails, seção 5). A tela mostra "Chave do staff inválida ou ausente" e pede a chave de novo.
 - Guardar a chave **só em memória** (ou `sessionStorage` durante a sessão do navegador); nunca em `localStorage`, no código do front, em log ou em URL.
-- Na 003 o header some: o painel passa a entrar pelo fluxo 01 (`client_id=backoffice-web`) e manda `Authorization: Bearer <token>`. Os endpoints e as respostas não mudam.
+- A partir da 003 o painel entra pelo fluxo 01 (`client_id=backoffice-web`) e manda `Authorization: Bearer <token>`; os endpoints e as respostas não mudam. O header `X-Chave-Staff` continua aceito fora de produção **até a 005**, para o painel não quebrar enquanto o login do front fica pronto. [Lucas, 02/12]
+
+### 2.2 Front de login na homologação (Staging) **[Lucas, 02/12; Spec 003, FR-011a]**
+
+Na homologação a API fica no Render (`https://<servico>.onrender.com`) e o front de login em outro endereço (ex.: `http://localhost:5173` na máquina de quem desenvolve). Há duas configurações; a **padrão** é a primeira.
+
+**Configuração 1 — cookie entre origens (padrão na homologação):**
+
+- A API, **só em Staging**, grava `tarsys.sessao` e `tarsys.csrf` com `SameSite=None; Secure` e aceita CORS **com credenciais** em `/api/v1/autenticacao/*` **só** das origens configuradas na API (`Cors__Origens__0`, `__1`...). Origem fora da lista: o navegador bloqueia.
+- O front chama a URL completa da API (`https://<servico>.onrender.com/api/v1/autenticacao/...`) com `credentials: "include"` e manda o `X-CSRF-TOKEN` como em produção (seção 3). CSRF continua obrigatório.
+- `Secure` exige HTTPS na API (o Render já serve HTTPS). O front em `http://localhost` funciona porque o cookie é da API.
+- **Risco:** navegadores que bloqueiam cookies de terceiros (Safari, aba anônima, versões futuras do Chrome) recusam esse cookie; o sintoma é `entrar` responder 200 e a etapa seguinte voltar sem sessão. Nesse caso, use a configuração 2.
+
+**Configuração 2 — proxy do servidor de desenvolvimento (alternativa, igual à produção):**
+
+- O servidor de desenvolvimento do front encaminha `/api`, `/connect` e `/.well-known` para a API do Render. Para o navegador, tudo fica na origem do front (como em `login.tarsys.com.br`), e os cookies são de primeira parte. Exemplo com Vite (`vite.config.ts`):
+
+  ```ts
+  server: {
+    proxy: {
+      "/api": { target: "https://<servico>.onrender.com", changeOrigin: true, secure: true },
+      "/connect": { target: "https://<servico>.onrender.com", changeOrigin: true, secure: true },
+      "/.well-known": { target: "https://<servico>.onrender.com", changeOrigin: true, secure: true },
+    },
+  },
+  ```
+
+- O front chama caminhos relativos (`/api/v1/autenticacao/...`). Nada muda na API.
+
+Em **Production** nada disso existe: front e API no mesmo host, `SameSite=Lax` e sem CORS em `/api/v1/autenticacao/*`.
 
 ## 3. CSRF (antiforgery)
 
@@ -55,7 +84,7 @@ A API da "Minha empresa" (`/api/v1/acessos*`) usa Bearer token e **não** precis
 
 ## 4. CORS
 
-- `/api/v1/autenticacao/*`: **sem CORS**. Só o front de login, no mesmo host, chama. **[Definido]**
+- `/api/v1/autenticacao/*`: **sem CORS** em produção. Só o front de login, no mesmo host, chama. **[Definido]** Exceção: na homologação, CORS com credenciais para as origens configuradas (seção 2.2).
 - `/connect/token` e `/connect/revoke`: CORS liberado **só** para as origens cadastradas em cada cliente OIDC (ex.: `https://crm.tarsys.com.br` para `crm-web`). **[Definido]** Origem não cadastrada → o navegador bloqueia (o front vê erro de rede).
 - `/connect/authorize` e `/connect/logout`: são redirecionamentos do navegador, sem CORS.
 
