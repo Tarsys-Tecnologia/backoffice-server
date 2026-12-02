@@ -1,0 +1,187 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — API de autenticação do front de login (v1)
+  version: "1.0.0"
+  description: |
+    Usada só pelo front de login (login.tarsys.com.br). Cookie de sessão `tarsys.sessao` e CSRF
+    (`X-CSRF-TOKEN`, obtido em GET /sessao) em todo POST. Sem CORS em produção; em Staging, CORS com
+    credenciais para as origens configuradas (spec FR-011a). Limite por IP: 429 MUITAS_TENTATIVAS com Retry-After.
+    Fluxos: docs/front/00 a 08.
+servers:
+  - url: https://login.tarsys.com.br
+paths:
+  /api/v1/autenticacao/sessao:
+    get:
+      summary: Situação da sessão de login e token CSRF
+      responses:
+        "200":
+          description: Sessão (ou nenhuma)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sessao" }
+  /api/v1/autenticacao/entrar:
+    post:
+      summary: Código da empresa + usuário + senha
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Entrar" }
+      responses:
+        "200":
+          description: Etapa seguinte; grava o cookie de sessão
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Etapa" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { description: CREDENCIAIS_INVALIDAS (qualquer motivo), content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
+  /api/v1/autenticacao/codigo:
+    post:
+      summary: Código de 6 dígitos do e-mail (etapa CodigoEmail)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [codigo], properties: { codigo: { type: string, pattern: "^[0-9]{6}$" } } }
+      responses:
+        "200": { description: Etapa seguinte, content: { application/json: { schema: { $ref: "#/components/schemas/Etapa" } } } }
+        "401": { description: "CODIGO_INVALIDO (errado ou vencido; após 5 erros a sessão parcial acaba) ou NAO_AUTORIZADO (sem sessão na etapa)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
+  /api/v1/autenticacao/codigo/reenviar:
+    post:
+      summary: Reenvia o código (após 60 s)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      responses:
+        "202": { description: Reenviado }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
+  /api/v1/autenticacao/trocar-senha:
+    post:
+      summary: "Troca obrigatória (etapa TrocarSenha) ou voluntária (sessão completa, exige senhaAtual)"
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [novaSenha]
+              properties:
+                senhaAtual: { type: [string, "null"], description: "Obrigatória fora da etapa TrocarSenha" }
+                novaSenha: { type: string }
+      responses:
+        "200": { description: Etapa seguinte; outras sessões do acesso revogadas, content: { application/json: { schema: { $ref: "#/components/schemas/Etapa" } } } }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+  /api/v1/autenticacao/esqueci-senha:
+    post:
+      summary: Pede link de redefinição (sempre 202)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [codigoEmpresa, usuario], properties: { codigoEmpresa: { type: string }, usuario: { type: string } } }
+      responses:
+        "202": { description: Sempre, exista ou não o acesso }
+        "429": { $ref: "#/components/responses/MuitasTentativas" }
+  /api/v1/autenticacao/convite:
+    post:
+      summary: Dados do convite para a tela (token no corpo, nunca na URL)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenLink" }
+      responses:
+        "200":
+          description: Convite válido
+          content:
+            application/json:
+              schema: { type: object, required: [nome, usuario, codigoEmpresa, nomeEmpresa], properties: { nome: { type: string }, usuario: { type: string }, codigoEmpresa: { type: string }, nomeEmpresa: { type: string } } }
+        "410": { $ref: "#/components/responses/LinkInvalido" }
+  /api/v1/autenticacao/ativar:
+    post:
+      summary: Aceita o convite definindo a senha (confirma o e-mail e ativa o acesso)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { allOf: [ { $ref: "#/components/schemas/TokenLink" }, { type: object, required: [novaSenha], properties: { novaSenha: { type: string } } } ] }
+      responses:
+        "204": { description: Ativado; a pessoa entra em seguida pelo fluxo normal }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "410": { $ref: "#/components/responses/LinkInvalido" }
+  /api/v1/autenticacao/redefinir-senha:
+    post:
+      summary: Define a nova senha pelo link de redefinição (revoga todas as sessões; desbloqueia)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { allOf: [ { $ref: "#/components/schemas/TokenLink" }, { type: object, required: [novaSenha], properties: { novaSenha: { type: string } } } ] }
+      responses:
+        "204": { description: Redefinida }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "410": { $ref: "#/components/responses/LinkInvalido" }
+  /api/v1/autenticacao/sair:
+    post:
+      summary: Encerra a sessão de login (o front do produto usa /connect/logout)
+      parameters: [ { $ref: "#/components/parameters/Csrf" } ]
+      responses:
+        "204": { description: Encerrada (idempotente) }
+components:
+  parameters:
+    Csrf: { name: X-CSRF-TOKEN, in: header, required: true, schema: { type: string } }
+  responses:
+    Validacao: { description: "VALIDACAO (errors por campo; errors.csrf quando falta o token)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    NaoAutorizado: { description: "NAO_AUTORIZADO (sem sessão na etapa esperada)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    MuitasTentativas: { description: "MUITAS_TENTATIVAS; header Retry-After (segundos)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+    LinkInvalido: { description: "LINK_INVALIDO (vencido, usado ou substituído)", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problema" } } } }
+  schemas:
+    Entrar:
+      type: object
+      required: [codigoEmpresa, usuario, senha]
+      properties:
+        codigoEmpresa: { type: string, maxLength: 20, description: "Sem diferenciar maiúsculas; espaços nas pontas ignorados" }
+        usuario: { type: string, maxLength: 30 }
+        senha: { type: string, maxLength: 128 }
+    Etapa:
+      type: object
+      required: [etapa]
+      properties:
+        etapa: { type: string, enum: [Concluido, CodigoEmail, TrocarSenha] }
+        emailMascarado: { type: [string, "null"], description: "Só em CodigoEmail, ex.: c•••@exemplo.com.br" }
+        reenvioEmSegundos: { type: [integer, "null"], description: "Só em CodigoEmail" }
+    Sessao:
+      type: object
+      required: [autenticado, csrf]
+      properties:
+        autenticado: { type: boolean, description: "true só com sessão concluída" }
+        etapa: { type: [string, "null"], enum: [CodigoEmail, TrocarSenha, null] }
+        nome: { type: [string, "null"] }
+        usuario: { type: [string, "null"] }
+        codigoEmpresa: { type: [string, "null"] }
+        csrf: { type: string }
+    TokenLink:
+      type: object
+      required: [token]
+      properties: { token: { type: string, description: "Valor do parâmetro do link do e-mail" } }
+    Problema:
+      type: object
+      required: [type, title, status, instance, code, correlationId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: [string, "null"] }
+        instance: { type: string }
+        code: { type: string }
+        correlationId: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }

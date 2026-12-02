@@ -1,0 +1,219 @@
+# Tasks: Login único
+
+**Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+
+**Tests**: **OBRIGATÓRIOS** (constituição Art. VI). Toda task de código é precedida por uma task de teste que deve FALHAR antes da implementação. Registre a evidência do vermelho sob a task (`> Evidência red: <comando + saída resumida>`).
+
+**Formato**: `- [ ] Txxx [P?] [USn?] descrição com caminho`. Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tests/Tarsys.Backoffice.{UnitTests,IntegrationTests,ArchitectureTests}/`.
+
+**Pré-condição**: G2 aprovado em 2026-12-02 (Lucas: "Tudo aprovado"), incluindo os pacotes `OpenIddict.AspNetCore` e `OpenIddict.EntityFrameworkCore` 7.10.0 (research R1), a mudança da ADR-0002 (R2) e o download da lista de senhas comuns (R6). Os 5 ajustes do analyze (FR-002, FR-021, FR-022, FR-028, margem do tempo, citações de campos) já estão nas tasks.
+
+As histórias dependem de pessoas e acessos existirem. Os testes das histórias criam os acessos por um auxiliar de teste (`tests/Tarsys.Backoffice.IntegrationTests/Infra/Identidades.cs`) que usa os casos de uso da fase 2, para não depender da US4.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Adicionar `OpenIddict.AspNetCore` 7.10.0 em `src/Tarsys.Backoffice.Api/Tarsys.Backoffice.Api.csproj` e `OpenIddict.EntityFrameworkCore` 7.10.0 em `src/Tarsys.Backoffice.Infrastructure/Tarsys.Backoffice.Infrastructure.csproj`; build e `NuGetAudit` limpos — research R1
+- [ ] T002 [P] Embutir a lista de senhas comuns aprovada (research R6) em `src/Tarsys.Backoffice.Api/Recursos/senhas-comuns.txt` com a origem e a licença em `src/Tarsys.Backoffice.Api/Recursos/LEIA-ME.md`
+- [ ] T003 [P] ADR-0014 "Hash de senha do Identity sem UserManager" em `docs/adr/0014-hash-do-identity-sem-usermanager.md` e nota na ADR-0002 apontando para ela; índice `docs/adr/README.md` — research R2
+- [ ] T004 [P] Erros novos em `src/Tarsys.Backoffice.Domain/Abstractions/Error.cs` (`CREDENCIAIS_INVALIDAS`, `CODIGO_INVALIDO`, `MUITAS_TENTATIVAS`, `LINK_INVALIDO`, `USUARIO_DUPLICADO`) e o mapeamento de status em `src/Tarsys.Backoffice.Api/Http/Problemas.cs` (401, 401, 429, 410, 409); catálogo `docs/contratos/erros.md` — spec FR-034
+
+---
+
+## Phase 2: Foundational (bloqueia as histórias)
+
+### Testes primeiro
+
+- [ ] T005 [P] Unitário: `Usuario` (valor) aceita `^[a-z0-9._-]{3,30}$` e normaliza para minúsculas (data-model.md `Acesso.Usuario`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/UsuarioTests.cs`
+- [ ] T006 [P] Unitário: `PoliticaSenha` recusa abaixo do mínimo do parâmetro, igual ao usuário (sem caixa) e da lista de comuns; aceita sem símbolos (spec FR-005, research R6) em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/PoliticaSenhaTests.cs`
+- [ ] T007 [P] Unitário: `Pessoa` — erro de senha conta, bloqueia em N erros por M minutos, acerto zera, senha provisória vence, e-mail obrigatório por cargo (data-model.md `Pessoa.ErrosSeguidos`, `Pessoa.BloqueadaAte`, `Pessoa.SenhaProvisoriaAte`, `Pessoa.Email`, `Pessoa.DoisFatoresLigado`) em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/PessoaTests.cs`
+- [ ] T008 [P] Unitário: `Acesso` — transições da tabela do data-model (`Acesso.Situacao`), unidades obrigatórias para Gerente/Colaborador e `"*"` para Administrador/Staff (`AcessoUnidade`), `StaffTarsys` só com `BACKOFFICE` (`AcessoProduto`), mudança de cargo/unidades/produtos/desativação gera revogação em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/AcessoTests.cs`
+- [ ] T009 [P] Integração: `IGestaoConsulta` acha empresa por código em qualquer caixa, devolve unidades ativas e licença não cancelada por produto em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/GestaoConsultaTests.cs` — research R11
+- [ ] T010 [P] Arquitetura: Identidade só usa da Gestao a `IGestaoConsulta`; `[AdministrativeAccess]` exigido também nos controllers do staff em `Controllers.Identidade` em `tests/Tarsys.Backoffice.ArchitectureTests/FronteiraModulosTests.cs` e `AcessoAdministrativoTests.cs`
+- [ ] T011 [P] Integração: chaves do Data Protection gravadas no banco; uma segunda instância da API (mesmo banco) lê o cookie emitido pela primeira em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/DataProtectionTests.cs` — research R12, SC-008
+- [ ] T012 [P] Integração: descoberta e JWKS publicados com o emissor do ambiente; com dois certificados de assinatura configurados, os dois aparecem no JWKS e o primeiro assina em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/DescobertaTests.cs` — spec FR-015, FR-032
+
+### Implementação
+
+- [ ] T013 Domínio: `Usuario`, `Cargo`, `SituacaoAcesso`, `PoliticaSenha`, `Pessoa`, `Acesso` (com `AcessoUnidade`, `AcessoProduto`) conforme data-model.md (`Pessoa.Id`, `Pessoa.Nome`, `Pessoa.Email`, `Pessoa.EmailConfirmado`, `Pessoa.HashSenha`, `Pessoa.SenhaProvisoriaAte`, `Pessoa.DoisFatoresLigado`, `Pessoa.ErrosSeguidos`, `Pessoa.BloqueadaAte`, `Pessoa.CriadaEm`; `Acesso.Id`, `Acesso.PessoaId`, `Acesso.EmpresaId`, `Acesso.Usuario`, `Acesso.Situacao`, `Acesso.Cargo`, `Acesso.CriadoEm`, `Acesso.AlteradoEm`) em `src/Tarsys.Backoffice.Domain/Identidade/{Pessoas,Acessos}/`
+- [ ] T014 Domínio: `SessaoLogin`, `CodigoVerificacao`, `TokenUsoUnico`, `RegistroAutenticacao` conforme data-model.md (`SessaoLogin.EtapaPendente`, `SessaoLogin.Amr`, `SessaoLogin.IniciadaEm`, `SessaoLogin.UltimaAtividadeEm`, `SessaoLogin.EncerradaEm`; `CodigoVerificacao.HashCodigo`, `CodigoVerificacao.ExpiraEm`, `CodigoVerificacao.Tentativas`, `CodigoVerificacao.EnviadoEm`; `TokenUsoUnico.Finalidade`, `TokenUsoUnico.HashToken`, `TokenUsoUnico.ExpiraEm`, `TokenUsoUnico.UsadoEm`, `TokenUsoUnico.InvalidadoEm`; `RegistroAutenticacao.Evento`, `RegistroAutenticacao.Motivo`) em `src/Tarsys.Backoffice.Domain/Identidade/Sessoes/`
+- [ ] T015 Portas em `src/Tarsys.Backoffice.Application/Identidade/Portas.cs`: repositórios (pessoa, acesso, sessão, tokens, registro), `IHashSenha`, `IGeradorSegredo` (código de 6 dígitos e token de 32 bytes), `IRevogacaoSessoes`, `ISenhasComuns`; `IGestaoConsulta` em `src/Tarsys.Backoffice.Application/Gestao/Contratos/IGestaoConsulta.cs` — research R2, R7, R11
+- [ ] T016 Persistência: configurações Fluent (`IX_Acesso_EmpresaId_Usuario` único → `USUARIO_DUPLICADO` na `TraducaoUnicidade`; `xmin` em `Pessoa` e `Acesso`; `HashSenha` sensível na auditoria; `HashToken` único), `UseOpenIddict<...,Guid>()` com tabelas `OidcAplicacao`, `OidcAutorizacao`, `OidcToken`, `OidcEscopo`, e migração `AdicionarIdentidade` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` (data-model.md `Acesso.Usuario`, `TokenUsoUnico.HashToken`, `Pessoa.HashSenha`)
+- [ ] T017 `GestaoConsulta` (implementa `IGestaoConsulta` com projeção e `AsNoTracking`) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/GestaoConsulta.cs` — research R11
+- [ ] T018 Adaptadores na API: `HashSenhaIdentity` (`PasswordHasher`, rehash), `GeradorSegredo` (RNG criptográfico), `SenhasComunsEmbutidas` em `src/Tarsys.Backoffice.Api/Seguranca/` — research R2, R6, R7
+- [ ] T019 Data Protection no banco: tabela `comum."ChaveDataProtection"` + migração `AdicionarChavesDataProtection` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/`, `IXmlRepository` e proteção por certificado (Staging/Production) em `src/Tarsys.Backoffice.Api/Seguranca/DataProtectionNoBanco.cs` (data-model.md `ChaveDataProtection.Xml`) — research R12
+- [ ] T020 OpenIddict: servidor (endpoints, PKCE obrigatório, code + refresh + client credentials, `DisableAccessTokenEncryption`, passthrough de authorize/token/logout), certificados por configuração e chaves efêmeras em Development/Testes, validação local para a API, cadastro dos clientes por configuração (*upsert*) e limpeza diária em `src/Tarsys.Backoffice.Api/Seguranca/Oidc/` — research R3, spec FR-015, FR-016, FR-032
+- [ ] T021 Auxiliar de teste `Identidades` (cria empresa, unidades, licenças e acessos com senha pelos casos de uso) e cliente OIDC de teste (PKCE, cookie, CSRF) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/{Identidades,ClienteOidc}.cs`
+
+**Checkpoint**: T005–T012 verdes.
+
+---
+
+## Phase 3: User Story 1 — Colaborador entra no CRM pelo login único (P1) 🎯 MVP
+
+**Goal**: authorize → entrar → token do CRM validado só pelo JWKS; SSO para o Bot; `access_denied` sem produto ou com licença cancelada.
+
+### Testes ⚠️
+
+- [ ] T022 [P] [US1] Unitário: handler `Entrar` → `Concluido` para Colaborador sem 2FA; `CREDENCIAIS_INVALIDAS` para empresa/usuário inexistentes, senha errada, acesso `Pendente`/`Desativado`, empresa desativada; código da empresa em qualquer caixa em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/EntrarHandlerTests.cs` — spec FR-006, FR-007
+- [ ] T023 [P] [US1] Unitário: handler `Autorizar` recusa produto não liberado, licença `Cancelada` e cargo não permitido no cliente; aceita licença `Suspensa`/vencida em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/AutorizarHandlerTests.cs` — spec FR-018
+- [ ] T024 [P] [US1] Integração ponta a ponta: authorize `crm-web` sem sessão → 302 para `Login:UrlFront`; `entrar`; authorize → código; token → JWT validado **só com o JWKS** (assinatura, `iss`, `aud = CRM`, `exp`) com as claims do contrato (`sub`, `pessoa_id`, `tenant_id`, `name`, `preferred_username`, `cargo`, `unidades`, `amr = ["pwd"]`) em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/LoginColaboradorTests.cs` — US1-1, SC-001
+- [ ] T025 [P] [US1] Integração: com a sessão do CRM, authorize `bot-web` emite código sem `entrar` (Bot liberado); sem o Bot ou com licença do Bot `Cancelada` → `error=access_denied` no `redirect_uri`; `redirect_uri` não cadastrado → recusa sem redirecionar; `/connect/token` chamado do navegador com `Origin` de cliente cadastrado recebe os headers CORS e outra origem não — US1-2, US1-3, FR-022
+- [ ] T026 [P] [US1] Integração: refresh rotativo — renovação devolve novo par; reuso do refresh antigo → `invalid_grant` e o novo também deixa de valer — US1-5, FR-020
+- [ ] T027 [P] [US1] Integração: `GET /sessao` devolve `csrf`; `POST /entrar` sem `X-CSRF-TOKEN` → 400 `VALIDACAO` com `errors.csrf`; cookie `tarsys.sessao` `HttpOnly`, `Secure`, `SameSite=Lax` em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CsrfECookiesTests.cs` — FR-010, FR-011
+
+### Implementação
+
+- [ ] T028 [US1] Casos de uso `ObterSessao` e `Entrar` (sessão de login, etapa, `amr`, registro de autenticação, hash de senha fictícia quando o acesso não existe) em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `SessaoLogin.AcessoId`, `SessaoLogin.EtapaPendente`, `SessaoLogin.Amr`, `SessaoLogin.Ip`, `SessaoLogin.Navegador`, `RegistroAutenticacao.Evento`, `RegistroAutenticacao.Motivo`)
+- [ ] T029 [US1] Casos de uso OIDC `Autorizar` (regras de produto, licença e cargo por cliente; claims do contrato; `sessao_id` na autorização) e `RenovarToken` (acesso ativo, produto e licença; sem ocioso/máximo ainda, que entram na US5) em `src/Tarsys.Backoffice.Application/Identidade/Features/Oidc/` — research R3, R4
+- [ ] T030 [US1] Cookie de sessão, antiforgery (`X-CSRF-TOKEN`) e `AutenticacaoController` (`sessao`, `entrar`) em `src/Tarsys.Backoffice.Api/Controllers/Identidade/AutenticacaoController.cs` e `src/Tarsys.Backoffice.Api/Seguranca/SessaoLoginCookie.cs` — contrato autenticacao-api
+- [ ] T031 [US1] `OidcController` em passthrough (authorize, token) chamando os casos de uso; redirecionamento para `Login:UrlFront?retorno=` só com retorno relativo a `/connect/authorize` em `src/Tarsys.Backoffice.Api/Controllers/Identidade/OidcController.cs` — contrato oidc.md
+- [ ] T032 [US1] CORS do `/connect/token` e `/connect/revoke` pelas origens dos clientes cadastrados em `src/Tarsys.Backoffice.Api/Seguranca/Oidc/CorsDosClientes.cs` — spec FR-022
+- [ ] T033 [US1] Fluxos `docs/front/01-entrar-num-produto-oidc.md` e `02-login-codigo-empresa-usuario-senha.md` fechados (pontos **[Spec 003]**) no nível do Art. VII
+
+**Checkpoint**: SC-001 verde.
+
+---
+
+## Phase 4: User Story 2 — Cargo privilegiado passa pelo código do e-mail (P1)
+
+### Testes ⚠️
+
+- [ ] T034 [P] [US2] Unitário: `CodigoVerificacao` — validade do parâmetro, 5 tentativas, reenvio só após 60 s, hash nunca igual ao código em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/CodigoVerificacaoTests.cs` (data-model.md `CodigoVerificacao.Tentativas`, `CodigoVerificacao.EnviadoEm`)
+- [ ] T035 [P] [US2] Integração: Administrador → `entrar` dá `CodigoEmail` (com `emailMascarado`) e o authorize não emite código; código do Mailpit → `Concluido` → token com `amr = ["pwd","otp"]`; código errado 5× → `CODIGO_INVALIDO` e a sessão parcial acaba; reenvio antes de 60 s → 429 com `Retry-After`; Colaborador com 2FA ligado também passa pelo código em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CodigoEmailTests.cs` — US2-1 a US2-4, SC-002
+
+### Implementação
+
+- [ ] T036 [US2] Casos de uso `ConfirmarCodigo` e `ReenviarCodigo`; `Entrar` passa a exigir o código pelo cargo/`Pessoa.DoisFatoresLigado` em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `CodigoVerificacao.SessaoLoginId`, `CodigoVerificacao.HashCodigo`, `CodigoVerificacao.ExpiraEm`, `CodigoVerificacao.UsadoEm`, `Pessoa.DoisFatoresLigado`)
+- [ ] T037 [US2] Modelo de e-mail do código em `src/Tarsys.Backoffice.Infrastructure/Email/Modelos/` e endpoints `codigo`, `codigo/reenviar` no `AutenticacaoController`
+- [ ] T038 [US2] `docs/front/03-codigo-por-email-2fa.md` fechado
+
+---
+
+## Phase 5: User Story 3 — Primeiro acesso: convite ou senha provisória (P1)
+
+### Testes ⚠️
+
+- [ ] T039 [P] [US3] Unitário: `TokenUsoUnico` — uso único, vencimento, invalidação por reenvio em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/TokenUsoUnicoTests.cs` (data-model.md `TokenUsoUnico.UsadoEm`, `TokenUsoUnico.InvalidadoEm`)
+- [ ] T040 [P] [US3] Integração: convite — `POST /convite` com o token no corpo devolve nome/usuário/empresa; `POST /ativar` com senha válida → acesso `Ativo`, e-mail confirmado, link inválido depois (410 `LINK_INVALIDO`); vencido → 410; senha fora da política → 400; nenhuma rota tem o token no caminho em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/ConviteTests.cs` — US3-1, US3-2, US3-5, FR-012
+- [ ] T041 [P] [US3] Integração: senha provisória — `entrar` dá `TrocarSenha` e nenhum token sai antes; `trocar-senha` conclui e revoga as outras sessões do acesso; provisória vencida → `CREDENCIAIS_INVALIDAS`; troca voluntária exige `senhaAtual` em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/SenhaProvisoriaTests.cs` — US3-3, US3-4, FR-009, FR-013
+
+### Implementação
+
+- [ ] T042 [US3] Casos de uso `ConsultarConvite`, `Ativar`, `TrocarSenha` e serviço de convite (gera token, guarda hash, manda e-mail, invalida anteriores) em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/` (data-model.md `TokenUsoUnico.AcessoId`, `TokenUsoUnico.Finalidade`, `TokenUsoUnico.HashToken`, `TokenUsoUnico.ExpiraEm`, `Pessoa.SenhaProvisoriaAte`, `Pessoa.EmailConfirmado`)
+- [ ] T043 [US3] Modelo de e-mail do convite e endpoints `convite`, `ativar`, `trocar-senha`
+- [ ] T044 [US3] `docs/front/04-primeiro-acesso-por-convite.md` (token no corpo, não na URL) e `05-senha-provisoria-e-troca-obrigatoria.md` fechados
+
+---
+
+## Phase 6: User Story 4 — Staff: acessos das empresas e login no Backoffice (P1)
+
+### Testes ⚠️
+
+- [ ] T045 [P] [US4] Unitário: handlers `CriarAcesso`/`EditarAcesso`/`MudarSituacaoAcesso` — `USUARIO_DUPLICADO`, e-mail obrigatório por cargo, unidade de outra empresa e produto sem licença → `REGRA_NEGOCIO`, último Administrador ativo não desativa nem rebaixa, `StaffTarsys` só na `TARSYS` em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/AcessosHandlerTests.cs` — FR-030, FR-031a
+- [ ] T046 [P] [US4] Integração: staff entra pelo `backoffice-web` (código do e-mail) e chama a API do staff com o Bearer; token de outro cargo ou de `crm-web` → 403; sem token → 401; em Production a chave é recusada e o Bearer aceito; fora de Production a chave ainda funciona e gera log de aviso sem a chave em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/AcessoStaffTests.cs` — US4-1, US4-2, FR-029, SC-007
+- [ ] T047 [P] [US4] Integração: definir administrador (POST com cargo `Administrador`) → `Pendente`, todas as unidades, produtos de licença não cancelada, convite no Mailpit; criar colaborador sem e-mail + senha provisória (mostrada uma vez) → ele entra e troca a senha; desativar → sessões caem e `entrar` dá `CREDENCIAIS_INVALIDAS`; reativar volta; `versao` velha → 409; duas pessoas com o **mesmo e-mail** na mesma empresa recebem convites independentes e cada uma ativa o próprio acesso (FR-002); auditoria sem senha em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/StaffAcessosTests.cs` — US4-3 a US4-6
+- [ ] T048 [P] [US4] Integração: comando `criar-staff` cria o `StaffTarsys` `Pendente` e manda o convite; com staff ativo, recusa em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/CriarStaffComandoTests.cs` — FR-031
+
+### Implementação
+
+- [ ] T049 [US4] Casos de uso `CriarAcesso`, `EditarAcesso`, `MudarSituacaoAcesso`, `GerarSenhaProvisoria`, `ReenviarConvite`, `ListarAcessos`, `ObterAcesso`, `CriarStaff` em `src/Tarsys.Backoffice.Application/Identidade/Features/Acessos/` (data-model.md `Acesso.Situacao`, `Acesso.Cargo`, `AcessoUnidade`, `AcessoProduto`, `Pessoa.Email`)
+- [ ] T050 [US4] `IRevogacaoSessoes`: encerra as `SessaoLogin` do acesso e revoga as autorizações do OpenIddict pelo `sub` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/RevogacaoSessoes.cs` — spec FR-024
+- [ ] T051 [US4] `StaffAcessosController` (`/api/v1/empresas/{empresaId}/acessos...`) com `[AdministrativeAccess]` em `src/Tarsys.Backoffice.Api/Controllers/Identidade/StaffAcessosController.cs` — contrato staff-acessos-api
+- [ ] T052 [US4] Política `Staff` com Bearer (cliente `backoffice-web`, `aud = BACKOFFICE`, `cargo = StaffTarsys`) ou `ChaveStaff` fora de Production com log de aviso; `UsuarioDoRequest` lê o token em `src/Tarsys.Backoffice.Api/Seguranca/` — research R10
+- [ ] T053 [US4] Comandos `criar-staff` e `gerar-certificado` no executável da API em `src/Tarsys.Backoffice.Api/Comandos/` e desvio no `Program.cs` antes de subir o servidor — research R9
+- [ ] T054 [US4] `docs/front/13-staff-acessos.md` (novo), `10-staff-empresas.md` (login e definir administrador) e `00-referencia-comum.md` §2.1 (Bearer do staff)
+
+---
+
+## Phase 7: User Story 5 — Sessão: ocioso, máximo por cargo e sair de tudo (P1)
+
+### Testes ⚠️
+
+- [ ] T055 [P] [US5] Unitário: `SessaoLogin` — expira por ocioso e por máximo conforme o cargo (colaborador × privilegiada) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoLoginTests.cs` (data-model.md `SessaoLogin.IniciadaEm`, `SessaoLogin.UltimaAtividadeEm`)
+- [ ] T056 [P] [US5] Integração: ocioso esgotado → `invalid_grant`; máximo esgotado com renovações contínuas → `invalid_grant`; sobrescrita do parâmetro por empresa vale no login seguinte em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/SessaoTests.cs` — US5-1, US5-2, US5-5, SC-004
+- [ ] T057 [P] [US5] Integração: logout pelo CRM → renovação do Bot da mesma sessão recusada e `GET /sessao` sem sessão; troca e redefinição de senha derrubam as outras sessões do acesso; `/connect/revoke` do refresh token impede a renovação — US5-3, US5-4, SC-005, FR-021
+
+### Implementação
+
+- [ ] T058 [US5] Ocioso e máximo no `RenovarToken` e no authorize com sessão existente; validade do refresh e do access token por principal pelos parâmetros `auth.*` (empresa → sistema) em `src/Tarsys.Backoffice.Application/Identidade/Features/Oidc/` — research R5, spec FR-023
+- [ ] T059 [US5] `EncerrarSessao` (logout passthrough e `POST /sair`): encerra a `SessaoLogin` e revoga as autorizações com o mesmo `sessao_id`; endpoint `revoke` — spec FR-021
+- [ ] T060 [US5] `docs/front/07-renovacao-do-token-e-sessao.md` e `08-sair.md` fechados; `docs/contratos/token.md` com a regra de renovar só com atividade e o `amr`
+
+---
+
+## Phase 8: User Story 7 — Tela de login protegida (P1)
+
+### Testes ⚠️
+
+- [ ] T061 [P] [US7] Integração: 5 erros seguidos → bloqueio por 15 min (parâmetros) com `CREDENCIAIS_INVALIDAS` mesmo com a senha certa; aviso por e-mail; redefinir desbloqueia em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/BloqueioTests.cs` — US7-1, FR-025
+- [ ] T062 [P] [US7] Integração: tempo de resposta de empresa inexistente, usuário inexistente, senha errada e acesso desativado sem diferença distinguível: 30 chamadas por caso (depois de aquecer), diferença entre as medianas menor que 50 ms e menor que 20% da maior mediana em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/TempoRespostaTests.cs` — SC-003
+- [ ] T063 [P] [US7] Integração: acima do limite por IP em `entrar` e em `/connect/token` → 429 `MUITAS_TENTATIVAS` com `Retry-After`; IP do `X-Forwarded-For` só vale vindo de proxy confiável; `Host` fora de `AllowedHosts` → 400 em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/LimiteTentativasTests.cs` — US7-2, FR-026, FR-028
+- [ ] T064 [P] [US7] Integração: registro de autenticação de cada evento (login sucesso/falha com motivo, código, troca, redefinição, convite, saída, revogação) com IP, navegador e correlação; e nenhuma senha, código, token ou hash em log, auditoria ou registro em todo o fluxo em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/NadaSensivelTests.cs` — US7-3, FR-027, SC-006
+- [ ] T065 [P] [US7] Integração: em Staging, `/api/v1/autenticacao/*` aceita CORS com credenciais da origem configurada e o cookie sai `SameSite=None; Secure`; outra origem recusada; em Production nenhum header CORS e `SameSite=Lax` em `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/CookieEntreOrigensTests.cs` — FR-011a
+
+### Implementação
+
+- [ ] T066 [US7] Bloqueio e aviso por e-mail no `Entrar` (data-model.md `Pessoa.ErrosSeguidos`, `Pessoa.BloqueadaAte`) e modelo do e-mail de aviso
+- [ ] T067 [US7] Rate limiting por IP (seção `LimiteTentativas`), `ForwardedHeaders` com `Proxy:RedesConfiaveis` e `AllowedHosts` por ambiente em `src/Tarsys.Backoffice.Api/Seguranca/LimiteTentativas.cs` e `Program.cs` — research R8
+- [ ] T068 [US7] Cookie e CORS da API de autenticação por ambiente (FR-011a) em `src/Tarsys.Backoffice.Api/Seguranca/SessaoLoginCookie.cs`
+- [ ] T069 [US7] Gravação do registro de autenticação em todos os casos de uso de autenticação e OIDC (data-model.md `RegistroAutenticacao.OcorreuEm`, `RegistroAutenticacao.EmpresaId`, `RegistroAutenticacao.AcessoId`, `RegistroAutenticacao.Ip`, `RegistroAutenticacao.Navegador`, `RegistroAutenticacao.CorrelationId`)
+
+---
+
+## Phase 9: User Story 6 — Esqueci a senha (P2)
+
+### Testes ⚠️
+
+- [ ] T070 [P] [US6] Integração: com e-mail confirmado → 202 e link (1 h) no Mailpit; inexistente ou sem e-mail → mesmo 202 sem e-mail; `redefinir-senha` com o token no corpo troca a senha, invalida o link e derruba todas as sessões; vencido → 410 em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/RedefinicaoSenhaTests.cs` — US6-1 a US6-3, FR-014
+
+### Implementação
+
+- [ ] T071 [US6] Casos de uso `EsqueciSenha` e `RedefinirSenha`, modelo de e-mail e endpoints em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/`
+- [ ] T072 [US6] `docs/front/06-esqueci-a-senha-e-redefinicao.md` fechado
+
+---
+
+## Phase 10: User Story 8 — Serviços do CRM e do Bot (P2)
+
+- [ ] T073 [P] [US8] Integração: client credentials `crm-api` → token `aud = BACKOFFICE`, escopo `backoffice.configuracao`, sem `tenant_id`; segredo errado → `invalid_client` em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/ClientCredentialsTests.cs` — US8-1, US8-2
+- [ ] T074 [US8] Clientes `crm-api` e `bot-api` com segredo por configuração e tratamento do grant no token passthrough — research R3
+
+---
+
+## Phase 11: Polish
+
+- [ ] T075 [P] Conferir as rotas da API contra `contracts/autenticacao-api.openapi.yaml` e `contracts/staff-acessos-api.openapi.yaml` (teste como o `ContratoStaffTests` da 002) e os fluxos `00`–`08`, `10`, `13` contra a API (Art. VII)
+- [ ] T076 [P] `docs/contratos/token.md` e `erros.md` finais; aviso aos repositórios do CRM e do Bot (formato do token, clientes e escopos, regra de renovação) — sem push em outros repositórios sem o OK do Lucas
+- [ ] T077 [P] `docs/padroes/README.md` (módulo Identidade, passthrough OIDC, comandos de linha) e `docs/processo/homologacao-render.md` (secrets novos)
+- [ ] T078 SQL idempotente das migrações em `specs/003-login-unico/sql/` revisado (Art. VIII)
+- [ ] T079 Revisão de segurança em `specs/003-login-unico/revisao.md` (Art. XI): hash, códigos e tokens só como hash, tempo igual, bloqueio, rate limiting, CSRF, cookies por ambiente, chaves, token do convite fora da URL, forwarded headers, chave do staff só fora de Production
+- [ ] T080 Rodar o cenário do "Pronto quando" do [quickstart](quickstart.md) contra a imagem Docker em Staging
+
+---
+
+## Dependências e ordem
+
+- Setup (1) exige o G2 com os pacotes aprovados → Foundational (2) → histórias.
+- **US1** depende da fase 2. **MVP.**
+- **US2**, **US3**, **US5**, **US7** dependem da US1 (fluxo de login e OIDC). Podem correr em paralelo entre si depois dela, com cuidado no `AutenticacaoController` (mesmo arquivo: uma de cada vez).
+- **US4** depende da US1 (login do staff) e da US3 (convite e senha provisória).
+- **US6** depende da US3 (token de uso único). **US8** depende da fase 2.
+- Polish depois das histórias.
+
+## Paralelismo
+
+```text
+Fase 2: T005–T012 juntos; T017–T019 em paralelo depois de T013–T016
+US1:    T022–T027 juntos
+US2/US3/US5/US7: testes de cada uma juntos; implementação em série no AutenticacaoController
+US8:    pode correr junto com qualquer história depois da fase 2
+```
+
+## Estratégia
+
+1. MVP: fases 1–2 + US1 (colaborador entra no CRM; token validado só pelo JWKS).
+2. US2 + US3 + US4: administrador com código, primeiro acesso, staff operando com login (piloto pode começar).
+3. US5 + US7: sessões e proteção da tela (fecham o "Pronto quando").
+4. US6, US8 e o acabamento.

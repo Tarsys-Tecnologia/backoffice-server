@@ -1,0 +1,130 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — API do staff, acessos das empresas (v1)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys. Autenticação: Bearer do cliente backoffice-web (aud BACKOFFICE, cargo StaffTarsys);
+    fora de Production também X-Chave-Staff até a 005 (spec FR-029). Fluxo: docs/front/13-staff-acessos.md.
+    "Definir administrador da empresa" = POST de um acesso com cargo Administrador (FR-030).
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/empresas/{empresaId}/acessos:
+    parameters: [ { $ref: "#/components/parameters/EmpresaId" } ]
+    get:
+      summary: Lista os acessos da empresa
+      parameters:
+        - { name: situacao, in: query, schema: { $ref: "#/components/schemas/Situacao" } }
+        - { name: busca, in: query, schema: { type: string, maxLength: 120 }, description: "Parte do nome ou do usuário" }
+      responses:
+        "200": { description: Acessos, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AcessoResumo" } } } } }
+        "404": { description: Empresa não encontrada }
+    post:
+      summary: Cria acesso (Administrador e Gerente recebem convite; Colaborador sem e-mail fica Pendente até a senha provisória)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CriarAcesso" }
+      responses:
+        "201": { description: Criado, headers: { Location: { schema: { type: string } } }, content: { application/json: { schema: { type: object, required: [id, situacao], properties: { id: { type: string, format: uuid }, situacao: { $ref: "#/components/schemas/Situacao" } } } } } }
+        "400": { description: VALIDACAO }
+        "404": { description: Empresa não encontrada }
+        "409": { description: USUARIO_DUPLICADO }
+        "422": { description: "REGRA_NEGOCIO (produto sem licença, unidade de outra empresa, cargo StaffTarsys fora da TARSYS)" }
+  /api/v1/empresas/{empresaId}/acessos/{id}:
+    parameters: [ { $ref: "#/components/parameters/EmpresaId" }, { $ref: "#/components/parameters/Id" } ]
+    get:
+      summary: Detalhe do acesso
+      responses:
+        "200": { description: Acesso, content: { application/json: { schema: { $ref: "#/components/schemas/AcessoDetalhe" } } } }
+        "404": { description: NAO_ENCONTRADO }
+    put:
+      summary: Altera nome, e-mail, cargo, unidades e produtos (revoga as sessões)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditarAcesso" }
+      responses:
+        "204": { description: Alterado }
+        "400": { description: VALIDACAO }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (versao desatualizada)" }
+        "422": { description: "REGRA_NEGOCIO (rebaixar o último Administrador ativo; produto sem licença)" }
+  /api/v1/empresas/{empresaId}/acessos/{id}/{acao}:
+    parameters:
+      - { $ref: "#/components/parameters/EmpresaId" }
+      - { $ref: "#/components/parameters/Id" }
+      - { name: acao, in: path, required: true, schema: { type: string, enum: [desativar, reativar, reenviar-convite] } }
+    post:
+      summary: Desativar (revoga sessões), reativar, reenviar convite
+      responses:
+        "204": { description: Feito }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (ação inválida para a situação, ex.: reenviar convite de acesso Ativo)" }
+        "422": { description: "REGRA_NEGOCIO (desativar o último Administrador ativo; reenviar convite sem e-mail)" }
+  /api/v1/empresas/{empresaId}/acessos/{id}/senha-provisoria:
+    parameters: [ { $ref: "#/components/parameters/EmpresaId" }, { $ref: "#/components/parameters/Id" } ]
+    post:
+      summary: Gera senha provisória (mostrada uma vez; troca obrigatória; revoga sessões)
+      responses:
+        "200": { description: Senha gerada, content: { application/json: { schema: { type: object, required: [senhaProvisoria, validaAte], properties: { senhaProvisoria: { type: string }, validaAte: { type: string, format: date-time } } } } } }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (acesso Desativado)" }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff, description: "Fora de Production, até a 005" }
+  parameters:
+    EmpresaId: { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Situacao: { type: string, enum: [Pendente, Ativo, Desativado] }
+    Cargo: { type: string, enum: [StaffTarsys, Administrador, Gerente, Colaborador] }
+    CodigoProduto: { type: string, enum: [BACKOFFICE, CRM, TARSYSBOT] }
+    CriarAcesso:
+      type: object
+      required: [nome, usuario, cargo, unidades, produtos]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 120 }
+        usuario: { type: string, pattern: "^[a-z0-9._-]{3,30}$" }
+        email: { type: [string, "null"], format: email, maxLength: 254, description: "Obrigatório para Administrador, Gerente e StaffTarsys" }
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        unidades: { type: array, items: { type: string, format: uuid }, description: "Ignorado para Administrador e StaffTarsys (todas); ao menos 1 para Gerente e Colaborador" }
+        produtos: { type: array, items: { $ref: "#/components/schemas/CodigoProduto" }, description: "Só produtos com licença não cancelada; BACKOFFICE só para StaffTarsys" }
+        doisFatores: { type: boolean, default: false, description: "Só Colaborador com e-mail; obrigatório (true) para os demais" }
+    EditarAcesso:
+      type: object
+      required: [nome, cargo, unidades, produtos, versao]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: [string, "null"], format: email }
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        unidades: { type: array, items: { type: string, format: uuid } }
+        produtos: { type: array, items: { $ref: "#/components/schemas/CodigoProduto" } }
+        doisFatores: { type: boolean }
+        versao: { type: string }
+    AcessoResumo:
+      type: object
+      required: [id, nome, usuario, cargo, situacao, produtos]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        usuario: { type: string }
+        email: { type: [string, "null"] }
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        situacao: { $ref: "#/components/schemas/Situacao" }
+        produtos: { type: array, items: { $ref: "#/components/schemas/CodigoProduto" } }
+    AcessoDetalhe:
+      allOf:
+        - { $ref: "#/components/schemas/AcessoResumo" }
+        - type: object
+          required: [unidades, doisFatores, bloqueado, versao]
+          properties:
+            unidades: { type: array, items: { type: string, format: uuid } }
+            doisFatores: { type: boolean }
+            bloqueado: { type: boolean }
+            senhaProvisoriaAte: { type: [string, "null"], format: date-time }
+            versao: { type: string }
