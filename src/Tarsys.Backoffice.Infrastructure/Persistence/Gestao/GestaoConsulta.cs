@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
+
+namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
+
+/// <summary>Implementa <see cref="IGestaoConsulta"/> com projeção e sem rastreamento (research R11 da spec 003).</summary>
+public sealed class GestaoConsulta(GestaoDbContext contexto) : IGestaoConsulta
+{
+    public Task<EmpresaConsulta?> ObterEmpresaPorCodigoAsync(string codigo, CancellationToken ct)
+    {
+        var normalizado = (codigo ?? string.Empty).Trim().ToUpperInvariant();
+        return contexto.Set<Empresa>().AsNoTracking()
+            .Where(e => e.Codigo == normalizado)
+            .Select(e => new EmpresaConsulta(e.Id, e.Codigo, e.Nome, e.Status == StatusEmpresa.Ativa))
+            .SingleOrDefaultAsync(ct);
+    }
+
+    public Task<EmpresaConsulta?> ObterEmpresaAsync(Guid empresaId, CancellationToken ct) =>
+        contexto.Set<Empresa>().AsNoTracking()
+            .Where(e => e.Id == empresaId)
+            .Select(e => new EmpresaConsulta(e.Id, e.Codigo, e.Nome, e.Status == StatusEmpresa.Ativa))
+            .SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> UnidadesAtivasAsync(Guid empresaId, CancellationToken ct) =>
+        await contexto.Set<Unidade>().AsNoTracking()
+            .Where(u => u.EmpresaId == empresaId && u.Ativa)
+            .OrderBy(u => u.CriadaEm)
+            .Select(u => u.Id)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<LicencaConsulta>> LicencasNaoCanceladasAsync(Guid empresaId, CancellationToken ct)
+    {
+        var licencas = await contexto.Set<Licenca>().AsNoTracking()
+            .Where(l => l.EmpresaId == empresaId && l.Status != StatusLicenca.Cancelada)
+            .OrderBy(l => l.Produto)
+            .Select(l => new { l.Produto, l.Status, l.ValidaAte })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return licencas.ConvertAll(l => new LicencaConsulta(l.Produto, l.Status.ToString(), l.ValidaAte));
+    }
+
+    public async Task<LicencaConsulta?> LicencaNaoCanceladaAsync(Guid empresaId, string produto, CancellationToken ct) =>
+        (await LicencasNaoCanceladasAsync(empresaId, ct).ConfigureAwait(false))
+            .SingleOrDefault(l => string.Equals(l.Produto, produto, StringComparison.Ordinal));
+}

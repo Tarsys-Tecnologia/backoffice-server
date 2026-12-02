@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Hosting;
 using Tarsys.Backoffice.IntegrationTests.Infra;
 
 namespace Tarsys.Backoffice.IntegrationTests.Saude;
@@ -69,8 +68,7 @@ public sealed class SaudeTests(BackofficeFactory factory)
     {
         await using var producao = factory.WithWebHostBuilder(b =>
         {
-            b.UseEnvironment("Production");
-            b.UseSetting("Banco:AplicarMigracoesAoIniciar", "false");
+            BackofficeFactory.ComoProducao(b);
         });
         var cliente = producao.CreateClient();
 

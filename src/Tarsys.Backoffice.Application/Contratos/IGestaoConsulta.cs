@@ -1,0 +1,27 @@
+namespace Tarsys.Backoffice.Application.Contratos;
+
+/// <summary>
+/// O que o módulo Identidade lê do módulo Gestao (research R11 da spec 003, Art. III). Fica fora dos dois módulos para
+/// que nenhum dependa do outro; a implementação está na Infrastructure, sobre o contexto da Gestao.
+/// </summary>
+public interface IGestaoConsulta
+{
+    /// <summary>Id fixo da empresa TARSYS (seed da 002): o staff é um acesso dela.</summary>
+    public static readonly Guid IdEmpresaTarsys = Guid.Parse("0193a100-0000-7000-8000-000000000001");
+
+    /// <summary>Procura pelo código em qualquer caixa e sem espaços nas pontas.</summary>
+    Task<EmpresaConsulta?> ObterEmpresaPorCodigoAsync(string codigo, CancellationToken ct);
+
+    Task<EmpresaConsulta?> ObterEmpresaAsync(Guid empresaId, CancellationToken ct);
+
+    Task<IReadOnlyList<Guid>> UnidadesAtivasAsync(Guid empresaId, CancellationToken ct);
+
+    Task<IReadOnlyList<LicencaConsulta>> LicencasNaoCanceladasAsync(Guid empresaId, CancellationToken ct);
+
+    Task<LicencaConsulta?> LicencaNaoCanceladaAsync(Guid empresaId, string produto, CancellationToken ct);
+}
+
+public sealed record EmpresaConsulta(Guid Id, string Codigo, string Nome, bool Ativa);
+
+/// <summary>Licença vigente (não cancelada) de um produto. <c>Status</c>: Trial, Ativa ou Suspensa.</summary>
+public sealed record LicencaConsulta(string Produto, string Status, DateTimeOffset? ValidaAte);

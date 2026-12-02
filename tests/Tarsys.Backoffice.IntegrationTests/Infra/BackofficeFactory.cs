@@ -31,6 +31,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <summary>Chave provisória do staff usada nos testes (32+ caracteres).</summary>
     public const string OrigemFrontTeste = "https://front.teste";
 
+    public const string EmissorTeste = "https://login.teste/";
+
     public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
 
     public Mailpit Mailpit { get; } = new();
@@ -70,6 +72,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Outbox:IntervaloSegundos", "1");
         builder.UseSetting("Staff:ChaveProvisoria", ChaveStaffTeste);
         builder.UseSetting("Cors:Origens:0", OrigemFrontTeste);
+        builder.UseSetting("Oidc:Emissor", EmissorTeste);
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");
@@ -77,7 +80,6 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Email:Smtp:Senha", SenhaSmtpTeste);
         builder.UseSetting("Email:Remetente:Email", RemetenteTeste);
         builder.UseSetting("Email:Remetente:Nome", "Tarsys (teste)");
-        builder.UseSetting("DataProtection:DiretorioChaves", Path.Combine(Path.GetTempPath(), "backoffice-testes-chaves", Guid.NewGuid().ToString("N")));
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Url", "https://receptor-teste.local/webhooks");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Segredo", SegredoTeste);
         builder.ConfigureTestServices(services =>
@@ -96,6 +98,25 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
                 new Tarsys.Backoffice.Domain.Abstractions.Error(Tarsys.Backoffice.Domain.Abstractions.Error.Codigos.Conflito, "Código já usado.")));
             services.AddControllers().AddApplicationPart(typeof(ExemploController).Assembly);
         });
+    }
+
+    private static readonly Lazy<(string Assinatura, string Criptografia, string DataProtection)> _certificadosProducao = new(() =>
+        (Oidc.DescobertaTests.Certificado("assinatura").Pfx, Oidc.DescobertaTests.Certificado("criptografia").Pfx,
+         Oidc.DescobertaTests.Certificado("data-protection").Pfx));
+
+    /// <summary>Ambiente Production nos testes: sem migrações na subida e com os certificados que Production exige (spec 003).</summary>
+    public static void ComoProducao(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var (assinatura, criptografia, dataProtection) = _certificadosProducao.Value;
+        builder.UseEnvironment("Production");
+        builder.UseSetting("Banco:AplicarMigracoesAoIniciar", "false");
+        builder.UseSetting("Oidc:Certificados:Assinatura:0:Pfx", assinatura);
+        builder.UseSetting("Oidc:Certificados:Assinatura:0:Senha", "senha-teste");
+        builder.UseSetting("Oidc:Certificados:Criptografia:0:Pfx", criptografia);
+        builder.UseSetting("Oidc:Certificados:Criptografia:0:Senha", "senha-teste");
+        builder.UseSetting("DataProtection:Certificado:Pfx", dataProtection);
+        builder.UseSetting("DataProtection:Certificado:Senha", "senha-teste");
     }
 
     public async Task<T> ConsultarAsync<T>(string sql)

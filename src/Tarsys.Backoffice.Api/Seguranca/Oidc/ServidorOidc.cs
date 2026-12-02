@@ -1,0 +1,92 @@
+using OpenIddict.Abstractions;
+using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
+
+namespace Tarsys.Backoffice.Api.Seguranca.Oidc;
+
+/// <summary>Escopos da 003 (contracts/oidc.md).</summary>
+public static class EscoposOidc
+{
+    public const string Crm = "crm";
+    public const string Bot = "bot";
+    public const string Backoffice = "backoffice";
+    public const string BackofficeAcessos = "backoffice.acessos";
+    public const string BackofficeConfiguracao = "backoffice.configuracao";
+}
+
+/// <summary>
+/// Servidor OIDC (OpenIddict, research R3 da spec 003): Authorization Code + PKCE (só S256), refresh rotativo e client
+/// credentials; access token JWT assinado e não criptografado (ADR-0004); authorize, token e logout em passthrough.
+/// </summary>
+public static class ServidorOidc
+{
+    public static IServiceCollection AddServidorOidc(this IServiceCollection services, IConfiguration configuracao, IHostEnvironment ambiente)
+    {
+        ArgumentNullException.ThrowIfNull(configuracao);
+        var emissor = configuracao["Oidc:Emissor"]
+                      ?? throw new InvalidOperationException("Defina Oidc:Emissor (ex.: https://login.tarsys.com.br/).");
+        var assinatura = Certificados.Lista(configuracao.GetSection("Oidc:Certificados:Assinatura"));
+        var criptografia = Certificados.Lista(configuracao.GetSection("Oidc:Certificados:Criptografia"));
+        if ((assinatura.Count == 0 || criptografia.Count == 0) && Certificados.ExigeCertificados(ambiente))
+        {
+            throw new InvalidOperationException(
+                "Defina Oidc:Certificados:Assinatura e Oidc:Certificados:Criptografia (PFX em base64 e senha) em Staging e Production.");
+        }
+
+        services.AddOpenIddict()
+            .AddCore(o => o.UseEntityFrameworkCore().UseDbContext<IdentidadeDbContext>().ReplaceDefaultEntities<Guid>())
+            .AddServer(o =>
+            {
+                o.SetIssuer(new Uri(emissor));
+                o.SetAuthorizationEndpointUris("connect/authorize")
+                    .SetTokenEndpointUris("connect/token")
+                    .SetEndSessionEndpointUris("connect/logout")
+                    .SetRevocationEndpointUris("connect/revoke");
+                o.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow().AllowClientCredentialsFlow();
+                o.RequireProofKeyForCodeExchange();
+                o.Configure(opcoes =>
+                {
+                    opcoes.CodeChallengeMethods.Clear();
+                    opcoes.CodeChallengeMethods.Add(OpenIddictConstants.CodeChallengeMethods.Sha256);
+                });
+                o.RegisterScopes(OpenIddictConstants.Scopes.OpenId, OpenIddictConstants.Scopes.OfflineAccess,
+                    EscoposOidc.Crm, EscoposOidc.Bot, EscoposOidc.Backoffice, EscoposOidc.BackofficeAcessos, EscoposOidc.BackofficeConfiguracao);
+                o.DisableAccessTokenEncryption();
+
+                if (assinatura.Count > 0)
+                {
+                    foreach (var certificado in assinatura)
+                    {
+                        o.AddSigningCertificate(certificado);
+                    }
+                }
+                else
+                {
+                    o.AddEphemeralSigningKey();
+                }
+
+                if (criptografia.Count > 0)
+                {
+                    foreach (var certificado in criptografia)
+                    {
+                        o.AddEncryptionCertificate(certificado);
+                    }
+                }
+                else
+                {
+                    o.AddEphemeralEncryptionKey();
+                }
+
+                var aspNetCore = o.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableTokenEndpointPassthrough()
+                    .EnableEndSessionEndpointPassthrough();
+                if (!Certificados.ExigeCertificados(ambiente))
+                {
+                    // Development e Testes rodam em HTTP local; em Staging/Production o TLS termina no proxy (research R8).
+                    aspNetCore.DisableTransportSecurityRequirement();
+                }
+            });
+
+        return services;
+    }
+}

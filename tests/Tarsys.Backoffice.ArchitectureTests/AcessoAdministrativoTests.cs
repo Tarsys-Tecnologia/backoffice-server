@@ -8,6 +8,21 @@ namespace Tarsys.Backoffice.ArchitectureTests;
 public sealed class AcessoAdministrativoTests
 {
     [Fact]
+    public void ControllersDoStaffNaIdentidade_TemAcessoAdministrativo()
+    {
+        // Spec 003 (T010): os controllers do staff no módulo Identidade começam com "Staff"; os do login (autenticação, OIDC) não.
+        var semAtributo = typeof(Program).Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract
+                        && t.Namespace?.StartsWith("Tarsys.Backoffice.Api.Controllers.Identidade", StringComparison.Ordinal) == true
+                        && t.Name.StartsWith("Staff", StringComparison.Ordinal))
+            .Where(t => !t.IsDefined(typeof(AdministrativeAccessAttribute), inherit: true))
+            .Select(t => t.FullName)
+            .ToList();
+
+        semAtributo.Should().BeEmpty("todo controller do staff precisa de [AdministrativeAccess] (Art. II)");
+    }
+
+    [Fact]
     public void ControllersDaGestao_TemAcessoAdministrativo()
     {
         var semAtributo = typeof(Program).Assembly.GetTypes()

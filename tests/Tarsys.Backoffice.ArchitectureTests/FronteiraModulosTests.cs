@@ -24,6 +24,13 @@ public sealed class FronteiraModulosTests
         { "Gestao", "Identidade" },
     };
 
+    [Fact]
+    public void ContratoEntreModulos_FicaForaDosModulos()
+    {
+        // Spec 003 (T010, research R11): o Identidade lê a Gestao só pela IGestaoConsulta, em Application.Contratos.
+        typeof(Tarsys.Backoffice.Application.Contratos.IGestaoConsulta).Namespace.Should().Be("Tarsys.Backoffice.Application.Contratos");
+    }
+
     [Theory]
     [MemberData(nameof(ParesProibidos))]
     public void Modulo_NaoReferenciaFeaturesDominioNemPersistenciaDoOutro(string modulo, string outro)

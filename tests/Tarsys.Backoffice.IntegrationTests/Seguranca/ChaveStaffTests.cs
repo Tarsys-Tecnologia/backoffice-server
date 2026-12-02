@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Hosting;
 using Tarsys.Backoffice.IntegrationTests.Infra;
 
 namespace Tarsys.Backoffice.IntegrationTests.Seguranca;
@@ -61,8 +60,7 @@ public sealed class ChaveStaffTests(BackofficeFactory factory)
     {
         await using var producao = factory.WithWebHostBuilder(b =>
         {
-            b.UseEnvironment("Production");
-            b.UseSetting("Banco:AplicarMigracoesAoIniciar", "false");
+            BackofficeFactory.ComoProducao(b);
         });
         using var pedido = Pedido(HttpMethod.Get, "/api/v1/exemplos/staff/quem-sou-eu", BackofficeFactory.ChaveStaffTeste);
 

@@ -44,5 +44,6 @@ public sealed class ComumDbContext(DbContextOptions<ComumDbContext> options) : D
         modelBuilder.HasDefaultSchema(Esquemas.Comum);
         modelBuilder.ApplyConfiguration(new RegistroAuditoriaConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMensagemConfiguration());
+        modelBuilder.ApplyConfiguration(new ChaveDataProtectionConfiguration());
     }
 }

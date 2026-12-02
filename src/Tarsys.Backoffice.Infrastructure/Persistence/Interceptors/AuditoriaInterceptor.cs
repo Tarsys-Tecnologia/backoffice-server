@@ -18,6 +18,9 @@ public sealed class AuditoriaInterceptor(IUsuarioAtual usuario, ICorrelacao corr
 {
     public const string AnotacaoSensivel = "Tarsys:Sensivel";
 
+    /// <summary>Entidade fora da auditoria (sessões, códigos, tokens e registro de autenticação; spec 003).</summary>
+    public const string AnotacaoSemAuditoria = "Tarsys:SemAuditoria";
+
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         ArgumentNullException.ThrowIfNull(eventData);
@@ -56,6 +59,8 @@ public sealed class AuditoriaInterceptor(IUsuarioAtual usuario, ICorrelacao corr
 
         return contexto.ChangeTracker.Entries()
             .Where(e => e.Entity is not RegistroAuditoria and not OutboxMensagem
+                        && e.Metadata.FindAnnotation(AnotacaoSemAuditoria)?.Value is not true
+                        && e.Entity.GetType().Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) != true
                         && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Where(e => e.State != EntityState.Modified || e.Properties.Any(p => p.IsModified))
             .Select(e => new RegistroAuditoria
@@ -112,5 +117,12 @@ public static class AuditoriaExtensions
     {
         ArgumentNullException.ThrowIfNull(propriedade);
         return propriedade.HasAnnotation(AuditoriaInterceptor.AnotacaoSensivel, true);
+    }
+
+    /// <summary>Tira a entidade da auditoria (dados de sessão e de segredo; nunca para entidade de negócio).</summary>
+    public static EntityTypeBuilder<T> SemAuditoria<T>(this EntityTypeBuilder<T> entidade) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(entidade);
+        return entidade.HasAnnotation(AuditoriaInterceptor.AnotacaoSemAuditoria, true);
     }
 }

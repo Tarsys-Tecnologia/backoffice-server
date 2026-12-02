@@ -23,6 +23,27 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Comum.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tarsys.Backoffice.Infrastructure.Persistence.Comum.ChaveDataProtection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("NomeAmigavel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ChaveDataProtection", "comum");
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Infrastructure.Persistence.Comum.OutboxMensagem", b =>
                 {
                     b.Property<Guid>("Id")

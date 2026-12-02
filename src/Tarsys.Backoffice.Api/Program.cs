@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -12,9 +11,11 @@ using Serilog.Formatting.Compact;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Middlewares;
 using Tarsys.Backoffice.Api.Seguranca;
+using Tarsys.Backoffice.Api.Seguranca.Oidc;
 using Tarsys.Backoffice.Api.Workers;
 using Tarsys.Backoffice.Application;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Identidade;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
 using Tarsys.Backoffice.Infrastructure.Email;
@@ -83,12 +84,15 @@ builder.Services.AddHostedService<OutboxWorker>();
 
 // E-mail (FR-014 a FR-016a): SMTP por configuração; conteúdo da fila cifrado com Data Protection, chaves fora da imagem.
 builder.Services.Configure<EmailOpcoes>(builder.Configuration.GetSection("Email"));
-builder.Services.AddDataProtection()
-    .SetApplicationName("tarsys-backoffice")
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(
-        builder.Configuration["DataProtection:DiretorioChaves"] ?? ".keys", builder.Environment.ContentRootPath)));
+builder.Services.AddDataProtectionNoBanco(builder.Configuration, builder.Environment, connectionString);
 builder.Services.AddSingleton<ICifra, CifraDataProtection>();
 builder.Services.AddHostedService<LimpezaOutboxWorker>();
+
+// Login único (spec 003): servidor OIDC, hash de senha, segredos e senhas comuns.
+builder.Services.AddServidorOidc(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton<IHashSenha, HashSenhaIdentity>();
+builder.Services.AddSingleton<IGeradorSegredo, GeradorSegredo>();
+builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.
 // Exporta por OTLP só se OTEL_EXPORTER_OTLP_ENDPOINT estiver configurado.

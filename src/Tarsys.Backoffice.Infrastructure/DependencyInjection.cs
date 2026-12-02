@@ -3,10 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Empresas;
 using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
+using Tarsys.Backoffice.Application.Identidade;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Observabilidade;
@@ -17,6 +19,7 @@ using Tarsys.Backoffice.Infrastructure.Persistence.Conexao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Configurations;
 using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
+using Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Configurations;
 using Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
 using Tarsys.Backoffice.Infrastructure.Seguranca;
 
@@ -36,6 +39,8 @@ public static class DependencyInjection
             new Error(Error.Codigos.CodigoEmpresaDuplicado, "Já existe uma empresa com este código.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(UnidadeConfiguration.IndiceNome,
             new Error(Error.Codigos.Conflito, "Já existe uma unidade com este nome nesta empresa.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(AcessoConfiguration.IndiceUsuario,
+            new Error(Error.Codigos.UsuarioDuplicado, "Já existe um acesso com este usuário na empresa.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(LicencaConfiguration.IndiceVigente,
             new Error(Error.Codigos.Conflito, "Já existe uma licença não cancelada deste produto para a empresa.")));
         services.AddScoped<UnidadeDeTrabalho>();
@@ -58,6 +63,9 @@ public static class DependencyInjection
         services.AddScoped<IEmpresaRepositorio, EmpresaRepositorio>();
         services.AddScoped<ILicencaRepositorio, LicencaRepositorio>();
         services.AddScoped<IConsultasGestao, ConsultasGestao>();
+        services.AddScoped<IGestaoConsulta, GestaoConsulta>();
+        services.AddScoped<IAcessoRepositorio, AcessoRepositorio>();
+        services.AddScoped<ISessaoRepositorio, SessaoRepositorio>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());

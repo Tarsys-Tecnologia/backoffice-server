@@ -7,7 +7,7 @@ A API de homologação roda a imagem do `Dockerfile` da raiz com `ASPNETCORE_ENV
 ## O que já está pronto no repositório
 
 - `Dockerfile` multi-estágio (SDK 10 para publicar, ASP.NET 10 para rodar, usuário não root `app`) e `.dockerignore`.
-- `appsettings.Staging.json`: aplica as migrações ao subir e guarda as chaves do Data Protection em `/home/app/.keys` (efêmero; sem e-mail em homologação isso não faz falta).
+- `appsettings.Staging.json`: aplica as migrações ao subir. As chaves do Data Protection ficam no banco (`comum."ChaveDataProtection"`, spec 003) e, a partir da 003, Staging exige os secrets `DataProtection__Certificado__Pfx`/`__Senha` e os certificados do OIDC (ver o quickstart da 003, seção Homologação).
 - CORS só para as origens em `Cors:Origens`.
 - Testado localmente: imagem em Staging contra Postgres, `/health/ready` 200, API do staff 401 sem a chave, CORS liberado só para a origem configurada.
 
