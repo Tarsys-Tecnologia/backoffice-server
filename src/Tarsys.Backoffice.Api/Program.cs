@@ -99,6 +99,7 @@ builder.Services.AddSingleton<IHashSenha, HashSenhaIdentity>();
 builder.Services.AddSingleton<IGeradorSegredo, GeradorSegredo>();
 builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
 builder.Services.AddHostedService<CadastroClientesOidc>();
+builder.Services.AddHostedService<LimpezaOidc>();
 builder.Services.AddSingleton<IEnderecosLogin, EnderecosLogin>();
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.

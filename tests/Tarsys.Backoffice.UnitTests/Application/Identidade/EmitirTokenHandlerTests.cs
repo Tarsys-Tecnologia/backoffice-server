@@ -13,7 +13,7 @@ using Tarsys.Backoffice.Domain.Identidade.Sessoes;
 namespace Tarsys.Backoffice.UnitTests.Application.Identidade;
 
 /// <summary>T023 (spec 003, FR-018): regras do authorize por cliente (produto liberado, licença, cargo).</summary>
-public sealed class ObterDadosTokenHandlerTests
+public sealed class EmitirTokenHandlerTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
     private static readonly Guid _empresaId = Guid.CreateVersion7();
@@ -25,10 +25,16 @@ public sealed class ObterDadosTokenHandlerTests
     private readonly IParametros _parametros = Substitute.For<IParametros>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
-    public ObterDadosTokenHandlerTests() =>
+    public EmitirTokenHandlerTests()
+    {
         _parametros.ObterAsync<int>(ParametrosAuth.TokenAcessoMinutos, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(10);
+        _parametros.ObterAsync<int>(ParametrosAuth.ColaboradorOciosoMinutos, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(120);
+        _parametros.ObterAsync<int>(ParametrosAuth.ColaboradorMaximoHoras, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(12);
+        _parametros.ObterAsync<int>(ParametrosAuth.PrivilegiadaOciosoMinutos, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(30);
+        _parametros.ObterAsync<int>(ParametrosAuth.PrivilegiadaMaximoHoras, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(12);
+    }
 
-    private ObterDadosTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio);
+    private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio);
 
     private SessaoLogin Preparar(Cargo cargo, string[] produtos, string? statusLicenca = "Trial", bool empresaAtiva = true,
         EtapaLogin? etapa = null, string produtoLicenca = "CRM")
@@ -65,7 +71,7 @@ public sealed class ObterDadosTokenHandlerTests
     {
         var sessao = Preparar(Cargo.Colaborador, ["CRM"], status);
 
-        var resultado = await Handler.Handle(new ObterDadosTokenQuery(sessao.Id, "crm-web"), CancellationToken.None);
+        var resultado = await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None);
 
         var dados = resultado.Value;
         dados.Audiencia.Should().Be("CRM");
@@ -81,12 +87,12 @@ public sealed class ObterDadosTokenHandlerTests
 
     [Fact]
     public async Task Crm_ProdutoNaoLiberado_Proibido() =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Preparar(Cargo.Colaborador, ["TARSYSBOT"], produtoLicenca: "TARSYSBOT").Id, "crm-web"),
+        (await Handler.Handle(new EmitirTokenCommand(Preparar(Cargo.Colaborador, ["TARSYSBOT"], produtoLicenca: "TARSYSBOT").Id, "crm-web"),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
 
     [Fact]
     public async Task Crm_LicencaCanceladaOuInexistente_Proibido() =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Preparar(Cargo.Colaborador, ["CRM"], statusLicenca: null).Id, "crm-web"),
+        (await Handler.Handle(new EmitirTokenCommand(Preparar(Cargo.Colaborador, ["CRM"], statusLicenca: null).Id, "crm-web"),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
 
     [Theory]
@@ -95,7 +101,7 @@ public sealed class ObterDadosTokenHandlerTests
     [InlineData(Cargo.Colaborador, "conta-web")]
     [InlineData(Cargo.Colaborador, "cliente-desconhecido")]
     public async Task CargoNaoPermitidoNoCliente_Proibido(Cargo cargo, string cliente) =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Preparar(cargo, ["CRM"]).Id, cliente), CancellationToken.None))
+        (await Handler.Handle(new EmitirTokenCommand(Preparar(cargo, ["CRM"]).Id, cliente), CancellationToken.None))
             .Error!.Code.Should().Be(Error.Codigos.Proibido);
 
     [Fact]
@@ -103,7 +109,7 @@ public sealed class ObterDadosTokenHandlerTests
     {
         var sessao = Preparar(Cargo.Administrador, ["CRM"]);
 
-        var dados = (await Handler.Handle(new ObterDadosTokenQuery(sessao.Id, "conta-web"), CancellationToken.None)).Value;
+        var dados = (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "conta-web"), CancellationToken.None)).Value;
 
         dados.Audiencia.Should().Be("BACKOFFICE");
         dados.Unidades.Should().BeNull("Administrador vale para todas (\"*\")");
@@ -115,24 +121,68 @@ public sealed class ObterDadosTokenHandlerTests
     {
         var sessao = Preparar(Cargo.StaffTarsys, ["BACKOFFICE"]);
 
-        (await Handler.Handle(new ObterDadosTokenQuery(sessao.Id, "backoffice-web"), CancellationToken.None)).Value.Audiencia.Should().Be("BACKOFFICE");
-        (await Handler.Handle(new ObterDadosTokenQuery(sessao.Id, "crm-web"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "backoffice-web"), CancellationToken.None)).Value.Audiencia.Should().Be("BACKOFFICE");
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
     }
 
     [Fact]
     public async Task SessaoComEtapaPendente_NaoAutorizado() =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Preparar(Cargo.Colaborador, ["CRM"], etapa: EtapaLogin.TrocarSenha).Id, "crm-web"),
+        (await Handler.Handle(new EmitirTokenCommand(Preparar(Cargo.Colaborador, ["CRM"], etapa: EtapaLogin.TrocarSenha).Id, "crm-web"),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
 
     [Fact]
     public async Task SessaoInexistente_NaoAutorizado() =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Guid.CreateVersion7(), "crm-web"), CancellationToken.None))
+        (await Handler.Handle(new EmitirTokenCommand(Guid.CreateVersion7(), "crm-web"), CancellationToken.None))
             .Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
 
     [Fact]
     public async Task EmpresaDesativada_NaoAutorizado() =>
-        (await Handler.Handle(new ObterDadosTokenQuery(Preparar(Cargo.Colaborador, ["CRM"], empresaAtiva: false).Id, "crm-web"),
+        (await Handler.Handle(new EmitirTokenCommand(Preparar(Cargo.Colaborador, ["CRM"], empresaAtiva: false).Id, "crm-web"),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
+
+    [Theory]
+    [InlineData(Cargo.Colaborador, 120, true)]
+    [InlineData(Cargo.Colaborador, 121, false)]
+    [InlineData(Cargo.Administrador, 30, true)]
+    [InlineData(Cargo.Administrador, 31, false)]
+    public async Task Ocioso_PeloCargo(Cargo cargo, int minutosParado, bool aceita)
+    {
+        var sessao = Preparar(cargo, ["CRM"]);
+        _relogio.Advance(TimeSpan.FromMinutes(minutosParado));
+
+        var resultado = await Handler.Handle(new EmitirTokenCommand(sessao.Id, cargo == Cargo.Administrador ? "conta-web" : "crm-web"), CancellationToken.None);
+
+        resultado.IsSuccess.Should().Be(aceita);
+        if (!aceita)
+        {
+            resultado.Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
+        }
+    }
+
+    [Fact]
+    public async Task Maximo_MesmoRenovandoSemParar_CaiNoFimDoTurno()
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CRM"]);
+
+        for (var i = 0; i < 7; i++)
+        {
+            _relogio.Advance(TimeSpan.FromMinutes(100));
+            (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        }
+
+        sessao.UltimaAtividadeEm.Should().Be(_relogio.GetUtcNow(), "cada token conta como atividade");
+        _relogio.Advance(TimeSpan.FromMinutes(100));
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
+    }
+
+    [Fact]
+    public async Task Validades_DoRefreshEhOOciosoDoCargo()
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CRM"]);
+
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).Value.ValidadeRefreshToken
+            .Should().Be(TimeSpan.FromMinutes(120));
+    }
 
     [Fact]
     public async Task UnidadeDesativada_SaiDoToken()
@@ -140,6 +190,6 @@ public sealed class ObterDadosTokenHandlerTests
         var sessao = Preparar(Cargo.Colaborador, ["CRM"]);
         _gestao.UnidadesAtivasAsync(_empresaId, Arg.Any<CancellationToken>()).Returns([]);
 
-        (await Handler.Handle(new ObterDadosTokenQuery(sessao.Id, "crm-web"), CancellationToken.None)).Value.Unidades.Should().BeEmpty();
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).Value.Unidades.Should().BeEmpty();
     }
 }

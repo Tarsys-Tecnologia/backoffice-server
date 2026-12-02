@@ -6,10 +6,11 @@ using Tarsys.Backoffice.Domain.Identidade.Acessos;
 namespace Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 
 /// <summary>
-/// Confere se a sessão de login pode receber token do cliente e monta as claims do contrato (spec FR-018, FR-019;
-/// <c>docs/contratos/token.md</c>). Usado no authorize e em cada renovação.
+/// Confere se a sessão de login pode receber token do cliente e monta as claims do contrato (spec FR-018, FR-019, FR-023;
+/// <c>docs/contratos/token.md</c>). Usado no authorize e em cada troca de código e renovação: confere o ocioso e o máximo
+/// do cargo e conta como atividade (comando, para gravar a última atividade).
 /// </summary>
-public sealed record ObterDadosTokenQuery(Guid SessaoId, string ClienteId) : IQuery<DadosToken>;
+public sealed record EmitirTokenCommand(Guid SessaoId, string ClienteId) : ICommand<DadosToken>;
 
 /// <summary><see cref="Unidades"/> nulo = todas (<c>"*"</c>).</summary>
 public sealed record DadosToken(
@@ -23,12 +24,28 @@ public sealed record DadosToken(
     IReadOnlyList<string> Amr,
     string Audiencia,
     Guid SessaoId,
-    TimeSpan ValidadeAccessToken);
+    TimeSpan ValidadeAccessToken,
+    TimeSpan ValidadeRefreshToken = default);
 
 /// <summary>Chaves dos parâmetros <c>auth.*</c> (visão §7.5, seed da 001).</summary>
 public static class ParametrosAuth
 {
     public const string TokenAcessoMinutos = "auth.tokenAcesso.minutos";
+    public const string ColaboradorOciosoMinutos = "auth.sessao.colaborador.ociosoMinutos";
+    public const string ColaboradorMaximoHoras = "auth.sessao.colaborador.maximoHoras";
+    public const string PrivilegiadaOciosoMinutos = "auth.sessao.privilegiada.ociosoMinutos";
+    public const string PrivilegiadaMaximoHoras = "auth.sessao.privilegiada.maximoHoras";
+
+    /// <summary>Ocioso e máximo da sessão pelo cargo (visão §7.5): Administrador, Gerente e Staff usam a privilegiada.</summary>
+    public static async Task<(TimeSpan Ocioso, TimeSpan Maximo)> TemposAsync(IParametros parametros, Cargo cargo, Guid empresaId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(parametros);
+        var (ocioso, maximo) = cargo.Privilegiado()
+            ? (PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras)
+            : (ColaboradorOciosoMinutos, ColaboradorMaximoHoras);
+        return (TimeSpan.FromMinutes(await parametros.ObterAsync<int>(ocioso, empresaId, ct).ConfigureAwait(false)),
+            TimeSpan.FromHours(await parametros.ObterAsync<int>(maximo, empresaId, ct).ConfigureAwait(false)));
+    }
 }
 
 /// <summary>Clientes OIDC dos fronts e o que cada um exige (contracts/oidc.md).</summary>
@@ -49,24 +66,31 @@ public static class ClientesOidc
     };
 }
 
-public sealed class ObterDadosTokenHandler(
+public sealed class EmitirTokenHandler(
     ISessaoRepositorio sessoes,
     IAcessoRepositorio acessos,
     IGestaoConsulta gestao,
     IParametros parametros,
-    TimeProvider relogio) : IQueryHandler<ObterDadosTokenQuery, DadosToken>
+    TimeProvider relogio) : ICommandHandler<EmitirTokenCommand, DadosToken>
 {
-    public async Task<Result<DadosToken>> Handle(ObterDadosTokenQuery query, CancellationToken ct)
+    public async Task<Result<DadosToken>> Handle(EmitirTokenCommand query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var agora = relogio.GetUtcNow();
         var sessao = await sessoes.ObterSessaoAsync(query.SessaoId, ct).ConfigureAwait(false);
-        if (sessao is null || !sessao.Concluida || sessao.EncerradaEm is { } encerrada && encerrada <= relogio.GetUtcNow())
+        if (sessao is null || !sessao.Concluida || sessao.EncerradaEm is not null)
         {
             return SemSessao();
         }
 
         if (await acessos.ObterAsync(sessao.AcessoId, ct).ConfigureAwait(false) is not var (acesso, pessoa)
             || acesso.Situacao != SituacaoAcesso.Ativo)
+        {
+            return SemSessao();
+        }
+
+        var (ocioso, maximo) = await ParametrosAuth.TemposAsync(parametros, acesso.Cargo, acesso.EmpresaId, ct).ConfigureAwait(false);
+        if (!sessao.Ativa(agora, ocioso, maximo))
         {
             return SemSessao();
         }
@@ -104,8 +128,11 @@ public sealed class ObterDadosTokenHandler(
         }
 
         var minutos = await parametros.ObterAsync<int>(ParametrosAuth.TokenAcessoMinutos, acesso.EmpresaId, ct).ConfigureAwait(false);
+        sessao.RegistrarAtividade(agora);
+        // Refresh com validade deslizante = ocioso, sem passar do fim do turno (research R5).
+        var refresh = new[] { ocioso, sessao.IniciadaEm + maximo - agora }.Min();
         return Result<DadosToken>.Success(new DadosToken(acesso.Id, pessoa.Id, acesso.EmpresaId, pessoa.Nome, acesso.Usuario,
-            acesso.Cargo.ToString(), unidades, sessao.Amr.Split(' '), audiencia, sessao.Id, TimeSpan.FromMinutes(minutos)));
+            acesso.Cargo.ToString(), unidades, sessao.Amr.Split(' '), audiencia, sessao.Id, TimeSpan.FromMinutes(minutos), refresh));
     }
 
     private static Error SemSessao() => new(Error.Codigos.NaoAutorizado, "Sessão de login inexistente, incompleta ou encerrada.");

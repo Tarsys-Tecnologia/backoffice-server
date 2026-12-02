@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Seguranca;
@@ -134,6 +135,16 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
 
         var resultado = await dispatcher.Send(new TrocarSenhaCommand(sessaoId, request.SenhaAtual, request.NovaSenha ?? string.Empty), ct);
         return resultado.IsSuccess ? Ok(new EtapaResponse(resultado.Value.Etapa ?? "Concluido", null, null)) : this.ToHttp(resultado);
+    }
+
+    [HttpPost("sair")]
+    [ExigeCsrf]
+    public async Task<IActionResult> Sair(CancellationToken ct)
+    {
+        var resultado = await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext),
+            HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
+        await HttpContext.SignOutAsync(SessaoLoginCookie.Esquema);
+        return this.ToNoContent(resultado);
     }
 
     private IActionResult SemSessao() =>

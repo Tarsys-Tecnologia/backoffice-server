@@ -10,6 +10,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
 using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 using Tarsys.Backoffice.Domain.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -18,7 +19,7 @@ namespace Tarsys.Backoffice.Api.Controllers.Identidade;
 
 /// <summary>
 /// Endpoints OIDC em passthrough (ADR-0003, research R3): o OpenIddict valida o protocolo; aqui só se decide quem recebe
-/// token, pelas regras do caso de uso <see cref="ObterDadosTokenQuery"/>.
+/// token, pelas regras do caso de uso <see cref="EmitirTokenCommand"/>.
 /// </summary>
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class OidcController(IDispatcher dispatcher, IConfiguration configuracao) : ControllerBase
@@ -31,7 +32,7 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
                      ?? throw new InvalidOperationException("Pedido OIDC ausente.");
         var sessaoId = await SessaoLoginCookie.SessaoIdAsync(HttpContext);
         var dados = sessaoId is { } id
-            ? await dispatcher.Query(new ObterDadosTokenQuery(id, pedido.ClientId ?? string.Empty), ct)
+            ? await dispatcher.Send(new EmitirTokenCommand(id, pedido.ClientId ?? string.Empty), ct)
             : null;
         if (dados is not { IsSuccess: true })
         {
@@ -66,10 +67,23 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         }
 
         // A cada troca de código e renovação as regras são conferidas de novo (acesso, produto, licença; ocioso e máximo na US5).
-        var dados = await dispatcher.Query(new ObterDadosTokenQuery(sessaoId, pedido.ClientId ?? string.Empty), ct);
+        var dados = await dispatcher.Send(new EmitirTokenCommand(sessaoId, pedido.ClientId ?? string.Empty), ct);
         return dados.IsSuccess
             ? SignIn(Principal(dados.Value, autenticado.Principal!.GetScopes()), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)
             : Recusar(Errors.InvalidGrant, dados.Error!.Message);
+    }
+
+    [HttpGet("~/connect/logout")]
+    [HttpPost("~/connect/logout")]
+    public async Task<IActionResult> Sair(CancellationToken ct)
+    {
+        // Encerra a sessão de login: todos os produtos abertos nela deixam de renovar (spec FR-021).
+        await dispatcher.Send(new EncerrarSessaoCommand(await SessaoLoginCookie.SessaoIdAsync(HttpContext),
+            HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
+        await HttpContext.SignOutAsync(SessaoLoginCookie.Esquema);
+        // Sem post_logout_redirect_uri, volta para o front de login; com um não cadastrado, o OpenIddict recusa antes (invalid_request).
+        var front = configuracao["Login:UrlFront"] ?? "/";
+        return SignOut(new AuthenticationProperties { RedirectUri = front }, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
     private RedirectResult ParaOFrontDeLogin()
@@ -118,6 +132,10 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         identidade.SetScopes(escopos);
         identidade.SetAudiences(dados.Audiencia);
         identidade.SetAccessTokenLifetime(dados.ValidadeAccessToken);
+        if (dados.ValidadeRefreshToken > TimeSpan.Zero)
+        {
+            identidade.SetRefreshTokenLifetime(dados.ValidadeRefreshToken);
+        }
         identidade.SetDestinations(claim => claim.Type switch
         {
             SessaoLoginCookie.ClaimSessao => [],

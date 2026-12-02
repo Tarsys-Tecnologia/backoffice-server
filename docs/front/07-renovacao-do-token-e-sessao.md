@@ -115,4 +115,4 @@ Os valores mudam por empresa (só o staff altera). O front **nunca fixa esses n�
 
 ## Situação
 
-Definido (Lucas, 26/11). Trava entre abas e janela de 60 s: **[Proposta]** para o front.
+Definido (Lucas, 26/11) e **implementado na 003** (fase 7): a cada renovação o Backoffice confere o ocioso (desde a última renovação) e o máximo (desde o início da sessão) do cargo, pelos parâmetros da empresa; recusa vem como `invalid_grant` e o front volta ao login. Cada renovação (e cada authorize) conta como atividade. O refresh tem validade igual ao ocioso e nunca passa do fim do turno. A sessão em `login.tarsys.com.br` segue os mesmos tempos (`GET /sessao` responde `autenticado: false` depois deles). Trava entre abas e janela de 60 s: **[Proposta]** para o front.

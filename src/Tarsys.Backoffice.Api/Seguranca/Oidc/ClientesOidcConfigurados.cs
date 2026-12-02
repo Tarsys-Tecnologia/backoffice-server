@@ -55,7 +55,12 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
         }
     }
 
-    public void Dispose() => _parada.Dispose();
+    /// <summary>
+    /// Como o <see cref="BackgroundService"/>: só cancela, sem descartar a fonte. O host pode chamar
+    /// <see cref="StopAsync"/> depois do descarte (o <c>WebApplicationFactory</c> faz isso), e uma fonte descartada
+    /// lançaria <see cref="ObjectDisposedException"/>. Sem timer, a fonte não segura recurso nenhum.
+    /// </summary>
+    public void Dispose() => _parada.Cancel();
 
     private async Task TentarDeNovoAsync(CancellationToken ct)
     {

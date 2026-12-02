@@ -59,11 +59,11 @@ GET https://login.tarsys.com.br/connect/logout?id_token_hint=eyJhbGciOi...
   &post_logout_redirect_uri=https%3A%2F%2Fcrm.tarsys.com.br%2F&client_id=crm-web
 ```
 
-### `POST https://login.tarsys.com.br/api/v1/autenticacao/sair` **[Definido o endpoint; corpo Spec 003]**
+### `POST https://login.tarsys.com.br/api/v1/autenticacao/sair` **[Definido na 003]**
 
-Headers: `X-CSRF-TOKEN`; `credentials: "include"`. Corpo vazio. Resposta **204**; apaga o cookie `tarsys.sessao` (`Set-Cookie` com data passada) e revoga os refresh tokens daquela sessão.
+Headers: `X-CSRF-TOKEN`; `credentials: "include"`. Corpo vazio. Resposta **204** (também sem sessão: é idempotente); apaga o cookie `tarsys.sessao` e encerra a sessão de login, e com ela a renovação de **todos os produtos** abertos nela. Uso: o botão **Entrar com outro usuário** do front de login (fluxo 03).
 
-### `POST https://login.tarsys.com.br/connect/revoke` (opcional) **[Proposta]**
+### `POST https://login.tarsys.com.br/connect/revoke` (opcional) **[Definido na 003]**
 
 Antes do redirecionamento, o front pode revogar o refresh token explicitamente: `token=<refresh_token>&token_type_hint=refresh_token&client_id=crm-web` (form-urlencoded). Resposta 200 sempre.
 
@@ -71,7 +71,7 @@ Antes do redirecionamento, o front pode revogar o refresh token explicitamente: 
 
 | Caso | Tela |
 |---|---|
-| `post_logout_redirect_uri` não cadastrada | O Backoffice mostra a própria página "Você saiu" sem voltar ao produto (erro de configuração do front) |
+| `post_logout_redirect_uri` não cadastrada | **400** `invalid_request` do servidor OIDC, sem redirecionar (erro de configuração do front). Sem `post_logout_redirect_uri`, o Backoffice volta para o front de login (`/entrar`) |
 | Rede | Estado `saiu` mesmo assim (os tokens já foram apagados) |
 
 ## Sessão e tempos
@@ -80,4 +80,4 @@ Nenhum tempo. Sair de um produto tira a pessoa de **todos os produtos abertos na
 
 ## Situação
 
-Desenho definido. Corpo do `POST /sair`, uso do `/connect/revoke` e página "Você saiu": **[Spec 003]**.
+**Definido e implementado na 003** (fase 7): `/connect/logout` (encerra a sessão de login e volta para o `post_logout_redirect_uri` com o `state`), `POST /sair` sem corpo e idempotente, `/connect/revoke` do refresh. Os access tokens já emitidos valem até vencer (no máximo `auth.tokenAcesso.minutos`); a renovação deles falha na hora.

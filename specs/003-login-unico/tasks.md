@@ -179,15 +179,21 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ### Testes ⚠️
 
-- [ ] T055 [P] [US5] Unitário: `SessaoLogin` — expira por ocioso e por máximo conforme o cargo (colaborador × privilegiada) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoLoginTests.cs` (data-model.md `SessaoLogin.IniciadaEm`, `SessaoLogin.UltimaAtividadeEm`)
-- [ ] T056 [P] [US5] Integração: ocioso esgotado → `invalid_grant`; máximo esgotado com renovações contínuas → `invalid_grant`; sobrescrita do parâmetro por empresa vale no login seguinte em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/SessaoTests.cs` — US5-1, US5-2, US5-5, SC-004
-- [ ] T057 [P] [US5] Integração: logout pelo CRM → renovação do Bot da mesma sessão recusada e `GET /sessao` sem sessão; troca e redefinição de senha derrubam as outras sessões do acesso; `/connect/revoke` do refresh token impede a renovação — US5-3, US5-4, SC-005, FR-021
+- [X] T055 [P] [US5] Unitário: `SessaoLogin` — expira por ocioso e por máximo conforme o cargo (colaborador × privilegiada) com `FakeTimeProvider` em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoLoginTests.cs` (data-model.md `SessaoLogin.IniciadaEm`, `SessaoLogin.UltimaAtividadeEm`)
+  > Domínio coberto na fase 2 (`SessoesTests.cs`). Por cargo, em `EmitirTokenHandlerTests.cs` (antigo `ObterDadosTokenHandlerTests`): colaborador 120 min, privilegiada 30 min, máximo de 12 h com renovações seguidas, validade do refresh. Evidência red: CS0246 `EmitirTokenHandler`.
+- [X] T056 [P] [US5] Integração: ocioso esgotado → `invalid_grant`; máximo esgotado com renovações contínuas → `invalid_grant`; sobrescrita do parâmetro por empresa vale no login seguinte em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/SessaoTests.cs` — US5-1, US5-2, US5-5, SC-004
+  > Em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/SessaoTests.cs`, com `RelogioDeTeste` (um `TimeProvider` próprio, sem pacote). Evidência red: as 4 renovações que deviam ser recusadas passavam (`Expected 400, but found 200`). Verde depois.
+- [X] T057 [P] [US5] Integração: logout pelo CRM → renovação do Bot da mesma sessão recusada e `GET /sessao` sem sessão; troca e redefinição de senha derrubam as outras sessões do acesso; `/connect/revoke` do refresh token impede a renovação — US5-3, US5-4, SC-005, FR-021
+  > Em `SairTests.cs`. Evidência red: `/connect/logout` e `POST /sair` → 404. O revoke já passava (endpoint nativo do OpenIddict). A troca e a redefinição de senha derrubando as outras sessões estão nos testes da fase 5 e da fase 9.
 
 ### Implementação
 
-- [ ] T058 [US5] Ocioso e máximo no `RenovarToken` e no authorize com sessão existente; validade do refresh e do access token por principal pelos parâmetros `auth.*` (empresa → sistema) em `src/Tarsys.Backoffice.Application/Identidade/Features/Oidc/` — research R5, spec FR-023
-- [ ] T059 [US5] `EncerrarSessao` (logout passthrough e `POST /sair`): encerra a `SessaoLogin` e revoga as autorizações com o mesmo `sessao_id`; endpoint `revoke` — spec FR-021
-- [ ] T060 [US5] `docs/front/07-renovacao-do-token-e-sessao.md` e `08-sair.md` fechados; `docs/contratos/token.md` com a regra de renovar só com atividade e o `amr`
+- [X] T058 [US5] Ocioso e máximo no `RenovarToken` e no authorize com sessão existente; validade do refresh e do access token por principal pelos parâmetros `auth.*` (empresa → sistema) em `src/Tarsys.Backoffice.Application/Identidade/Features/Oidc/` — research R5, spec FR-023
+  > `ObterDadosTokenQuery` virou `EmitirTokenCommand` (comando: grava a última atividade). Confere ocioso e máximo do cargo (`ParametrosAuth.TemposAsync`, empresa → sistema), conta cada token como atividade e define a validade do refresh = ocioso, sem passar do fim do turno. O `GET /sessao` segue os mesmos tempos.
+- [X] T059 [US5] `EncerrarSessao` (logout passthrough e `POST /sair`): encerra a `SessaoLogin` e revoga as autorizações com o mesmo `sessao_id`; endpoint `revoke` — spec FR-021
+  > Encerrar a sessão de login basta: cada troca e renovação confere a sessão, então nenhum produto aberto nela renova mais (não precisa guardar o `sessao_id` nas autorizações do OpenIddict). Logout sem `post_logout_redirect_uri` volta para o front de login. Limpeza diária (`LimpezaOidc`, parte adiada da T020) com teste em `LimpezaOidcTests`: tira os tokens usados e revogados, mantém o refresh válido (red: CS0234 antes da classe).
+- [X] T060 [US5] `docs/front/07-renovacao-do-token-e-sessao.md` e `08-sair.md` fechados; `docs/contratos/token.md` com a regra de renovar só com atividade e o `amr`
+  > Fluxos 07 e 08 fechados; `docs/contratos/token.md` com a regra de renovação definida.
 
 ---
 

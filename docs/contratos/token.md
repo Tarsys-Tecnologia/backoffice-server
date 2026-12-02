@@ -80,7 +80,7 @@ Nomes dos escopos dos produtos (`crm`, `bot`) e uso de `offline_access` para o r
 
 ## Regras para os fronts
 
-- Renovar o token **só quando houve ação da pessoa** (clique, digitação, navegação) desde a última renovação. Renovar em segundo plano anula o tempo ocioso da sessão. **[Proposta]**
+- Renovar o token **só quando houve ação da pessoa** (clique, digitação, navegação) desde a última renovação. Renovar em segundo plano anula o tempo ocioso da sessão. **[Definido na 003]** Cada renovação conta como atividade; passado o ocioso ou o máximo do cargo, a renovação devolve `invalid_grant`.
 - Sair = chamar `/connect/logout`. Isso encerra a sessão em `login.tarsys.com.br` e revoga os refresh tokens de todos os produtos abertos nela.
 - Recusa no authorize (produto não liberado ou licença cancelada) volta como `error=access_denied` (erro OAuth, não ProblemDetails). O front mostra a mensagem.
 
