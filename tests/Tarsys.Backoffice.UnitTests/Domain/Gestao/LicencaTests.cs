@@ -31,6 +31,20 @@ public sealed class LicencaTests
     }
 
     [Fact]
+    public void RegistrarEEditar_DatasComFuso_GuardaEmUtcNoMesmoInstante()
+    {
+        var inicio = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(-3));
+
+        var licenca = Licenca.Registrar(Guid.CreateVersion7(), _crm, "X", StatusLicenca.Trial, inicio, inicio.AddDays(1), _agora).Value;
+        licenca.Editar("X", inicio.AddDays(2), _agora);
+
+        licenca.ValidaDe.Offset.Should().Be(TimeSpan.Zero);
+        licenca.ValidaDe.Should().Be(inicio);
+        licenca.ValidaAte!.Value.Offset.Should().Be(TimeSpan.Zero);
+        licenca.ValidaAte.Should().Be(inicio.AddDays(2));
+    }
+
+    [Fact]
     public void Registrar_ProdutoNaoLicenciavel_RegraNegocio()
     {
         var resultado = Licenca.Registrar(Guid.CreateVersion7(), _backoffice, "X", StatusLicenca.Trial, _agora, null, _agora);

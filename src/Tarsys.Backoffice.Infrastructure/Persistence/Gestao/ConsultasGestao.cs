@@ -52,8 +52,19 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
             .Where(e => e.Id == id)
             .Select(e => new
             {
-                e.Id, e.Codigo, e.Nome, e.NomeFantasia, e.Documento, e.ContatoNome, e.ContatoEmail, e.ContatoTelefone,
-                e.FusoHorario, e.Segmento, e.Status, e.CriadaEm, e.Versao,
+                e.Id,
+                e.Codigo,
+                e.Nome,
+                e.NomeFantasia,
+                e.Documento,
+                e.ContatoNome,
+                e.ContatoEmail,
+                e.ContatoTelefone,
+                e.FusoHorario,
+                e.Segmento,
+                e.Status,
+                e.CriadaEm,
+                e.Versao,
                 Unidades = e.Unidades.OrderBy(u => u.CriadaEm).ThenBy(u => u.Nome)
                     .Select(u => new UnidadeDto(u.Id, u.Nome, u.Ativa)).ToList(),
             })

@@ -1,8 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Features.Licencas;
+using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 

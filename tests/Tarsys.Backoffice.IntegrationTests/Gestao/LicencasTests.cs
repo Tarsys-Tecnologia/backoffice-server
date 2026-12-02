@@ -65,6 +65,26 @@ public sealed class LicencasTests(BackofficeFactory factory)
     }
 
     [Fact]
+    public async Task Registrar_DatasComFusoDoBrasil_201EGuardaOMesmoInstanteEmUtc()
+    {
+        var empresa = await NovaEmpresaAsync();
+        var inicio = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(-3));
+
+        var resposta = await _cliente.PostAsJsonAsync($"/api/v1/empresas/{empresa}/licencas",
+            new { produto = "CRM", plano = "Piloto", status = "Trial", validaDe = inicio, validaAte = inicio.AddDays(61) }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.Created);
+        using var json = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(Ct));
+        var id = json.RootElement.GetProperty("id").GetGuid();
+        (await factory.ConsultarAsync<DateTime>($"select \"ValidaDe\" at time zone 'UTC' from gestao.\"Licenca\" where \"Id\" = '{id}'"))
+            .Should().Be(new DateTime(2026, 12, 1, 3, 0, 0));
+
+        var versao = await VersaoAsync(id);
+        (await _cliente.PutAsJsonAsync($"/api/v1/licencas/{id}", new { plano = "Piloto", validaAte = inicio.AddDays(90), versao }, Ct))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task Registrar_SegundaVigenteNoMesmoProduto_409ConflitoEDepoisDeCancelarAceita()
     {
         var empresa = await NovaEmpresaAsync();

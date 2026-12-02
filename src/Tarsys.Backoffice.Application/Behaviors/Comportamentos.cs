@@ -53,8 +53,10 @@ public sealed class ValidacaoComportamento<TRequest, TResult>(IEnumerable<IValid
         return Error.Validacao(campos);
     }
 
+    /// <summary>Nome do campo como o front vê no JSON: camelCase em cada parte (<c>Contato.Email</c> → <c>contato.email</c>).</summary>
     private static string NomeDoCampo(string propriedade) =>
-        string.IsNullOrEmpty(propriedade) ? propriedade : char.ToLowerInvariant(propriedade[0]) + propriedade[1..];
+        string.Join('.', propriedade.Split('.').Select(parte =>
+            string.IsNullOrEmpty(parte) ? parte : char.ToLowerInvariant(parte[0]) + parte[1..]));
 }
 
 /// <summary>Só para commands: abre a transação, confirma no sucesso e desfaz na falha ou exceção.</summary>

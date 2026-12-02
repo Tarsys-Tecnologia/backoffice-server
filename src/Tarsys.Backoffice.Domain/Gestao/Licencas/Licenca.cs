@@ -45,6 +45,7 @@ public sealed class Licenca : Entity
     public string Produto { get; private set; } = string.Empty;
     public string Plano { get; private set; } = string.Empty;
     public StatusLicenca Status { get; private set; }
+    /// <summary>Sempre em UTC (o front manda com o fuso; o Postgres guarda <c>timestamptz</c> só com offset 0).</summary>
     public DateTimeOffset ValidaDe { get; private set; }
     public DateTimeOffset? ValidaAte { get; private set; }
     public DateTimeOffset CriadaEm { get; private set; }
@@ -79,8 +80,8 @@ public sealed class Licenca : Entity
             Produto = produto.Codigo,
             Plano = plano.Trim(),
             Status = status,
-            ValidaDe = validaDe,
-            ValidaAte = validaAte,
+            ValidaDe = validaDe.ToUniversalTime(),
+            ValidaAte = validaAte?.ToUniversalTime(),
             CriadaEm = agora,
             AlteradaEm = agora,
         });
@@ -100,7 +101,7 @@ public sealed class Licenca : Entity
             return erro;
         }
 
-        (Plano, ValidaAte, AlteradaEm) = (plano.Trim(), validaAte, agora);
+        (Plano, ValidaAte, AlteradaEm) = (plano.Trim(), validaAte?.ToUniversalTime(), agora);
         return Result<Unit>.Success(Unit.Value);
     }
 

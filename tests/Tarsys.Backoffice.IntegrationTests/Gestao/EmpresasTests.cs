@@ -106,6 +106,23 @@ public sealed class EmpresasTests(BackofficeFactory factory)
     }
 
     [Fact]
+    public async Task Criar_Invalido_ErrorsComNomesDeCampoEmCamelCaseInclusiveAninhados()
+    {
+        var resposta = await ClienteStaff(factory).PostAsJsonAsync("/api/v1/empresas", new
+        {
+            codigo = CodigoNovo(),
+            nome = "X",
+            contato = new { email = "nao-email" },
+            fusoHorario = "Hora/Errada",
+            unidades = new[] { new { nome = "" } },
+        }, TestContext.Current.CancellationToken);
+
+        using var json = await JsonAsync(resposta);
+        json.RootElement.GetProperty("errors").EnumerateObject().Select(c => c.Name)
+            .Should().BeEquivalentTo(["contato.email", "fusoHorario", "unidades[0]"]);
+    }
+
+    [Fact]
     public async Task Seed_TemOsTresProdutosEAEmpresaTarsysComAMatriz()
     {
         (await factory.ConsultarAsync<string>("select string_agg(\"Codigo\", ',' order by \"Codigo\") from gestao.\"ProdutoTarsys\""))
