@@ -33,6 +33,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public const string EmissorTeste = "https://login.teste/";
 
+    public const string UrlFrontLogin = "https://login.teste/entrar";
+
     public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
 
     public Mailpit Mailpit { get; } = new();
@@ -73,6 +75,27 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Staff:ChaveProvisoria", ChaveStaffTeste);
         builder.UseSetting("Cors:Origens:0", OrigemFrontTeste);
         builder.UseSetting("Oidc:Emissor", EmissorTeste);
+        builder.UseSetting("Login:UrlFront", UrlFrontLogin);
+        builder.UseSetting("Oidc:Clientes:crm-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:crm-web:RedirectUris:0", "https://crm.teste/callback");
+        builder.UseSetting("Oidc:Clientes:crm-web:PostLogoutRedirectUris:0", "https://crm.teste/");
+        builder.UseSetting("Oidc:Clientes:crm-web:Origens:0", "https://crm.teste");
+        builder.UseSetting("Oidc:Clientes:crm-web:Escopos:0", "crm");
+        builder.UseSetting("Oidc:Clientes:bot-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:bot-web:RedirectUris:0", "https://bot.teste/callback");
+        builder.UseSetting("Oidc:Clientes:bot-web:PostLogoutRedirectUris:0", "https://bot.teste/");
+        builder.UseSetting("Oidc:Clientes:bot-web:Origens:0", "https://bot.teste");
+        builder.UseSetting("Oidc:Clientes:bot-web:Escopos:0", "bot");
+        builder.UseSetting("Oidc:Clientes:backoffice-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:backoffice-web:RedirectUris:0", "https://painel.teste/callback");
+        builder.UseSetting("Oidc:Clientes:backoffice-web:PostLogoutRedirectUris:0", "https://painel.teste/");
+        builder.UseSetting("Oidc:Clientes:backoffice-web:Origens:0", "https://painel.teste");
+        builder.UseSetting("Oidc:Clientes:backoffice-web:Escopos:0", "backoffice");
+        builder.UseSetting("Oidc:Clientes:conta-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:conta-web:RedirectUris:0", "https://conta.teste/callback");
+        builder.UseSetting("Oidc:Clientes:conta-web:PostLogoutRedirectUris:0", "https://conta.teste/");
+        builder.UseSetting("Oidc:Clientes:conta-web:Origens:0", "https://conta.teste");
+        builder.UseSetting("Oidc:Clientes:conta-web:Escopos:0", "backoffice.acessos");
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");

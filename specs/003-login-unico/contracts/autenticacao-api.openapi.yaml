@@ -168,6 +168,7 @@ components:
         nome: { type: [string, "null"] }
         usuario: { type: [string, "null"] }
         codigoEmpresa: { type: [string, "null"] }
+        emailMascarado: { type: [string, "null"], description: "Só na etapa CodigoEmail, ex.: j•••@exemplo.com.br" }
         csrf: { type: string }
     TokenLink:
       type: object

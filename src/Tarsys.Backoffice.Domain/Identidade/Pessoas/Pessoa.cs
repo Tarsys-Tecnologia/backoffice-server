@@ -100,6 +100,13 @@ public sealed class Pessoa : Entity
         (HashSenha, SenhaProvisoriaAte) = (hash, null);
     }
 
+    /// <summary>Troca o hash pelo formato novo do mesmo algoritmo (rehash), sem mexer na senha provisória.</summary>
+    public void AtualizarHash(string hash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hash);
+        HashSenha = hash;
+    }
+
     public void DefinirSenhaProvisoria(string hash, DateTimeOffset validaAte)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hash);

@@ -51,6 +51,8 @@ public static class ServidorOidc
                 o.RegisterScopes(OpenIddictConstants.Scopes.OpenId, OpenIddictConstants.Scopes.OfflineAccess,
                     EscoposOidc.Crm, EscoposOidc.Bot, EscoposOidc.Backoffice, EscoposOidc.BackofficeAcessos, EscoposOidc.BackofficeConfiguracao);
                 o.DisableAccessTokenEncryption();
+                // Refresh rotativo de uso único: reuso de um já usado revoga a família (FR-020); sem a tolerância padrão de 30 s.
+                o.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
 
                 if (assinatura.Count > 0)
                 {

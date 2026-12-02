@@ -48,7 +48,7 @@ sequenceDiagram
 
 1. Sem token guardado (ou com refresh que falhou), o front gera `code_verifier`, `code_challenge`, `state` e `nonce` ([00 §7](00-referencia-comum.md#7-oidc-nos-fronts-dos-produtos)) e guarda `verifier`, `state`, `nonce` e a URL atual (para voltar a ela) em `sessionStorage`.
 2. Redireciona o navegador para `/connect/authorize` (abaixo).
-3. Sem sessão em `login.tarsys.com.br`, o Backoffice manda para o front de login em `/entrar?retorno=<url do authorize, codificada>` **[Proposta]**. O front de login faz os fluxos 02, 03 e 05 e, no fim, navega para o `retorno`.
+3. Sem sessão em `login.tarsys.com.br` (ou com sessão sem a etapa concluída), o Backoffice responde **302** para o front de login em `/entrar?retorno=<url do authorize, codificada>` **[Definido na 003]**. O endereço do front é configuração do ambiente (`Login:UrlFront`; em produção `https://login.tarsys.com.br/entrar`). O `retorno` é sempre um caminho relativo que começa com `/connect/authorize?`, montado pelo Backoffice; o front só navega para ele se começar assim. O front de login faz os fluxos 02, 03 e 05 e, no fim, navega para o `retorno`.
 4. Com sessão, o Backoffice confere se o acesso tem o produto liberado e se a licença do produto não está `Cancelada`, e volta para `redirect_uri` com `code` e `state`. Quem já entrou no CRM e abre o Bot passa direto por aqui, sem tela. **[Definido]**
 5. Na rota `/callback`, o front confere que `state` é igual ao guardado. Se não for, descarta e volta ao passo 1.
 6. Troca o código no `/connect/token` (abaixo), confere que o `nonce` do `id_token` é o guardado, guarda os tokens ([00 §7](00-referencia-comum.md#7-oidc-nos-fronts-dos-produtos)), apaga `verifier`, `state` e `nonce`, e volta para a URL guardada no passo 1.
@@ -69,7 +69,7 @@ Redirecionamento do navegador (não é `fetch`).
 | `code_challenge_method` | sim | `S256` (o `plain` é recusado) |
 | `state` | sim | Aleatório, 32 bytes em base64url |
 | `nonce` | sim | Aleatório, 32 bytes em base64url |
-| `prompt` | não | `none`: tenta entrar sem tela; se não houver sessão, volta `error=login_required` **[Proposta]** |
+| `prompt` | não | `none`: tenta entrar sem tela; se não houver sessão, volta `error=login_required` no `redirect_uri` **[Definido na 003]** |
 
 ```
 GET https://login.tarsys.com.br/connect/authorize?client_id=crm-web&response_type=code
@@ -82,7 +82,7 @@ Resposta (redirecionamento para `redirect_uri`):
 
 | Caso | Query string |
 |---|---|
-| Sucesso | `?code=<código, uso único, vale 5 min [Proposta]>&state=<o enviado>` |
+| Sucesso | `?code=<código, uso único, vale 5 min>&state=<o enviado>` |
 | Recusa | `?error=access_denied&error_description=<texto>&state=<o enviado>` |
 | `prompt=none` sem sessão | `?error=login_required&state=...` |
 
@@ -150,9 +150,9 @@ Resposta 200 (`application/json`):
 | Item | Valor |
 |---|---|
 | Access token | `auth.tokenAcesso.minutos` = 10 min (use `expires_in`) |
-| Código de autorização | 5 min, uso único **[Proposta]** |
+| Código de autorização | 5 min, uso único |
 | Sessão em `login.tarsys.com.br` | Ocioso e máximo do cargo (fluxo 07) |
 
 ## Situação
 
-Desenho definido (ADR-0003). Rota `/entrar`, suporte a `prompt=none`, validade do código e o caso da empresa desativada: **[Spec 003]**.
+**Definido e implementado na 003** (fase 3): authorize com PKCE `S256` (o `plain` é recusado), rota `/entrar?retorno=`, `prompt=none`, código de 5 min, `access_denied` por produto, licença ou cargo, e refresh rotativo de uso único (reusar um refresh já usado derruba a sessão daquele produto: o front volta ao login). **Empresa desativada:** quem tem sessão volta para o front de login, e o `entrar` responde `CREDENCIAIS_INVALIDAS`. Ocioso e máximo por cargo: fase 7 da 003 (fluxo 07).

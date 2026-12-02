@@ -1,0 +1,112 @@
+using FluentValidation;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Identidade.Acessos;
+using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+
+namespace Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
+
+/// <summary>Código da empresa + usuário + senha (spec FR-006, FR-007; contrato autenticacao-api).</summary>
+public sealed record EntrarCommand(string CodigoEmpresa, string Usuario, string Senha, string? Ip, string? Navegador)
+    : ICommand<ResultadoEntrar>;
+
+/// <summary>
+/// Resultado do login. A recusa é um sucesso do caso de uso com <see cref="Recusado"/> = <c>true</c>, para a transação
+/// gravar o registro de autenticação; a API responde <c>CREDENCIAIS_INVALIDAS</c>.
+/// </summary>
+/// <remarks><see cref="Etapa"/>: <c>CodigoEmail</c>, <c>TrocarSenha</c> ou nulo (concluído); texto, para a API não depender do domínio.</remarks>
+public sealed record ResultadoEntrar(bool Recusado, Guid? SessaoId, string? Etapa)
+{
+    public static readonly ResultadoEntrar Recusa = new(true, null, null);
+}
+
+public sealed class EntrarValidator : AbstractValidator<EntrarCommand>
+{
+    public EntrarValidator()
+    {
+        RuleFor(x => x.CodigoEmpresa).NotEmpty().Must(c => c is not null && System.Text.RegularExpressions.Regex.IsMatch(c.Trim(), "^[A-Za-z0-9]{3,20}$"))
+            .WithMessage("O código da empresa tem de 3 a 20 letras e dígitos.");
+        RuleFor(x => x.Usuario).NotEmpty().Must(u => u is not null && System.Text.RegularExpressions.Regex.IsMatch(u.Trim(), "^[A-Za-z0-9._-]{3,30}$"))
+            .WithMessage("O usuário tem de 3 a 30 letras, dígitos, ponto, hífen ou sublinhado.");
+        RuleFor(x => x.Senha).NotEmpty().MaximumLength(128);
+    }
+}
+
+public sealed class EntrarHandler(
+    IGestaoConsulta gestao,
+    IAcessoRepositorio acessos,
+    ISessaoRepositorio sessoes,
+    IHashSenha hash,
+    ICorrelacao correlacao,
+    TimeProvider relogio) : ICommandHandler<EntrarCommand, ResultadoEntrar>
+{
+    // Hash de uma senha aleatória: conferido quando o acesso não existe, para o tempo de resposta não denunciar o motivo (FR-007).
+    private static string? _hashFicticio;
+
+    public async Task<Result<ResultadoEntrar>> Handle(EntrarCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var agora = relogio.GetUtcNow();
+        var empresa = await gestao.ObterEmpresaPorCodigoAsync(command.CodigoEmpresa, ct).ConfigureAwait(false);
+        if (empresa is null || !empresa.Ativa)
+        {
+            return Recusar(command, empresa is null ? "EmpresaInexistente" : "EmpresaDesativada", empresa?.Id, null, agora);
+        }
+
+        var usuario = Usuario.Criar(command.Usuario);
+        var encontrado = usuario.IsSuccess
+            ? await acessos.ObterPorUsuarioAsync(empresa.Id, usuario.Value.Valor, ct).ConfigureAwait(false)
+            : null;
+        if (encontrado is not var (acesso, pessoa) || pessoa.HashSenha is null)
+        {
+            return Recusar(command, encontrado is null ? "UsuarioInexistente" : "SemSenha", empresa.Id, encontrado?.Acesso.Id, agora);
+        }
+
+        var (confere, novoHash) = hash.Conferir(pessoa.HashSenha, command.Senha);
+        if (!confere)
+        {
+            return Registrar(command, EventoAutenticacao.LoginFalha, "SenhaErrada", empresa.Id, acesso.Id, agora);
+        }
+
+        var motivo = acesso.Situacao switch
+        {
+            SituacaoAcesso.Desativado => "AcessoDesativado",
+            SituacaoAcesso.Pendente when !pessoa.PrecisaTrocarSenha => "AcessoPendente",
+            _ when pessoa.SenhaProvisoriaVencida(agora) => "SenhaProvisoriaVencida",
+            _ => null,
+        };
+        if (motivo is not null)
+        {
+            return Registrar(command, EventoAutenticacao.LoginFalha, motivo, empresa.Id, acesso.Id, agora);
+        }
+
+        if (novoHash is not null)
+        {
+            pessoa.AtualizarHash(novoHash);
+        }
+
+        EtapaLogin? etapa = pessoa.ExigeCodigo(acesso.Cargo) ? EtapaLogin.CodigoEmail
+            : pessoa.PrecisaTrocarSenha ? EtapaLogin.TrocarSenha
+            : null;
+        var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, command.Ip, command.Navegador, agora);
+        sessoes.Adicionar(sessao);
+        sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.LoginSucesso, etapa?.ToString(), empresa.Id, acesso.Id,
+            command.Ip, command.Navegador, correlacao.Id, agora));
+        return Result<ResultadoEntrar>.Success(new ResultadoEntrar(false, sessao.Id, etapa?.ToString()));
+    }
+
+    private Result<ResultadoEntrar> Recusar(EntrarCommand command, string motivo, Guid? empresaId, Guid? acessoId, DateTimeOffset agora)
+    {
+        _hashFicticio ??= hash.Gerar(Guid.NewGuid().ToString("N"));
+        hash.Conferir(_hashFicticio, command.Senha);
+        return Registrar(command, EventoAutenticacao.LoginFalha, motivo, empresaId, acessoId, agora);
+    }
+
+    private Result<ResultadoEntrar> Registrar(EntrarCommand command, EventoAutenticacao evento, string motivo, Guid? empresaId,
+        Guid? acessoId, DateTimeOffset agora)
+    {
+        sessoes.Registrar(RegistroAutenticacao.Registrar(evento, motivo, empresaId, acessoId, command.Ip, command.Navegador, correlacao.Id, agora));
+        return Result<ResultadoEntrar>.Success(ResultadoEntrar.Recusa);
+    }
+}

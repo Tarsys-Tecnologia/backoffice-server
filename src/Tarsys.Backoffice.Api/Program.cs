@@ -60,16 +60,12 @@ builder.Services.AddScoped<ICorrelacao, CorrelacaoDoRequest>();
 // Acesso do staff (spec 002, research R7/R8): chave provisória até a 003; política Staff exige o cargo.
 builder.Services.Configure<StaffOpcoes>(builder.Configuration.GetSection("Staff"));
 builder.Services.Configure<CorsOpcoes>(builder.Configuration.GetSection("Cors"));
-// CORS só para as origens configuradas (research R10 da 002); lista vazia = nenhuma origem liberada.
-var origensCors = builder.Configuration.GetSection("Cors:Origens").Get<string[]>() ?? [];
-builder.Services.AddCors(opcoes => opcoes.AddPolicy(CorsOpcoes.Politica, politica => politica
-    .WithOrigins(origensCors)
-    .WithMethods("GET", "POST", "PUT", "DELETE")
-    .WithHeaders("Content-Type", AcessoStaff.Cabecalho, CorrelacaoMiddleware.Header, "Authorization")
-    .WithExposedHeaders("Location", CorrelacaoMiddleware.Header)
-    .SetPreflightMaxAge(TimeSpan.FromHours(1))));
+// CORS (research R10 da 002 e FR-022 da 003): API pelas origens de Cors:Origens; /connect/token pelas origens dos clientes OIDC.
+builder.Services.AddCors();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Cors.Infrastructure.ICorsPolicyProvider, PoliticaCors>();
 builder.Services.AddAuthentication(AcessoStaff.Esquema)
-    .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, ChaveStaffHandler>(AcessoStaff.Esquema, _ => { })
+    .AddSessaoLogin();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AcessoStaff.Politica, p => p.RequireClaim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff));
 builder.Services.AddScoped<IUsuarioAtual, UsuarioDoRequest>();
@@ -93,6 +89,7 @@ builder.Services.AddServidorOidc(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<IHashSenha, HashSenhaIdentity>();
 builder.Services.AddSingleton<IGeradorSegredo, GeradorSegredo>();
 builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
+builder.Services.AddHostedService<CadastroClientesOidc>();
 
 // OpenTelemetry (research R10): traces de ASP.NET Core, HttpClient e Npgsql; métricas da outbox.
 // Exporta por OTLP só se OTEL_EXPORTER_OTLP_ENDPOINT estiver configurado.

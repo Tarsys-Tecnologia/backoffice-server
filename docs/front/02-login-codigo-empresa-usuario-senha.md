@@ -56,7 +56,7 @@ Sugestão: lembrar o **código da empresa** neste navegador (em `localStorage`, 
 
 ## Endpoints
 
-### `GET https://login.tarsys.com.br/api/v1/autenticacao/sessao` **[Proposta, Spec 003]**
+### `GET https://login.tarsys.com.br/api/v1/autenticacao/sessao` **[Definido na 003]**
 
 Headers: `Accept: application/json`; `credentials: "include"`. Sem CSRF.
 
@@ -67,11 +67,13 @@ Resposta 200:
 | `autenticado` | boolean | sim | `true` só com sessão completa |
 | `etapa` | `"CodigoEmail"` \| `"TrocarSenha"` \| `null` | sim | Etapa que falta na sessão parcial; `null` se não há sessão ou está completa |
 | `nome` | string \| null | sim | Nome da pessoa, com sessão (parcial ou completa) |
+| `usuario` | string \| null | sim | Usuário do acesso, com sessão |
+| `codigoEmpresa` | string \| null | sim | Código da empresa (maiúsculas), com sessão |
 | `emailMascarado` | string \| null | sim | Ex.: `j•••@exemplo.com.br`, só na etapa `CodigoEmail` |
 | `csrf` | string | sim | Token para o header `X-CSRF-TOKEN` |
 
 ```json
-{ "autenticado": false, "etapa": null, "nome": null, "emailMascarado": null, "csrf": "CfDJ8Jx2..." }
+{ "autenticado": false, "etapa": null, "nome": null, "usuario": null, "codigoEmpresa": null, "emailMascarado": null, "csrf": "CfDJ8Jx2..." }
 ```
 
 ### `POST https://login.tarsys.com.br/api/v1/autenticacao/entrar` **[Definido]**
@@ -84,7 +86,7 @@ Headers: `Content-Type: application/json`, `X-CSRF-TOKEN: <csrf>`; `credentials:
 | `usuario` | string | sim | 3 a 30 caracteres: minúsculas, dígitos, `.`, `-`, `_` (`^[a-z0-9._-]{3,30}$`); a tela converte para minúsculas antes de enviar | `"joana"` |
 | `senha` | string | sim | 1 a 128 caracteres (na tela, só "obrigatório": a regra de força vale para criar senha, não para entrar) | `"••••••••"` |
 
-Validações de formato: **[Proposta]** (visão §7.1).
+Validações de formato: **[Definido na 003]** (visão §7.1). Fora do formato → 400 `VALIDACAO` com o campo em `errors` (isso não revela se o acesso existe).
 
 ```http
 POST /api/v1/autenticacao/entrar
@@ -131,10 +133,10 @@ Resposta 200 + `Set-Cookie: tarsys.sessao=...; HttpOnly; Secure; SameSite=Lax; P
 
 | Item | Valor |
 |---|---|
-| Sessão parcial (falta etapa) | Não serve para o authorize. Validade: 10 min **[Proposta, Spec 003]** |
+| Sessão parcial (falta etapa) | Não serve para o authorize (volta para o front de login). Validade: a do código do e-mail (10 min) **[Spec 003, fases 4 e 7]** |
 | Sessão completa | Ocioso e máximo do cargo (fluxo 07) |
 | Bloqueio por erros seguidos | `auth.bloqueio.tentativas` = 5, `auth.bloqueio.minutos` = 15 |
 
 ## Situação
 
-`entrar` e etapas definidos na visão. `GET /sessao`, validade da sessão parcial e formatos: **[Spec 003]**.
+**Definido e implementado na 003** (fase 3): `GET /sessao`, `entrar` com CSRF, cookie `tarsys.sessao` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sem prazo: some ao fechar o navegador; quem manda é a sessão no servidor) e `CREDENCIAIS_INVALIDAS` para qualquer recusa. Bloqueio por erros seguidos e limite por IP: fase 8 da 003.

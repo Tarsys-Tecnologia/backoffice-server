@@ -1,0 +1,191 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Application.Identidade;
+using Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
+using Tarsys.Backoffice.Domain.Identidade.Acessos;
+using Tarsys.Backoffice.Domain.Identidade.Pessoas;
+using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+
+namespace Tarsys.Backoffice.UnitTests.Application.Identidade;
+
+/// <summary>T022 (spec 003, FR-006, FR-007): entrar com código da empresa + usuário + senha.</summary>
+public sealed class EntrarHandlerTests
+{
+    private static readonly DateTimeOffset _agora = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    private static readonly EmpresaConsulta _empresa = new(Guid.CreateVersion7(), "EXEMPLO", "Exemplo", Ativa: true);
+
+    private readonly IGestaoConsulta _gestao = Substitute.For<IGestaoConsulta>();
+    private readonly IAcessoRepositorio _acessos = Substitute.For<IAcessoRepositorio>();
+    private readonly ISessaoRepositorio _sessoes = Substitute.For<ISessaoRepositorio>();
+    private readonly IHashSenha _hash = Substitute.For<IHashSenha>();
+    private readonly ICorrelacao _correlacao = Substitute.For<ICorrelacao>();
+    private readonly FakeTimeProvider _relogio = new(_agora);
+
+    public EntrarHandlerTests()
+    {
+        _gestao.ObterEmpresaPorCodigoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((EmpresaConsulta?)null);
+        _gestao.ObterEmpresaPorCodigoAsync(Arg.Is<string>(c => string.Equals(c.Trim(), "EXEMPLO", StringComparison.OrdinalIgnoreCase)), Arg.Any<CancellationToken>()).Returns(_empresa);
+        _hash.Conferir(Arg.Any<string>(), Arg.Any<string>()).Returns((false, (string?)null));
+        _hash.Conferir("hash-certo", "senha-certa").Returns((true, (string?)null));
+        _correlacao.Id.Returns("corr-1");
+    }
+
+    private EntrarHandler Handler => new(_gestao, _acessos, _sessoes, _hash, _correlacao, _relogio);
+
+    private (Acesso Acesso, Pessoa Pessoa) Cadastrar(Cargo cargo = Cargo.Colaborador, bool ativo = true, string? email = null,
+        bool doisFatores = false, DateTimeOffset? provisoriaAte = null)
+    {
+        var pessoa = Pessoa.Criar("Joana", email ?? (cargo.Privilegiado() || doisFatores ? "joana@exemplo.test" : null), doisFatores, _agora).Value;
+        if (provisoriaAte is { } ate)
+        {
+            pessoa.DefinirSenhaProvisoria("hash-certo", ate);
+        }
+        else
+        {
+            pessoa.DefinirSenha("hash-certo");
+        }
+
+        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("joana").Value, cargo, [Guid.CreateVersion7()],
+            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"], _agora).Value;
+        if (ativo)
+        {
+            acesso.Ativar(_agora);
+        }
+
+        _acessos.ObterPorUsuarioAsync(_empresa.Id, "joana", Arg.Any<CancellationToken>()).Returns((acesso, pessoa));
+        return (acesso, pessoa);
+    }
+
+    private static EntrarCommand Comando(string codigo = "exemplo", string usuario = "joana", string senha = "senha-certa") =>
+        new(codigo, usuario, senha, "10.0.0.1", "Navegador de teste");
+
+    [Theory]
+    [InlineData("exemplo")]
+    [InlineData(" EXEMPLO ")]
+    [InlineData("Exemplo")]
+    public async Task Colaborador_SemDoisFatores_ConcluidoComSessaoESucessoRegistrado(string codigo)
+    {
+        var (acesso, _) = Cadastrar();
+
+        var resultado = await Handler.Handle(Comando(codigo), CancellationToken.None);
+
+        resultado.Value.Recusado.Should().BeFalse();
+        resultado.Value.Etapa.Should().BeNull();
+        _sessoes.Received(1).Adicionar(Arg.Is<SessaoLogin>(s =>
+            s.Id == resultado.Value.SessaoId && s.AcessoId == acesso.Id && s.Concluida && s.Amr == "pwd" && s.Ip == "10.0.0.1"));
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r =>
+            r.Evento == EventoAutenticacao.LoginSucesso && r.AcessoId == acesso.Id && r.EmpresaId == _empresa.Id && r.CorrelationId == "corr-1"));
+    }
+
+    [Fact]
+    public async Task UsuarioEmMaiusculas_AchaOAcesso()
+    {
+        Cadastrar();
+
+        (await Handler.Handle(Comando(usuario: "JOANA"), CancellationToken.None)).Value.Recusado.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("naoexiste", "joana", "senha-certa", "EmpresaInexistente")]
+    [InlineData("exemplo", "outro", "senha-certa", "UsuarioInexistente")]
+    [InlineData("exemplo", "joana", "senha-errada", "SenhaErrada")]
+    public async Task Recusa_SempreRecusadoComMotivoInternoEHashCalculado(string codigo, string usuario, string senha, string motivo)
+    {
+        Cadastrar();
+
+        var resultado = await Handler.Handle(Comando(codigo, usuario, senha), CancellationToken.None);
+
+        resultado.IsSuccess.Should().BeTrue("a recusa precisa gravar o registro de autenticação (a transação confirma)");
+        resultado.Value.Recusado.Should().BeTrue();
+        resultado.Value.SessaoId.Should().BeNull();
+        _hash.Received(1).Conferir(Arg.Any<string>(), senha);
+        _sessoes.DidNotReceive().Adicionar(Arg.Any<SessaoLogin>());
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.LoginFalha && r.Motivo == motivo));
+    }
+
+    [Fact]
+    public async Task AcessoDesativado_Recusado()
+    {
+        var (acesso, _) = Cadastrar();
+        acesso.Desativar(_agora);
+
+        var resultado = await Handler.Handle(Comando(), CancellationToken.None);
+
+        resultado.Value.Recusado.Should().BeTrue();
+        _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Motivo == "AcessoDesativado"));
+    }
+
+    [Fact]
+    public async Task AcessoPendenteSemSenhaProvisoria_Recusado()
+    {
+        Cadastrar(ativo: false);
+
+        (await Handler.Handle(Comando(), CancellationToken.None)).Value.Recusado.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task EmpresaDesativada_Recusado()
+    {
+        Cadastrar();
+        _gestao.ObterEmpresaPorCodigoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_empresa with { Ativa = false });
+
+        var resultado = await Handler.Handle(Comando(), CancellationToken.None);
+
+        resultado.Value.Recusado.Should().BeTrue();
+        _hash.Received(1).Conferir(Arg.Any<string>(), "senha-certa");
+    }
+
+    [Fact]
+    public async Task PendenteComSenhaProvisoriaValida_EtapaTrocarSenha()
+    {
+        Cadastrar(ativo: false, provisoriaAte: _agora.AddHours(1));
+
+        var resultado = await Handler.Handle(Comando(), CancellationToken.None);
+
+        resultado.Value.Recusado.Should().BeFalse();
+        resultado.Value.Etapa.Should().Be("TrocarSenha");
+    }
+
+    [Fact]
+    public async Task SenhaProvisoriaVencida_Recusado() =>
+        (await PrepararEEntrar(() => Cadastrar(ativo: false, provisoriaAte: _agora))).Value.Recusado.Should().BeTrue();
+
+    [Theory]
+    [InlineData(Cargo.Administrador, false)]
+    [InlineData(Cargo.Colaborador, true)]
+    public async Task CargoPrivilegiadoOuColaboradorCom2FA_EtapaCodigoEmail(Cargo cargo, bool doisFatores)
+    {
+        Cadastrar(cargo, doisFatores: doisFatores);
+
+        (await Handler.Handle(Comando(), CancellationToken.None)).Value.Etapa.Should().Be("CodigoEmail");
+    }
+
+    [Fact]
+    public async Task HashComFormatoAntigo_GravaONovoHash()
+    {
+        var (_, pessoa) = Cadastrar();
+        _hash.Conferir("hash-certo", "senha-certa").Returns((true, "hash-novo"));
+
+        await Handler.Handle(Comando(), CancellationToken.None);
+
+        pessoa.HashSenha.Should().Be("hash-novo");
+    }
+
+    [Fact]
+    public void Validator_FormatosDoContrato()
+    {
+        var erros = new EntrarValidator().Validate(new EntrarCommand("a b", "x", "", null, null)).Errors.Select(e => e.PropertyName);
+
+        erros.Should().Contain(["CodigoEmpresa", "Usuario", "Senha"]);
+        new EntrarValidator().Validate(new EntrarCommand("exemplo", "Joana.Lima", "s", null, null)).IsValid.Should().BeTrue();
+    }
+
+    private async Task<Tarsys.Backoffice.Domain.Abstractions.Result<ResultadoEntrar>> PrepararEEntrar(Action preparar)
+    {
+        preparar();
+        return await Handler.Handle(Comando(), CancellationToken.None);
+    }
+}
