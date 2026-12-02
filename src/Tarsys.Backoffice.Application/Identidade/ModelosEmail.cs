@@ -9,6 +9,20 @@ public static class ModelosEmail
     public const string AssuntoCodigo = "Seu código de acesso Tarsys";
     public const string AssuntoConvite = "Seu acesso Tarsys: defina sua senha";
     public const string AssuntoBloqueio = "Seu acesso Tarsys foi bloqueado por alguns minutos";
+    public const string AssuntoRedefinicao = "Redefinição da sua senha Tarsys";
+
+    /// <summary>Link de redefinição de senha (FR-014): uso único; um pedido novo invalida o anterior.</summary>
+    public static MensagemEmail RedefinicaoSenha(string email, string nome, string codigoEmpresa, string usuario, string link, int validadeMinutos)
+    {
+        var texto = $"Olá, {nome}.\n\nRecebemos um pedido para criar uma senha nova para o usuário {usuario} (empresa {codigoEmpresa}).\n\n" +
+                    $"Crie a senha neste link (vale {validadeMinutos} minutos e só pode ser usado uma vez):\n{link}\n\n" +
+                    "Ao trocar a senha, você sai de todos os produtos. Se não foi você que pediu, ignore este e-mail: a senha atual continua valendo.";
+        var html = $"<p>Olá, {WebUtility.HtmlEncode(nome)}.</p><p>Recebemos um pedido para criar uma senha nova para o usuário " +
+                   $"<strong>{WebUtility.HtmlEncode(usuario)}</strong> (empresa {WebUtility.HtmlEncode(codigoEmpresa)}).</p>" +
+                   $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">Criar senha nova</a> (vale {validadeMinutos} minutos e só pode ser usado uma vez).</p>" +
+                   "<p>Ao trocar a senha, você sai de todos os produtos. Se não foi você que pediu, ignore este e-mail: a senha atual continua valendo.</p>";
+        return new MensagemEmail([new DestinatarioEmail(email, nome)], AssuntoRedefinicao, html, texto, "redefinicao-senha");
+    }
 
     /// <summary>Aviso de bloqueio por erros seguidos de senha (FR-025): sem dizer de onde veio, só o que fazer.</summary>
     public static MensagemEmail Bloqueio(string email, string nome, int minutos)

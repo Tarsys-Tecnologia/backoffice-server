@@ -169,7 +169,7 @@ O CRM e o Bot (servidores) obtêm um token do Backoffice com a própria credenci
 - Código da empresa digitado em minúsculas ou com espaços nas pontas: funciona (normalizado como na 002).
 - Empresa `Desativada` (estado da 002, desativação na 004): ninguém dela entra (`CREDENCIAIS_INVALIDAS`).
 - Acesso `Pendente` (convite não aceito) tentando entrar: `CREDENCIAIS_INVALIDAS`.
-- Pessoa bloqueada que pede redefinição de senha: o link chega; redefinir desbloqueia **[Proposta]**.
+- Pessoa bloqueada que pede redefinição de senha: o link chega; redefinir desbloqueia (teste na fase 9).
 - Dois convites para o mesmo acesso (reenvio): só o último vale.
 - Mesmo e-mail em duas pessoas: tudo parte do acesso (código + usuário), nunca de busca por e-mail.
 - Renovação com refresh já usado (roubo ou corrida de abas): a família inteira é revogada; o front volta para o login.

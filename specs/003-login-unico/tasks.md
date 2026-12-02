@@ -229,12 +229,15 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ### Testes ⚠️
 
-- [ ] T070 [P] [US6] Integração: com e-mail confirmado → 202 e link (1 h) no Mailpit; inexistente ou sem e-mail → mesmo 202 sem e-mail; `redefinir-senha` com o token no corpo troca a senha, invalida o link e derruba todas as sessões; vencido → 410 em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/RedefinicaoSenhaTests.cs` — US6-1 a US6-3, FR-014; redefinir desbloqueia (vindo da T061) e grava `SenhaRedefinida` sem segredo (vindo da T064)
+- [X] T070 [P] [US6] Integração: com e-mail confirmado → 202 e link (1 h) no Mailpit; inexistente ou sem e-mail → mesmo 202 sem e-mail; `redefinir-senha` com o token no corpo troca a senha, invalida o link e derruba todas as sessões; vencido → 410 em `tests/Tarsys.Backoffice.IntegrationTests/Identidade/RedefinicaoSenhaTests.cs` — US6-1 a US6-3, FR-014; redefinir desbloqueia (vindo da T061) e grava `SenhaRedefinida` sem segredo (vindo da T064)
+  > Em `RedefinicaoSenhaTests.cs` (7 testes): link no Mailpit e redefinição que derruba o refresh do CRM, troca a senha e grava `SenhaRedefinida` e `SessaoRevogada` (motivo `SenhaRedefinida`) sem token nem senha em registro e log; mesmo 202 para empresa ou usuário inexistente, sem e-mail e com e-mail não confirmado (nenhum token criado); vencido (61 min) e reusado → 410; link novo invalida o anterior; bloqueada recebe o link e redefinir desbloqueia; senha fraca → 400 sem gastar o link; formato inválido → 400. Evidência red: 7 de 7 com 404 (rotas inexistentes).
 
 ### Implementação
 
-- [ ] T071 [US6] Casos de uso `EsqueciSenha` e `RedefinirSenha`, modelo de e-mail e endpoints em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/`
-- [ ] T072 [US6] `docs/front/06-esqueci-a-senha-e-redefinicao.md` fechado
+- [X] T071 [US6] Casos de uso `EsqueciSenha` e `RedefinirSenha`, modelo de e-mail e endpoints em `src/Tarsys.Backoffice.Application/Identidade/Features/Autenticacao/`
+  > `RedefinicaoSenha.cs`: `EsqueciSenhaCommand` (sempre sucesso; link só para acesso `Ativo` com e-mail confirmado; validade fixa de 1 h, sem parâmetro novo) e `RedefinirSenhaCommand` (link de redefinição válido e acesso ativo; regras de senha da fase 5; usa o link, desbloqueia, revoga e registra). `ModelosEmail.RedefinicaoSenha`. Endpoints `esqueci-senha` (202) e `redefinir-senha` (204) com CSRF. Unitários em `RedefinicaoSenhaHandlerTests.cs` (10).
+- [X] T072 [US6] `docs/front/06-esqueci-a-senha-e-redefinicao.md` fechado
+  > Fluxo 06 fechado: condições do link, assunto do e-mail, `regrasSenha` nulo sem sessão, efeitos do 204, limites.
 
 ---
 

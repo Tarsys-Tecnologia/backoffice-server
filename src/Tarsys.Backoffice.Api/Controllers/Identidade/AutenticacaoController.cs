@@ -123,6 +123,24 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
         return this.ToNoContent(await dispatcher.Send(new AtivarCommand(request.Token ?? string.Empty, request.NovaSenha ?? string.Empty), ct));
     }
 
+    /// <summary>Esqueci a senha (fluxo 06): 202 sempre, exista ou não o acesso.</summary>
+    [HttpPost("esqueci-senha")]
+    [ExigeCsrf]
+    public async Task<IActionResult> EsqueciSenha(EsqueciSenhaRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var resultado = await dispatcher.Send(new EsqueciSenhaCommand(request.CodigoEmpresa ?? string.Empty, request.Usuario ?? string.Empty), ct);
+        return resultado.IsSuccess ? Accepted() : this.ToHttp(resultado);
+    }
+
+    [HttpPost("redefinir-senha")]
+    [ExigeCsrf]
+    public async Task<IActionResult> RedefinirSenha(AtivarRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new RedefinirSenhaCommand(request.Token ?? string.Empty, request.NovaSenha ?? string.Empty), ct));
+    }
+
     [HttpPost("trocar-senha")]
     [ExigeCsrf]
     public async Task<IActionResult> TrocarSenha(TrocarSenhaRequest request, CancellationToken ct)
@@ -157,6 +175,8 @@ public sealed record CodigoRequest(string? Codigo);
 public sealed record TokenRequest(string? Token);
 
 public sealed record AtivarRequest(string? Token, string? NovaSenha);
+
+public sealed record EsqueciSenhaRequest(string? CodigoEmpresa, string? Usuario);
 
 public sealed record TrocarSenhaRequest(string? SenhaAtual, string? NovaSenha);
 
