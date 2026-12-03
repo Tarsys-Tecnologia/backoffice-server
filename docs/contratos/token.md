@@ -14,7 +14,7 @@ Este documento é o que o CRM, o Bot e os fronts podem assumir sobre o token. Mu
 | Formato do access token | JWT assinado (RS256), **não criptografado** |
 | Validade do access token | `auth.tokenAcesso.minutos`, padrão 10 (5–15) |
 
-Rotação de chave: a chave nova é publicada no JWKS antes de ser usada. O produto busca o JWKS de novo quando recebe um `kid` desconhecido. **[Proposta]**
+Rotação de chave **[Definido na 003]**: o Backoffice aceita mais de um certificado de assinatura (`Oidc__Certificados__Assinatura__0`, `__1`...); todos aparecem no JWKS e assina o que vence por último (regra do OpenIddict). Para trocar: acrescente o novo, espere os tokens antigos vencerem (10 min) e retire o antigo. O produto busca o JWKS de novo quando recebe um `kid` desconhecido.
 
 ## Claims do access token
 
@@ -67,7 +67,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
 | Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` |
 
-Nomes dos escopos dos produtos (`crm`, `bot`) e uso de `offline_access` para o refresh token: **[Proposta]**. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
+Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
 
 ## O que o produto faz ao receber o token
 

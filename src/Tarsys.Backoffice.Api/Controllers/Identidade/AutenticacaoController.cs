@@ -123,13 +123,26 @@ public sealed class AutenticacaoController(IDispatcher dispatcher, IAntiforgery 
         return this.ToNoContent(await dispatcher.Send(new AtivarCommand(request.Token ?? string.Empty, request.NovaSenha ?? string.Empty), ct));
     }
 
-    /// <summary>Esqueci a senha (fluxo 06): 202 sempre, exista ou não o acesso.</summary>
+    /// <summary>
+    /// Tempo mínimo de resposta do esqueci a senha: o caminho de quem existe (gera link e enfileira e-mail) é mais lento,
+    /// e o tempo não pode denunciar se o acesso existe (revisão da 003, T079). Relógio real, não o <c>TimeProvider</c>.
+    /// </summary>
+    internal static readonly TimeSpan TempoMinimoEsqueciSenha = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Esqueci a senha (fluxo 06): 202 sempre, exista ou não o acesso, sempre em pelo menos 300 ms.</summary>
     [HttpPost("esqueci-senha")]
     [ExigeCsrf]
     public async Task<IActionResult> EsqueciSenha(EsqueciSenhaRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var inicio = System.Diagnostics.Stopwatch.GetTimestamp();
         var resultado = await dispatcher.Send(new EsqueciSenhaCommand(request.CodigoEmpresa ?? string.Empty, request.Usuario ?? string.Empty), ct);
+        var restante = TempoMinimoEsqueciSenha - System.Diagnostics.Stopwatch.GetElapsedTime(inicio);
+        if (restante > TimeSpan.Zero)
+        {
+            await Task.Delay(restante, ct);
+        }
+
         return resultado.IsSuccess ? Accepted() : this.ToHttp(resultado);
     }
 

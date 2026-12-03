@@ -72,4 +72,55 @@ public sealed class TempoRespostaTests(BackofficeFactory factory)
         diferenca.Should().BeLessThan(50, descricao);
         diferenca.Should().BeLessThan(maior * 0.2, descricao);
     }
+
+    /// <summary>
+    /// Esqueci a senha (decisão do Lucas na revisão da 003, T079): 202 sempre e tempo mínimo fixo, para o tempo não
+    /// denunciar se o acesso existe (com e-mail confirmado, o caminho gera link e enfileira o e-mail).
+    /// </summary>
+    [Fact]
+    public async Task EsqueciSenha_ExistenteEInexistente_202ETempoIndistinguivel()
+    {
+        const int chamadas = 12;
+        var empresa = await _identidades.EmpresaAsync("CRM");
+        var existente = await _identidades.AcessoAsync(empresa, Cargo.Colaborador, email: null, ajustar: (_, p) =>
+        {
+            p.Editar(p.Nome, $"{p.Nome.Split(' ')[1]}@exemplo.test", false);
+            p.ConfirmarEmail();
+        });
+        var casos = new Dictionary<string, string> { ["existente"] = existente.Usuario, ["inexistente"] = "naoexiste" };
+
+        var navegador = new ClienteOidc(factory);
+        var csrf = await navegador.CsrfAsync();
+        var medianas = new Dictionary<string, double>();
+        foreach (var (caso, usuario) in casos)
+        {
+            var tempos = new List<double>();
+            for (var i = 0; i < chamadas + 2; i++)
+            {
+                using var pedido = new HttpRequestMessage(HttpMethod.Post, "/api/v1/autenticacao/esqueci-senha")
+                {
+                    Content = System.Net.Http.Json.JsonContent.Create(new { codigoEmpresa = empresa.Codigo, usuario }),
+                };
+                pedido.Headers.Add("X-CSRF-TOKEN", csrf);
+                var relogio = Stopwatch.StartNew();
+                var resposta = await navegador.Http.SendAsync(pedido, TestContext.Current.CancellationToken);
+                relogio.Stop();
+                resposta.StatusCode.Should().Be(HttpStatusCode.Accepted, caso);
+                if (i >= 2)
+                {
+                    tempos.Add(relogio.Elapsed.TotalMilliseconds);
+                }
+            }
+
+            tempos.Sort();
+            medianas[caso] = (tempos[chamadas / 2 - 1] + tempos[chamadas / 2]) / 2;
+            tempos[0].Should().BeGreaterThanOrEqualTo(290, $"{caso}: tempo mínimo fixo de 300 ms");
+        }
+
+        var maior = medianas.Values.Max();
+        var diferenca = maior - medianas.Values.Min();
+        var descricao = string.Join(", ", medianas.Select(m => $"{m.Key}: {m.Value:F1} ms"));
+        diferenca.Should().BeLessThan(50, descricao);
+        diferenca.Should().BeLessThan(maior * 0.2, descricao);
+    }
 }

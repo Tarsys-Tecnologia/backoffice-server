@@ -57,7 +57,7 @@ Headers: `Content-Type: application/json`, `X-CSRF-TOKEN`.
 | `codigoEmpresa` | string | sim | `^[A-Za-z0-9]{3,20}$` | `"EXEMPLO"` |
 | `usuario` | string | sim | `^[a-z0-9._-]{3,30}$` | `"joana"` |
 
-Resposta **202** sem corpo, sempre (salvo `VALIDACAO` de formato e 429).
+Resposta **202** sem corpo, sempre (salvo `VALIDACAO` de formato e 429), e nunca em menos de 300 ms, exista ou não o acesso, para o tempo não revelar quem existe **[Definido na 003, revisão]**. A tela mostra um indicador de carregamento.
 
 ### `POST https://login.tarsys.com.br/api/v1/autenticacao/redefinir-senha` **[Definido]**
 

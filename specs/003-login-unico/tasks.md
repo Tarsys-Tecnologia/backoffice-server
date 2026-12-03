@@ -58,8 +58,9 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
   > Teste `tests/Tarsys.Backoffice.IntegrationTests/Seguranca/AdaptadoresSegurancaTests.cs`. Evidência red: CS0246 `HashSenhaIdentity`, `GeradorSegredo`, `SenhasComunsEmbutidas` inexistentes.
 - [X] T019 Data Protection no banco: tabela `comum."ChaveDataProtection"` + migração `AdicionarChavesDataProtection` em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/`, `IXmlRepository` e proteção por certificado (Staging/Production) em `src/Tarsys.Backoffice.Api/Seguranca/DataProtectionNoBanco.cs` (data-model.md `ChaveDataProtection.Xml`) — research R12
   > Repositório com SQL direto (Npgsql), sem pacote. O diretório local de chaves (`DataProtection:DiretorioChaves`) deixou de existir em todos os ambientes. Staging e Production exigem `DataProtection:Certificado` na subida; os testes de Production ganharam `BackofficeFactory.ComoProducao` com certificados de teste.
-- [ ] T020 OpenIddict: servidor (endpoints, PKCE obrigatório, code + refresh + client credentials, `DisableAccessTokenEncryption`, passthrough de authorize/token/logout), certificados por configuração e chaves efêmeras em Development/Testes, validação local para a API, cadastro dos clientes por configuração (*upsert*) e limpeza diária em `src/Tarsys.Backoffice.Api/Seguranca/Oidc/` — research R3, spec FR-015, FR-016, FR-032
+- [X] T020 OpenIddict: servidor (endpoints, PKCE obrigatório, code + refresh + client credentials, `DisableAccessTokenEncryption`, passthrough de authorize/token/logout), certificados por configuração e chaves efêmeras em Development/Testes, validação local para a API, cadastro dos clientes por configuração (*upsert*) e limpeza diária em `src/Tarsys.Backoffice.Api/Seguranca/Oidc/` — research R3, spec FR-015, FR-016, FR-032
   > Parcial na fase 2: servidor (endpoints, PKCE só S256, code + refresh + client credentials, JWT sem criptografia, passthrough), certificados por configuração com chaves efêmeras em Development/Testes e exigência em Staging/Production. Ficam para quando houver teste que os use: cadastro dos clientes por configuração (T031/T074), validação local para a API (T052) e limpeza diária (T059).
+  > Fechada na fase 11 (conferência): cadastro dos clientes por configuração na fase 3 (T031) e na 10 (T074), validação local para a API do staff na fase 6 (T052), limpeza diária (`LimpezaOidc`) junto com a T059.
 - [X] T021 Auxiliar de teste `Identidades` (cria empresa, unidades, licenças e acessos com senha pelos casos de uso) e cliente OIDC de teste (PKCE, cookie, CSRF) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/{Identidades,ClienteOidc}.cs`
   > Feito no início da fase 3. `Identidades` cria empresa e licenças pela API do staff e o acesso direto no banco (com senha pelo `IHashSenha`), porque os casos de uso de acessos são da fase 6. `ClienteOidc` usa HTTPS de teste, cookies, CSRF e PKCE, e valida o token só com o JWKS.
 
@@ -252,12 +253,18 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ## Phase 11: Polish
 
-- [ ] T075 [P] Conferir as rotas da API contra `contracts/autenticacao-api.openapi.yaml` e `contracts/staff-acessos-api.openapi.yaml` (teste como o `ContratoStaffTests` da 002) e os fluxos `00`–`08`, `10`, `13` contra a API (Art. VII)
-- [ ] T076 [P] `docs/contratos/token.md` e `erros.md` finais; aviso aos repositórios do CRM e do Bot (formato do token, clientes e escopos, regra de renovação) — sem push em outros repositórios sem o OK do Lucas
-- [ ] T077 [P] `docs/padroes/README.md` (módulo Identidade, passthrough OIDC, comandos de linha) e `docs/processo/homologacao-render.md` (secrets novos)
-- [ ] T078 SQL idempotente das migrações em `specs/003-login-unico/sql/` revisado (Art. VIII)
-- [ ] T079 Revisão de segurança em `specs/003-login-unico/revisao.md` (Art. XI): hash, códigos e tokens só como hash, tempo igual, bloqueio, rate limiting, CSRF, cookies por ambiente, chaves, token do convite fora da URL, forwarded headers, chave do staff só fora de Production
-- [ ] T080 Rodar o cenário do "Pronto quando" do [quickstart](quickstart.md) contra a imagem Docker em Staging
+- [X] T075 [P] Conferir as rotas da API contra `contracts/autenticacao-api.openapi.yaml` e `contracts/staff-acessos-api.openapi.yaml` (teste como o `ContratoStaffTests` da 002) e os fluxos `00`–`08`, `10`, `13` contra a API (Art. VII)
+  > `ContratoLoginUnicoTests` (2 testes): 10 operações de autenticação e 8 de acessos iguais ao OpenAPI gerado, nos dois sentidos (`{acao}` expandido pelo enum). Passou de primeira (rotas já existiam); prova de que pega divergência: com `excluir` no enum do contrato, falha. Fluxos 00–08, 10 e 13 conferidos contra rotas e records (ver revisao.md).
+- [X] T076 [P] `docs/contratos/token.md` e `erros.md` finais; aviso aos repositórios do CRM e do Bot (formato do token, clientes e escopos, regra de renovação) — sem push em outros repositórios sem o OK do Lucas
+  > `token.md` (rotação de chave e escopos definidos), `erros.md` (`invalid_client`, `invalid_request`), [aviso-crm-bot.md](aviso-crm-bot.md). Nada enviado a outros repositórios.
+- [X] T077 [P] `docs/padroes/README.md` (módulo Identidade, passthrough OIDC, comandos de linha) e `docs/processo/homologacao-render.md` (secrets novos)
+  > `docs/padroes/README.md` (módulo Identidade) e `homologacao-render.md` (variáveis da 003, SMTP obrigatório, rotação, primeiro staff sem Shell). `criar-staff` testado do PC contra o banco do ambiente da T080: convite entregue pelo container; staff ativo → `CONFLITO`.
+- [X] T078 SQL idempotente das migrações em `specs/003-login-unico/sql/` revisado (Art. VIII)
+  > `sql/comum.sql` e `sql/identidade.sql`, revisados (só CREATE; segredos só como hash) e aplicados duas vezes num Postgres vazio depois do SQL da 001, sem erro.
+- [X] T079 Revisão de segurança em `specs/003-login-unico/revisao.md` (Art. XI): hash, códigos e tokens só como hash, tempo igual, bloqueio, rate limiting, CSRF, cookies por ambiente, chaves, token do convite fora da URL, forwarded headers, chave do staff só fora de Production
+  > [revisao.md](revisao.md). Achado corrigido com o OK do Lucas: o `esqueci-senha` diferia no tempo (7,9 ms x 4,0 ms) entre acesso existente e inexistente; agora responde em no mínimo 300 ms, com teste (red: 14,7 ms antes da mudança).
+- [X] T080 Rodar o cenário do "Pronto quando" do [quickstart](quickstart.md) contra a imagem Docker em Staging
+  > Rodado em 2026-12-03: imagem em Staging atrás de um proxy simulado (rede Docker), Postgres 18 e Mailpit; os 11 passos verdes, inclusive o ocioso real de 5 min. Detalhes em [revisao.md](revisao.md#t080--cenário-do-pronto-quando-rodado-em-2026-12-03).
 
 ---
 

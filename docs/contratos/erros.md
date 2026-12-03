@@ -31,17 +31,19 @@ Definidos no CRM; aqui só o que muda de sentido no Backoffice.
 | `PARAMETRO_FORA_DA_FAIXA` | 422 | Valor de parâmetro fora do mínimo e máximo da definição |
 
 Regras que valem para a tela de login:
-- **"Esqueci a senha" responde sempre 202**, exista ou não o acesso. Não há código de erro para "usuário não encontrado".
+- **"Esqueci a senha" responde sempre 202**, exista ou não o acesso, e em tempo mínimo fixo (300 ms) para o tempo não denunciar. Não há código de erro para "usuário não encontrado".
 - O bloqueio temporário por tentativas continua respondendo `CREDENCIAIS_INVALIDAS`, nunca um código próprio.
 - `MUITAS_TENTATIVAS` vem do limite por IP, não do bloqueio da pessoa, para não revelar que o usuário existe.
 
 ## Erros dos endpoints OIDC
 
-`/connect/*` seguem o formato do OAuth 2.0 / OpenID Connect (`error`, `error_description`), **não** ProblemDetails. O único combinado com os fronts:
+`/connect/*` seguem o formato do OAuth 2.0 / OpenID Connect (`error`, `error_description`), **não** ProblemDetails. Os combinados com os fronts e com os servidores do CRM e do Bot:
 
 | `error` | Onde | Quando |
 |---|---|---|
 | `access_denied` | Retorno do `/connect/authorize` | O acesso não tem o produto liberado, ou a licença do produto está `Cancelada`, ou o cargo não pode usar o cliente (ex.: Colaborador em `conta-web`) |
 | `invalid_grant` | `/connect/token` | Refresh token vencido, revogado ou reusado (o reuso revoga a família) |
+| `invalid_client` | `/connect/token` | Client credentials (`crm-api`, `bot-api`) com segredo errado |
+| `invalid_request` | `/connect/token` | Client credentials pedindo escopo não liberado para o cliente (o OpenIddict usa este, não `invalid_scope`) |
 
 Para incluir um código novo: acrescente a linha aqui no mesmo PR e avise o CRM e o Bot se o front deles puder recebê-lo.

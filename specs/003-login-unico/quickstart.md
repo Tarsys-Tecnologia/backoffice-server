@@ -28,8 +28,8 @@ Contratos: [autenticacao-api](contracts/autenticacao-api.openapi.yaml), [staff-a
 
 ## Homologação (Staging)
 
-- Secrets novos no Render: `Oidc__Emissor`, `Oidc__Certificados__Assinatura__0` (+ senha), `Oidc__Certificados__Criptografia__0` (+ senha), `DataProtection__Certificado` (+ senha), `Login__UrlFront`, `Oidc__Clientes__*` (redirecionamentos e origens), segredos de `crm-api` e `bot-api`. Gerar cada certificado com `gerar-certificado` (research R9).
-- Rodar `criar-staff` pelo shell do serviço.
+- Variáveis novas no Render e como gerar os certificados: [`docs/processo/homologacao-render.md`](../../docs/processo/homologacao-render.md), seção 3.1. Sem SMTP não há login (convite e código vão por e-mail).
+- Primeiro staff: o plano gratuito não tem Shell; o `criar-staff` roda no PC contra o banco do Render, com os mesmos certificados do serviço (mesma doc, seção 5).
 - Front de login em outra origem: configuração 1 ou 2 de `docs/front/00-referencia-comum.md` §2.2.
 
 ## Testes automatizados

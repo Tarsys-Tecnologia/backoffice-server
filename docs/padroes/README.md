@@ -12,7 +12,7 @@ O Backoffice segue os padrões do Tarsys CRM **por link, sem cópia** ([ADR-0012
 
 ## O que o Backoffice faz diferente
 
-Só o que muda em relação ao CRM (atualizado ao fim da feature 002).
+Só o que muda em relação ao CRM (atualizado ao fim da feature 003).
 
 - **Módulos:** dois módulos de negócio, `Identidade` e `Gestao`, mais `Comum` (auditoria e outbox), cada um com seu schema e seu contexto de banco, sem FK entre schemas ([ADR-0001](../adr/0001-monolito-modular-identidade-e-gestao.md)). As pastas de feature ficam dentro do módulo (definido na 001):
 
@@ -36,3 +36,16 @@ Só o que muda em relação ao CRM (atualizado ao fim da feature 002).
 - **Tenant:** no Backoffice o tenant é a `Empresa` (`EmpresaId`), lida só da claim `tenant_id`. A API do staff é administrativa (`[AdministrativeAccess]`), sem filtro por empresa, e toda ação é auditada (Art. II).
 - **Endpoints OIDC:** os controllers de `/connect/*` seguem o modelo do OpenIddict (passthrough). A regra (quem entra em qual produto, quais claims saem) fica em handlers testáveis, como em qualquer outro caso de uso (ADR-0012).
 - **Fluxos para o front:** todo endpoint usado por um front tem o fluxo em [`docs/front/`](../front/README.md), no mesmo PR (Art. VII).
+
+### Módulo Identidade (spec 003)
+
+- **Pessoa e acesso:** `Pessoa` (nome, e-mail, senha, 2FA, bloqueio) é separada de `Acesso` (empresa, usuário, cargo, unidades, produtos). O token sai do acesso: `sub` = `AcessoId` ([ADR-0005](../adr/0005-login-por-codigo-da-empresa-e-pessoa-separada-de-acesso.md)). Senha com o hasher do Identity, sem `UserManager` ([ADR-0014](../adr/0014-hash-do-identity-sem-usermanager.md)).
+- **Segredo só como hash:** código do 2FA, token de convite e de redefinição ficam no banco só como SHA-256 (`TokenUsoUnico.Hash`); o valor em claro só existe no e-mail. Nada disso vai para log, auditoria ou registro de autenticação.
+- **Recusa como sucesso:** `entrar` devolve `ResultadoEntrar.Recusa` como **sucesso** do caso de uso, para a transação gravar o registro e os contadores de bloqueio; a API traduz para 401 `CREDENCIAIS_INVALIDAS`. Usuário inexistente confere a senha contra um hash fictício, para o tempo ser o mesmo.
+- **Origem do request:** IP e navegador chegam aos handlers pela porta `IOrigemRequest` (implementada na API). O IP real só vem do `X-Forwarded-For` de proxy listado em `Proxy:RedesConfiaveis`.
+- **Revogação:** toda derrubada de sessões passa por `IRevogacaoSessoes.RevogarAsync(acesso, exceto, motivo)`, que revoga os tokens do OpenIddict e grava `SessaoRevogada` com o motivo (`AcessoAlterado`, `AcessoDesativado`, `SenhaProvisoria`, `SenhaTrocada`, `SenhaRedefinida`).
+- **Passthrough OIDC:** o OpenIddict valida o protocolo (cliente, PKCE, redirecionamento, escopo) e repassa `authorize`, `token` e `logout` ao `OidcController`, que chama handlers para a regra (`EmitirToken` no authorize e na renovação, `EmitirTokenServico` no client credentials, `EncerrarSessao` no logout) e monta a identidade com as claims de [`token.md`](../contratos/token.md). Clientes vêm de `Oidc:Clientes:<id>` e são gravados ao subir (`CadastroClientesOidc`).
+- **Tela de login:** cookie de sessão de login + CSRF de duplo envio (`[ExigeCsrf]` nos POSTs de `/api/v1/autenticacao/*`). Em Staging os dois cookies são `SameSite=None` e há CORS com credenciais para o front em outra origem; fora de Staging, não ([`docs/front/00`](../front/00-referencia-comum.md) §2.2).
+- **Limite por IP:** rate limiter do ASP.NET Core, global, por caminho e IP, antes da autenticação (o OpenIddict atende `/connect/token` dentro dela). Limites em `LimiteTentativas` (ver `docs/front/00` §6).
+- **Chaves:** certificados de assinatura e criptografia do OIDC e o da Data Protection vêm de configuração (PFX em base64 + senha); as chaves da Data Protection ficam no banco (`comum."ChaveDataProtection"`), cifradas pelo certificado. Staging e Production não sobem sem eles; Development e Testes usam chaves efêmeras.
+- **Comandos de linha:** o mesmo executável da API roda `criar-staff --nome --usuario --email` (primeiro staff, recusado se já houver staff ativo) e `gerar-certificado --nome` (PFX em base64 + senha para um secret). Rodam e saem sem subir o servidor (`Comandos.cs`).
