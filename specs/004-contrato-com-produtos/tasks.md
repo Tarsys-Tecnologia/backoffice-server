@@ -1,0 +1,172 @@
+# Tasks: Contrato com os produtos
+
+**Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+
+**Tests**: **OBRIGATÓRIOS** (constituição Art. VI). Toda task de código é precedida por uma task de teste que deve FALHAR antes da implementação. Registre a evidência do vermelho sob a task (`> Evidência red: <comando + saída resumida>`).
+
+**Formato**: `- [ ] Txxx [P?] [USn?] descrição com caminho`. Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tests/Tarsys.Backoffice.{UnitTests,IntegrationTests,ArchitectureTests}/`.
+
+**Pré-condição**: G2 aprovado em 2026-12-03 (Lucas: "G2 aprovado"). Nenhum pacote novo. Ajustes do analyze já aplicados (reprovisionar só com licença `Trial`/`Ativa`, empresa TARSYS não desativa, medição do SC-002 na T043).
+
+---
+
+## Phase 1: Setup
+
+- [X] T001 [P] Validador mínimo de JSON Schema para os testes (palavras da research R11, `$ref` local) em `tests/Tarsys.Backoffice.IntegrationTests/Infra/ValidadorSchema.cs`, com teste próprio em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ValidadorSchemaTests.cs`: os exemplos de `docs/contratos/exemplos/` e `docs/contratos/eventos/exemplos/` passam; cada exemplo com um campo obrigatório removido, um `enum` errado e um campo a mais falha; nenhum schema usa palavra fora da lista
+  > Evidência red: `dotnet build` dos testes de integração → CS0103 "ValidadorSchema" não existe. Verde: 18/18 (4 exemplos válidos; sem `tenantId`, com campo a mais, enum, pattern, tipo, `minItems`, `uniqueItems`, `minimum` e `propertyNames` recusados; nenhum schema usa palavra fora da lista). Números lidos pelo texto JSON (um `JsonValue` criado de `int` não converte para `decimal`).
+- [X] T002 [P] `BackofficeFactory` com dois destinos de webhook (`CRM`, `TARSYSBOT`) apontando para o `ReceptorWebhookFalso`, que passa a separar o que recebeu por destino e a verificar a assinatura, em `tests/Tarsys.Backoffice.IntegrationTests/Infra/` — research R1, R13
+  > Evidência red: `dotnet build` → CS0117 `BackofficeFactory` sem `HostCrm`, `HostBot`, `SegredoCrmTeste`, `SegredoBotTeste`. Verde: `ReceptorProdutosTests` 2/2 (evento para `CRM` chega em `crm.receptor.local` assinado com o segredo do CRM e não valida com o do Bot; idem `TARSYSBOT`). O receptor ganhou `EsperarAsync` e `WebhookRecebido.AssinaturaValida`.
+- [X] T003 [P] Descrição de `limites` em `docs/contratos/configuracao.v1.schema.json` ("chave ausente = sem limite"; objeto vazio = nenhum limite) e o mesmo em `docs/contratos/README.md` — spec FR-006 (só descrição, Art. VII)
+  > Só descrição (Art. VII): `limites` em `configuracao.v1.schema.json` e a regra de `modulos`/`limites` no `docs/contratos/README.md`.
+
+> **Fim da fase 1:** build sem aviso, `dotnet format` limpo, suíte 507/507. No caminho, o teste de tempo do login da 003 (`TempoRespostaTests.Recusas_MesmaRespostaETempoIndistinguivel`) falhou duas vezes com a suíte inteira (diferença de 17 ms para um limite de 14,6 ms) e passou sozinho: os casos eram medidos em sequência e a carga da máquina mudava entre eles. Passou a intercalar os casos (um de cada por rodada), sem mudar os limites.
+
+---
+
+## Phase 2: Foundational (bloqueia as histórias)
+
+### Testes primeiro
+
+- [ ] T004 [P] Unitário: `Empresa.Desativar`/`Reativar` (transições do data-model, `REGRA_NEGOCIO` na situação pedida), `IncluirUnidade` recusada com a empresa desativada, em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/EmpresaSituacaoTests.cs` — spec FR-014, FR-015
+- [ ] T005 [P] Integração: catálogo `gestao.Modulo` tem os 10 módulos da research R5, cada um no seu produto, em `tests/Tarsys.Backoffice.IntegrationTests/Gestao/ModulosTests.cs`
+- [ ] T006 [P] Integração: `IAuditoria.Registrar` grava `RegistroAuditoria` na transação do command (some se o command falhar) em `tests/Tarsys.Backoffice.IntegrationTests/Pipeline/AuditoriaExplicitaTests.cs` — research R10
+- [ ] T007 [P] Unitário: `AvisosProdutos` — `ConfiguracaoAlteradaAsync` grava um evento por produto com licença não cancelada (ou só o produto dado), nada sem licença; `ProvisionarAsync` monta o payload v2 (empresa, licença, módulos do produto, unidades) em `tests/Tarsys.Backoffice.UnitTests/Application/Gestao/AvisosProdutosTests.cs` — research R2, data-model "Regras de quem recebe"
+- [ ] T008 [P] Unitário: mapa `MotivoRevogacao → motivo do evento` (`AcessoDesativado → Desativado`, `AcessoAlterado → Alterado`, `SenhaProvisoria|SenhaTrocada|SenhaRedefinida → SenhaAlterada`) e `revogadoEm` truncado para baixo em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/MotivoRevogacaoTests.cs` — research R6, R7
+- [ ] T009 [P] Arquitetura: Gestao só usa da Identidade a `ISessoesDaEmpresa` (e Identidade continua só com a `IGestaoConsulta`); todo controller tem `[AdministrativeAccess]`, a política `ServicoConfiguracao` ou está na lista pública, em `tests/Tarsys.Backoffice.ArchitectureTests/FronteiraModulosTests.cs` e `AcessoAdministrativoTests.cs` — research R4, R8
+
+### Implementação
+
+- [ ] T010 `Empresa.Desativar`/`Reativar` e a guarda em `IncluirUnidade` em `src/Tarsys.Backoffice.Domain/Gestao/Empresas/Empresa.cs` (T004 verde)
+- [ ] T011 Entidade `Modulo` em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/Modulo.cs`, configuração e seed em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/Configurations/`, migração `AdicionarModulosProduto` (revisada, só aditiva) e SQL idempotente em `specs/004-contrato-com-produtos/sql/gestao.sql` testado sobre 003 → 004 → 004 (T005 verde) — Art. VIII
+- [ ] T012 Porta `IAuditoria` em `src/Tarsys.Backoffice.Application/Abstractions/Cqrs.cs` e implementação em `src/Tarsys.Backoffice.Infrastructure/Persistence/Comum/Auditoria.cs` (T006 verde)
+- [ ] T013 `AvisosProdutos` em `src/Tarsys.Backoffice.Application/Gestao/Produtos/AvisosProdutos.cs`, com a leitura de licenças, módulos e unidades por uma porta da Gestao implementada em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/`; log de cada evento gravado (tipo, destino, empresa, sem corpo) (T007 verde) — Art. X
+- [ ] T014 `Revogacao`, `MotivoRevogacao` e a nova assinatura de `IRevogacaoSessoes` em `src/Tarsys.Backoffice.Application/Identidade/Portas.cs`; os 5 chamadores passam o motivo tipado e `acesso.Produtos` capturado antes da mudança (`Acessos.cs`, `PrimeiroAcesso.cs`, `RedefinicaoSenha.cs`); `RevogacaoSessoes` grava `AcessoRevogado` v1 por produto de cliente (sem `BACKOFFICE`), com `revogadoEm` truncado do mesmo `agora` (T008 verde; testes da 003 continuam verdes)
+- [ ] T015 Porta `ISessoesDaEmpresa` em `src/Tarsys.Backoffice.Application/Contratos/ISessoesDaEmpresa.cs` e implementação em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/SessoesDaEmpresa.cs` (encerra sessões, revoga autorizações e tokens de cada acesso, registro de autenticação `EmpresaDesativada`, sem `AcessoRevogado`) (T009 verde)
+
+**Checkpoint**: build sem aviso, suíte verde (inclusive a da 003).
+
+---
+
+## Phase 3: User Story 1 — O CRM lê a configuração (P1) 🎯 MVP
+
+**Goal**: `GET /api/v1/tenants/{tenantId}/configuracao?produto=` com ETag e 304, só para o serviço do produto.
+
+**Independent Test**: spec US1.
+
+### Testes primeiro
+
+- [ ] T016 [P] [US1] Integração: cenários 1–6 da US1 (200 válido pelo schema com `versao` = `ETag`; 304 com `If-None-Match`, com lista de tags e com `*`; novo `ETag` depois de mudar empresa, unidade, licença; `bot-api` em `CRM` → 403 `PROIBIDO`; empresa inexistente ou sem licença do produto → 404; token de pessoa e de staff → 403; sem token → 401) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoTests.cs`
+- [ ] T017 [P] [US1] Integração: conteúdo — só licença cancelada → `status = Cancelada` (a mais recente); unidades desativadas com `ativa = false`; módulos do produto; `limites` vazio; parâmetro de módulo `CRM.` criado no teste aparece com valor resolvido e `escoposPermitidos` com `Tenant`; parâmetro `auth.*` não aparece; `ETag` igual em duas leituras sem mudança, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoConteudoTests.cs` — research R3, R12
+
+### Implementação
+
+- [ ] T018 [US1] `ObterConfiguracaoQuery` + validator + handler em `src/Tarsys.Backoffice.Application/Gestao/Features/Configuracao/ObterConfiguracao.cs` e a projeção (`AsNoTracking`, ordem estável) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/ConsultaConfiguracao.cs`; ETag por hash (research R3)
+- [ ] T019 [US1] Política `ServicoConfiguracao` (aud, escopo, cliente → produto) em `src/Tarsys.Backoffice.Api/Seguranca/ServicoConfiguracao.cs` e `ConfiguracaoController` em `src/Tarsys.Backoffice.Api/Controllers/Integracao/ConfiguracaoController.cs` (ETag, `If-None-Match`, 304) (T016–T017 verdes)
+
+**Checkpoint**: US1 sozinha entrega a leitura que o CRM e o Bot precisam.
+
+---
+
+## Phase 4: User Story 2 — Provisionamento (P1)
+
+**Goal**: `TenantProvisionado` v2 ao registrar a licença e pelo reenvio do staff.
+
+### Testes primeiro
+
+- [ ] T020 [P] [US2] Integração: cenários 1–4 da US2 (registro grava o evento na transação e o receptor do produto recebe, assinado e válido pelo schema; o outro produto não recebe nada; reprovisionar → 202 com `eventId`, dados atuais, auditado; sem licença `Trial`/`Ativa` ou empresa desativada → 422; registro recusado não grava evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ProvisionamentoTests.cs`
+
+### Implementação
+
+- [ ] T021 [US2] `RegistrarLicencaHandler` chama `AvisosProdutos.ProvisionarAsync` em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/Licencas.cs`
+- [ ] T022 [US2] `ReprovisionarProdutoCommand` + handler (auditoria explícita) em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/ReprovisionarProduto.cs` e `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffLicencasController.cs` (T020 verde)
+
+---
+
+## Phase 5: User Story 3 — Acesso revogado em segundos (P1)
+
+**Goal**: `AcessoRevogado` em toda revogação de acesso, para os produtos que o acesso tinha.
+
+### Testes primeiro
+
+- [ ] T023 [P] [US3] Integração: cenários 1, 3, 4, 5 e 6 da US3 (desativar → um evento por produto liberado, `motivo = Desativado`, `revogadoEm` sem fração; só CRM → só CRM; alteração que tira o Bot → Bot recebe `Alterado`; senha provisória, redefinida e trocada → `SenhaAlterada`; na troca pela própria pessoa a sessão em uso renova; acesso do staff → nenhum evento; sair, ocioso e reuso de refresh → nenhum evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/AcessoRevogadoTests.cs` — spec FR-011
+- [ ] T024 [P] [US3] Integração: `revogadoEm` coerente com a revogação (FR-012): com `FakeTimeProvider`, token renovado depois da revogação tem `iat >= revogadoEm`; renovação com o refresh antigo recusada, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/RevogadoEmTests.cs`
+
+### Implementação
+
+- [ ] T025 [US3] Ajustes que os testes pedirem em `RevogacaoSessoes` e nos chamadores (a gravação veio na T014) (T023–T024 verdes)
+
+---
+
+## Phase 6: User Story 4 — Configuração alterada (P1)
+
+**Goal**: `ConfiguracaoTenantAlterada` em toda mudança que entra na configuração.
+
+### Testes primeiro
+
+- [ ] T026 [P] [US4] Integração: cenários 1–4 da US4 (editar empresa; criar, renomear, desativar, reativar unidade → CRM e Bot; editar, ativar, suspender, reativar, cancelar licença do Bot → só Bot, inclusive cancelamento; empresa só com licença cancelada não recebe; operação recusada não grava; registrar licença não gera este evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoAlteradaTests.cs`
+- [ ] T027 [P] [US4] Integração: valor de parâmetro de módulo de produto com licença → evento para o produto; parâmetro `auth.*` → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ParametroProdutoTests.cs` — research R12
+
+### Implementação
+
+- [ ] T028 [US4] Chamadas a `AvisosProdutos.ConfiguracaoAlteradaAsync` em `EditarEmpresa.cs`, `Unidades.cs` e nos handlers de licença (`Licencas.cs`) em `src/Tarsys.Backoffice.Application/Gestao/Features/` (T026 verde)
+- [ ] T029 [US4] Evento no `DefinirValorParametroHandler` quando a definição é de módulo de produto, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/DefinirValorParametro.cs` (T027 verde)
+
+---
+
+## Phase 7: User Story 5 — Desativar e reativar a empresa (P1)
+
+**Goal**: empresa desativada derruba todas as sessões e fica bloqueada nos produtos.
+
+### Testes primeiro
+
+- [ ] T030 [P] [US5] Integração: cenários 1–5 da US5 (desativar com duas sessões abertas → renovação recusada para as duas, `ConfiguracaoTenantAlterada` por produto, configuração com `ativa = false`, nenhum `AcessoRevogado`, auditado; login recusado com a resposta única; reativar → entra de novo; repetir → 422; registrar licença, criar unidade e criar acesso na desativada → 422; empresa TARSYS → 422) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/EmpresaDesativadaTests.cs`
+- [ ] T031 [P] [US5] Integração: licença cancelada → renovação do token daquele produto recusada, do outro produto segue; suspensa → renova (FR-016, research R9) em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/LicencaCanceladaTests.cs`
+
+### Implementação
+
+- [ ] T032 [US5] `MudarSituacaoEmpresaCommand` + validator + handler (usa `ISessoesDaEmpresa` e `AvisosProdutos`) em `src/Tarsys.Backoffice.Application/Gestao/Features/Empresas/MudarSituacaoEmpresa/MudarSituacaoEmpresa.cs` e `POST /api/v1/empresas/{id}/{acao:regex(^(desativar|reativar)$)}` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffEmpresasController.cs`
+- [ ] T033 [US5] Guardas de empresa desativada em `RegistrarLicencaHandler` (`Licencas.cs`), na inclusão de unidade (`Unidades.cs`) e em `CriarAcessoHandler` (`Acessos.cs`, pela `IGestaoConsulta`) (T030–T031 verdes)
+
+---
+
+## Phase 8: User Story 6 — Reenviar o que falhou (P2)
+
+**Goal**: o staff lista os `Falhou` e reenvia sem mexer no banco.
+
+### Testes primeiro
+
+- [ ] T034 [P] [US6] Integração: cenários 1–4 da US6 (lista com filtros e paginação, sem corpo nem conteúdo; reenviar um → `Pendente`, tentativas 0, entregue com o mesmo `eventId`, auditado; reenviar destino → quantidade; item não `Falhou` → 422; inexistente → 404; destino sem itens → 0; e-mail `Falhou` reenviado chega ao Mailpit) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/ReenvioTests.cs`
+
+### Implementação
+
+- [ ] T035 [US6] Porta `IOutboxAdministracao` em `src/Tarsys.Backoffice.Application/Abstractions/Cqrs.cs`, casos de uso `ListarFalhasOutboxQuery`, `ReenviarOutboxCommand`, `ReenviarOutboxDestinoCommand` em `src/Tarsys.Backoffice.Application/Outbox/` e implementação em `src/Tarsys.Backoffice.Infrastructure/Outbox/OutboxAdministracao.cs`
+- [ ] T036 [US6] `StaffOutboxController` (`[AdministrativeAccess]`) em `src/Tarsys.Backoffice.Api/Controllers/Comum/StaffOutboxController.cs` (T034 verde)
+
+---
+
+## Phase 9: Polish & contrato
+
+- [ ] T037 [P] Contrato: rotas e métodos gerados no OpenAPI iguais a `contracts/configuracao-api.openapi.yaml` (1 operação) e `contracts/staff-produtos-api.openapi.yaml` (6 operações, com `{acao}` expandido), como o T075 da 003, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoProdutosTests.cs` — spec FR-020
+- [ ] T038 [P] Contrato: corpo real da configuração e dos três eventos (capturados no receptor) válidos pelos schemas de `docs/contratos/` em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoEventosTests.cs` — spec FR-020, SC-003
+- [ ] T039 "Pronto quando" de ponta a ponta (research R13): `TenantProvisionado` v2 → configuração com o token do `crm-api` → desativar o acesso → `AcessoRevogado` → validador de referência recusa o token com `iat < revogadoEm` e aceita o renovado depois (se a renovação ainda for possível) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ProntoQuandoTests.cs` — spec FR-021, SC-001
+- [ ] T040 [P] Fluxos para o front: `docs/front/07`, `10`, `12`, `13` alterados (fecha o **[Spec 004]**) e `docs/front/14-staff-entregas-com-falha.md` novo, no nível da ADR-0012 do CRM (método, URL, headers, schemas, estados, erros); índice `docs/front/README.md` — spec "Fluxos para o front", SC-008
+- [ ] T041 [P] `specs/004-contrato-com-produtos/aviso-crm-bot.md` (configuração, três eventos, regra §7.5 com `iat < revogadoEm` em segundos, `limites` vazio, catálogo de módulos, destinos e segredos) — spec FR-022; nada enviado sem o OK do Lucas
+- [ ] T042 [P] `docs/contratos/eventos/README.md` (quem emite cada evento, quando e para quem; v1 do `TenantProvisionado` descontinuada, FR-013), `docs/padroes/README.md` (porta `ISessoesDaEmpresa`, `IAuditoria`, `Controllers/Integracao`), `docs/processo/homologacao-render.md` (variáveis `Outbox__Destinos__CRM__*` e `__TARSYSBOT__*`, SQL da 004)
+- [ ] T043 Quickstart executado: suíte, build `-warnaserror`, `dotnet format --verify-no-changes` e o roteiro manual 1–8 num ambiente parecido com o Render (como o T080 da 003), medindo o tempo entre desativar o acesso e o `AcessoRevogado` chegar ao receptor (SC-002: até 1 min)
+- [ ] T044 G5: revisão completa em `specs/004-contrato-com-produtos/revisao.md` (padrões, spec, segurança, testes, contratos); achados bloqueantes resolvidos
+
+---
+
+## Dependências
+
+- Phase 1 → Phase 2 → histórias. US1–US6 dependem só da Phase 2 e podem seguir em qualquer ordem; a ordem sugerida é US1 → US2 → US3 → US4 → US5 → US6.
+- T039 depende de US1, US2 e US3. T037–T038 depois de todas as rotas e eventos. T043–T044 por último.
+
+## Paralelismo
+
+- Testes `[P]` de cada fase podem ser escritos juntos.
+- T040–T042 (documentação) em paralelo com a Phase 9 de testes.
+
+## Estratégia
+
+MVP = Phase 1 + 2 + US1 + US2 + US3 (é o "Pronto quando"). US4–US6 completam o contrato.

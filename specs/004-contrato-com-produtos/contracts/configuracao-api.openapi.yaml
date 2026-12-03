@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — configuração da empresa por produto (v1)
+  version: "1.0.0"
+  description: |
+    Lida pelos serviços dos produtos (crm-api, bot-api) com o token de serviço da spec 003
+    (client_credentials, aud BACKOFFICE, escopo backoffice.configuracao). crm-api só lê produto=CRM,
+    bot-api só produto=TARSYSBOT (spec FR-002). Corpo: docs/contratos/configuracao.v1.schema.json (FR-001, FR-004).
+    Cache do produto: 5 min + snapshot; relê ao receber ConfiguracaoTenantAlterada (visão §9.1).
+security:
+  - TokenServico: []
+paths:
+  /api/v1/tenants/{tenantId}/configuracao:
+    get:
+      summary: Configuração da empresa para um produto
+      parameters:
+        - { name: tenantId, in: path, required: true, schema: { type: string, format: uuid }, description: "Id da empresa (= TenantId nos produtos)" }
+        - { name: produto, in: query, required: true, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string }, description: "ETag recebido antes; uma ou mais tags, ou *" }
+      responses:
+        "200":
+          description: Configuração atual. O header ETag é igual ao campo versao.
+          headers:
+            ETag: { schema: { type: string }, description: 'Tag fraca, ex.: W/"3q2-7w"' }
+          content:
+            application/json:
+              schema: { $ref: "../../../docs/contratos/configuracao.v1.schema.json" }
+        "304": { description: Nada mudou desde o ETag enviado (sem corpo; repete o ETag) }
+        "400": { description: "VALIDACAO (produto ausente ou desconhecido)" }
+        "401": { description: "NAO_AUTORIZADO (sem token, token vencido ou inválido)" }
+        "403": { description: "PROIBIDO (token que não é de serviço, sem o escopo, ou produto de outro serviço)" }
+        "404": { description: "NAO_ENCONTRADO (empresa inexistente ou sem nenhuma licença do produto)" }
+components:
+  securitySchemes:
+    TokenServico:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /connect/token
+          scopes:
+            backoffice.configuracao: Ler a configuração das empresas para o próprio produto

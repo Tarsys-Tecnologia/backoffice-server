@@ -1,0 +1,100 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — API do staff, empresa nos produtos e entregas com falha (v1)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (mesma autenticação da 003: Bearer do backoffice-web com cargo StaffTarsys; fora de Production
+    também X-Chave-Staff até a 005). Todas as ações ficam na auditoria.
+    Fluxos: docs/front/10-staff-empresas.md, 12-staff-licencas.md, 14-staff-entregas-com-falha.md.
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/empresas/{id}/{acao}:
+    post:
+      summary: Desativa ou reativa a empresa (spec FR-014)
+      description: |
+        desativar: todas as sessões e refresh tokens dos acessos da empresa caem; cada produto com licença não
+        cancelada recebe ConfiguracaoTenantAlterada; nenhum AcessoRevogado. reativar: só volta a situação Ativa
+        e avisa os produtos.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: acao, in: path, required: true, schema: { type: string, enum: [desativar, reativar] } }
+      responses:
+        "204": { description: Feito }
+        "404": { description: NAO_ENCONTRADO }
+        "422": { description: "REGRA_NEGOCIO (já está na situação pedida; empresa TARSYS não pode ser desativada)" }
+  /api/v1/empresas/{id}/produtos/{produto}/provisionar:
+    post:
+      summary: Reenvia o TenantProvisionado v2 do produto com os dados atuais (spec FR-009)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: produto, in: path, required: true, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+      responses:
+        "202": { description: Evento gravado na outbox, content: { application/json: { schema: { type: object, required: [eventId], properties: { eventId: { type: string, format: uuid } } } } } }
+        "400": { description: "VALIDACAO (produto desconhecido)" }
+        "404": { description: NAO_ENCONTRADO }
+        "422": { description: "REGRA_NEGOCIO (empresa desativada, ou sem licença Trial ou Ativa do produto)" }
+  /api/v1/outbox/falhas:
+    get:
+      summary: Lista eventos e e-mails que falharam de vez (spec FR-018)
+      parameters:
+        - { name: destino, in: query, schema: { type: string, maxLength: 50 }, description: "CRM, TARSYSBOT ou o destino de e-mail" }
+        - { name: tipo, in: query, schema: { type: string, enum: [Webhook, Email] } }
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanhoPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: Página de falhas, mais antigas primeiro
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, total, pagina, tamanhoPagina]
+                properties:
+                  itens: { type: array, items: { $ref: "#/components/schemas/Falha" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+                  tamanhoPagina: { type: integer }
+        "400": { description: VALIDACAO }
+  /api/v1/outbox/{id}/reenviar:
+    post:
+      summary: Volta um item Falhou para Pendente, mesmo id (spec FR-019)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "204": { description: Item volta a ser entregue pelo worker }
+        "404": { description: NAO_ENCONTRADO }
+        "422": { description: "REGRA_NEGOCIO (item não está Falhou)" }
+  /api/v1/outbox/reenviar:
+    post:
+      summary: Volta todos os itens Falhou de um destino para Pendente (spec FR-019)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [destino], properties: { destino: { type: string, minLength: 1, maxLength: 50 } } }
+      responses:
+        "200": { description: Quantos voltaram, content: { application/json: { schema: { type: object, required: [quantidade], properties: { quantidade: { type: integer, minimum: 0 } } } } } }
+        "400": { description: VALIDACAO }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Falha:
+      type: object
+      description: Sem o corpo do evento nem o conteúdo do e-mail.
+      required: [id, tipo, destino, criadoEm, tentativas]
+      properties:
+        id: { type: string, format: uuid, description: "= eventId para webhooks" }
+        tipo: { type: string, enum: [Webhook, Email] }
+        eventType: { type: [string, "null"] }
+        versao: { type: [integer, "null"] }
+        destino: { type: string }
+        empresaId: { type: [string, "null"], format: uuid }
+        criadoEm: { type: string, format: date-time }
+        tentativas: { type: integer }
+        ultimoErro: { type: [string, "null"] }
