@@ -51,6 +51,11 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public const string SegredoTeste = "segredo-webhook-de-teste-nao-usar-em-producao";
 
+    /// <summary>Segredos dos clientes de serviço (US8) só para os testes.</summary>
+    public const string SegredoCrmApiTeste = "segredo-crm-api-de-teste-nao-usar";
+
+    public const string SegredoBotApiTeste = "segredo-bot-api-de-teste-nao-usar";
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), Mailpit.IniciarAsync());
@@ -99,6 +104,12 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Oidc:Clientes:conta-web:PostLogoutRedirectUris:0", "https://conta.teste/");
         builder.UseSetting("Oidc:Clientes:conta-web:Origens:0", "https://conta.teste");
         builder.UseSetting("Oidc:Clientes:conta-web:Escopos:0", "backoffice.acessos");
+        builder.UseSetting("Oidc:Clientes:crm-api:Tipo", "confidencial");
+        builder.UseSetting("Oidc:Clientes:crm-api:Segredo", SegredoCrmApiTeste);
+        builder.UseSetting("Oidc:Clientes:crm-api:Escopos:0", "backoffice.configuracao");
+        builder.UseSetting("Oidc:Clientes:bot-api:Tipo", "confidencial");
+        builder.UseSetting("Oidc:Clientes:bot-api:Segredo", SegredoBotApiTeste);
+        builder.UseSetting("Oidc:Clientes:bot-api:Escopos:0", "backoffice.configuracao");
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");

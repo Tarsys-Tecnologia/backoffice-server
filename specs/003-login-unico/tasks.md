@@ -243,8 +243,10 @@ As histórias dependem de pessoas e acessos existirem. Os testes das histórias 
 
 ## Phase 10: User Story 8 — Serviços do CRM e do Bot (P2)
 
-- [ ] T073 [P] [US8] Integração: client credentials `crm-api` → token `aud = BACKOFFICE`, escopo `backoffice.configuracao`, sem `tenant_id`; segredo errado → `invalid_client` em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/ClientCredentialsTests.cs` — US8-1, US8-2
-- [ ] T074 [US8] Clientes `crm-api` e `bot-api` com segredo por configuração e tratamento do grant no token passthrough — research R3
+- [X] T073 [P] [US8] Integração: client credentials `crm-api` → token `aud = BACKOFFICE`, escopo `backoffice.configuracao`, sem `tenant_id`; segredo errado → `invalid_client` em `tests/Tarsys.Backoffice.IntegrationTests/Oidc/ClientCredentialsTests.cs` — US8-1, US8-2
+  > Em `ClientCredentialsTests.cs` (7): `crm-api` e `bot-api` → token validado só pelo JWKS com `aud = BACKOFFICE`, `sub` = cliente, escopo de configuração, sem `tenant_id`, `pessoa_id`, `cargo` e `unidades`, sem refresh, 10 min; sem `scope` recebe o de configuração; segredo errado → `invalid_client`; escopo não liberado → 400 (o OpenIddict responde `invalid_request`, não `invalid_scope`: o teste aceita os dois); cliente público não usa o fluxo; token de serviço na API do staff → 403. Evidência red: 5 de 7 (o token passthrough recusava o fluxo com `unsupported_grant_type`). Segredo errado e cliente público já eram barrados pelo OpenIddict.
+- [X] T074 [US8] Clientes `crm-api` e `bot-api` com segredo por configuração e tratamento do grant no token passthrough — research R3
+  > Clientes confidenciais da configuração já eram cadastrados (fase 2, `Oidc:Clientes:<id>:Tipo = confidencial` e `:Segredo` por secret). Novo: `EmitirTokenServicoQuery` (Application; só `crm-api` e `bot-api`; validade do sistema) com unitários em `EmitirTokenServicoHandlerTests.cs`, e o ramo de client credentials no token passthrough. `docs/contratos/token.md` com o token de serviço definido.
 
 ---
 

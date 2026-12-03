@@ -54,7 +54,7 @@ Exemplo (access token de uma gerente no CRM):
 }
 ```
 
-Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Proposta]**
+Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa continua **[Proposta]** (spec 006).
 
 ## Clientes, audiências e escopos
 

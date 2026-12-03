@@ -55,6 +55,11 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
     {
         var pedido = HttpContext.GetOpenIddictServerRequest()
                      ?? throw new InvalidOperationException("Pedido OIDC ausente.");
+        if (pedido.IsClientCredentialsGrantType())
+        {
+            return await TokenDeServicoAsync(pedido, ct);
+        }
+
         if (!pedido.IsAuthorizationCodeGrantType() && !pedido.IsRefreshTokenGrantType())
         {
             return Recusar(Errors.UnsupportedGrantType, "Fluxo não suportado.");
@@ -94,6 +99,29 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         // O retorno é sempre o próprio /connect/authorize, montado aqui (nunca vem do cliente).
         var retorno = "/connect/authorize" + Microsoft.AspNetCore.Http.QueryString.Create(parametros).ToUriComponent();
         return Redirect($"{urlFront}?retorno={Uri.EscapeDataString(retorno)}");
+    }
+
+    /// <summary>
+    /// Client credentials (US8): o OpenIddict já conferiu o segredo, a permissão do fluxo e o escopo pedido. O token leva
+    /// <c>sub</c> = id do cliente, sem empresa nem pessoa (docs/contratos/token.md).
+    /// </summary>
+    private async Task<IActionResult> TokenDeServicoAsync(OpenIddictRequest pedido, CancellationToken ct)
+    {
+        var cliente = pedido.ClientId ?? string.Empty;
+        var dados = await dispatcher.Query(new EmitirTokenServicoQuery(cliente), ct);
+        if (!dados.IsSuccess)
+        {
+            return Recusar(Errors.UnauthorizedClient, dados.Error!.Message);
+        }
+
+        var pedidos = pedido.GetScopes();
+        var identidade = new ClaimsIdentity(TokenValidationParameters.DefaultAuthenticationType, Claims.Name, Claims.Role);
+        identidade.SetClaim(Claims.Subject, cliente);
+        identidade.SetScopes(pedidos.IsDefaultOrEmpty ? [.. dados.Value.Escopos] : pedidos.Intersect(dados.Value.Escopos));
+        identidade.SetAudiences(dados.Value.Audiencia);
+        identidade.SetAccessTokenLifetime(dados.Value.ValidadeAccessToken);
+        identidade.SetDestinations(_ => [Destinations.AccessToken]);
+        return SignIn(new ClaimsPrincipal(identidade), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
     private ForbidResult Recusar(string erro, string descricao) =>
