@@ -43,7 +43,7 @@
       "type": "object",
       "propertyNames": { "pattern": "^Max[A-Za-z]+$" },
       "additionalProperties": { "type": "integer", "minimum": 0 },
-      "description": "Limites da licença (do plano, com a sobrescrita da licença). Ex.: MaxUsuarios, MaxUnidades, MaxInstancias, MaxMensagensMes."
+      "description": "Limites da licença (do plano, com a sobrescrita da licença). Ex.: MaxUsuarios, MaxUnidades, MaxInstancias, MaxMensagensMes. Chave ausente = sem limite para ela; objeto vazio = nenhum limite (enquanto não houver catálogo de planos, a configuração vai vazia, spec 004 FR-006)."
     },
     "parametros": {
       "type": "array",

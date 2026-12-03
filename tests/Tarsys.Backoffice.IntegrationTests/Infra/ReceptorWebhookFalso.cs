@@ -1,10 +1,18 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using Tarsys.Backoffice.Infrastructure.Outbox;
 
 namespace Tarsys.Backoffice.IntegrationTests.Infra;
 
 /// <summary>Uma requisição de webhook recebida pelo receptor de teste.</summary>
-public sealed record WebhookRecebido(Uri Url, IReadOnlyDictionary<string, string> Headers, string Corpo, DateTimeOffset RecebidoEm);
+public sealed record WebhookRecebido(Uri Url, IReadOnlyDictionary<string, string> Headers, string Corpo, DateTimeOffset RecebidoEm)
+{
+    /// <summary>Confere a assinatura como o receptor do CRM: HMAC do timestamp + corpo bruto com o segredo do destino.</summary>
+    public bool AssinaturaValida(string segredo) =>
+        Headers.TryGetValue("X-Tarsys-Timestamp", out var timestamp) && Headers.TryGetValue("X-Tarsys-Signature", out var assinatura)
+        && AssinaturaWebhook.Validar(segredo, long.Parse(timestamp, CultureInfo.InvariantCulture), Corpo, assinatura);
+}
 
 /// <summary>
 /// Receptor de webhook em memória (substitui a rede no HttpClient do entregador). Guarda o que recebeu e
@@ -16,6 +24,23 @@ public sealed class ReceptorWebhookFalso : HttpMessageHandler
     private readonly ConcurrentDictionary<string, Func<HttpStatusCode?>> _respostas = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<WebhookRecebido> Recebidos => [.. _recebidos];
+
+    /// <summary>Espera (até 15 s) chegar um webhook que satisfaça o filtro; falha o teste se não chegar.</summary>
+    public async Task<WebhookRecebido> EsperarAsync(Func<WebhookRecebido, bool> filtro, CancellationToken ct)
+    {
+        var limite = DateTimeOffset.UtcNow.AddSeconds(15);
+        while (DateTimeOffset.UtcNow < limite)
+        {
+            if (_recebidos.FirstOrDefault(filtro) is { } recebido)
+            {
+                return recebido;
+            }
+
+            await Task.Delay(100, ct);
+        }
+
+        throw new TimeoutException("O webhook esperado não chegou ao receptor em 15 s.");
+    }
 
     /// <summary>Define a resposta para um host. <c>null</c> simula timeout/erro de rede.</summary>
     public void Responder(string host, Func<HttpStatusCode?> resposta) => _respostas[host] = resposta;

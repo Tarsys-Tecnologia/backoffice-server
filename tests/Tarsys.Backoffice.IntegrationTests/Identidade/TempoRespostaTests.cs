@@ -39,11 +39,12 @@ public sealed class TempoRespostaTests(BackofficeFactory factory)
 
         var navegador = new ClienteOidc(factory);
         var csrf = await navegador.CsrfAsync();
-        var medianas = new Dictionary<string, double>();
-        foreach (var (caso, dados) in casos)
+        // Casos intercalados (um de cada por rodada): a carga da máquina, que varia com a suíte rodando em paralelo,
+        // afeta todos os casos igual e não vira diferença entre eles.
+        var tempos = casos.Keys.ToDictionary(c => c, _ => new List<double>());
+        for (var i = 0; i < _chamadas + 5; i++)
         {
-            var tempos = new List<double>();
-            for (var i = 0; i < _chamadas + 5; i++)
+            foreach (var (caso, dados) in casos)
             {
                 var (codigo, usuario, senha) = dados(i);
                 using var pedido = new HttpRequestMessage(HttpMethod.Post, "/api/v1/autenticacao/entrar")
@@ -58,13 +59,16 @@ public sealed class TempoRespostaTests(BackofficeFactory factory)
                 (await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("CREDENCIAIS_INVALIDAS", caso);
                 if (i >= 5)
                 {
-                    tempos.Add(relogio.Elapsed.TotalMilliseconds);
+                    tempos[caso].Add(relogio.Elapsed.TotalMilliseconds);
                 }
             }
-
-            tempos.Sort();
-            medianas[caso] = (tempos[_chamadas / 2 - 1] + tempos[_chamadas / 2]) / 2;
         }
+
+        var medianas = tempos.ToDictionary(t => t.Key, t =>
+        {
+            t.Value.Sort();
+            return (t.Value[_chamadas / 2 - 1] + t.Value[_chamadas / 2]) / 2;
+        });
 
         var maior = medianas.Values.Max();
         var diferenca = maior - medianas.Values.Min();

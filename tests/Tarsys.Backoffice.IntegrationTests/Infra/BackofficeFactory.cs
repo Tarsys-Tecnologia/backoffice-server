@@ -51,6 +51,15 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public const string SegredoTeste = "segredo-webhook-de-teste-nao-usar-em-producao";
 
+    /// <summary>Destinos dos produtos (spec 004, research R1): host e segredo próprios, no mesmo receptor.</summary>
+    public const string HostCrm = "crm.receptor.local";
+
+    public const string HostBot = "bot.receptor.local";
+
+    public const string SegredoCrmTeste = "segredo-webhook-crm-de-teste-nao-usar";
+
+    public const string SegredoBotTeste = "segredo-webhook-bot-de-teste-nao-usar";
+
     /// <summary>Segredos dos clientes de serviço (US8) só para os testes.</summary>
     public const string SegredoCrmApiTeste = "segredo-crm-api-de-teste-nao-usar";
 
@@ -119,6 +128,10 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Email:Remetente:Nome", "Tarsys (teste)");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Url", "https://receptor-teste.local/webhooks");
         builder.UseSetting($"Outbox:Destinos:{DestinoTeste}:Segredo", SegredoTeste);
+        builder.UseSetting("Outbox:Destinos:CRM:Url", $"https://{HostCrm}/webhooks/backoffice");
+        builder.UseSetting("Outbox:Destinos:CRM:Segredo", SegredoCrmTeste);
+        builder.UseSetting("Outbox:Destinos:TARSYSBOT:Url", $"https://{HostBot}/webhooks/backoffice");
+        builder.UseSetting("Outbox:Destinos:TARSYSBOT:Segredo", SegredoBotTeste);
         // Todos os testes saem do mesmo "IP": o limite por IP (FR-026) fica alto aqui e é testado com limites baixos à parte.
         foreach (var limite in new[] { "Entrar", "Codigo", "CodigoReenviar", "EsqueciSenha", "Links", "Token" })
         {

@@ -20,6 +20,7 @@ O Backoffice é dono dos contratos que o CRM e o TarsysBot consomem (Art. VII). 
 - Autenticação: client credentials do produto (`crm-api` ou `bot-api`), escopo `backoffice.configuracao` ([token.md](token.md)). Cada credencial só lê o próprio produto (`crm-api` com `produto=TARSYSBOT` → 403 `PROIBIDO`). **[Proposta]**
 - 200 com o corpo do [schema](configuracao.v1.schema.json) e header `ETag` igual a `versao`. Com `If-None-Match` igual → 304 sem corpo.
 - Empresa inexistente ou sem licença do produto → 404 `NAO_ENCONTRADO`. Licença cancelada **não** é 404: a configuração vem com `licenca.status = Cancelada`.
+- `modulos`: até existir catálogo de planos, todos os módulos do produto vêm ligados. `limites`: chave ausente = sem limite; até o catálogo, o objeto vem vazio (spec 004, FR-006). **[Lucas, 03/12]**
 - O caminho usa `tenants` porque é o contrato já publicado no CRM (ADR-0003 do CRM). O produto mantém cache de 5 min e snapshot persistido, e continua com o último snapshot se o Backoffice cair.
 
 ## O que segue o CRM (ADR-0012)
