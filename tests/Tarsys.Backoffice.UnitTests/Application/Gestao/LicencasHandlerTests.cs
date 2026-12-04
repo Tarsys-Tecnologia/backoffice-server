@@ -1,9 +1,13 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Features.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
@@ -14,8 +18,13 @@ public sealed class LicencasHandlerTests
     private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
     private readonly ILicencaRepositorio _repositorio = Substitute.For<ILicencaRepositorio>();
     private readonly FakeTimeProvider _relogio = new(_agora);
+    private readonly IOutbox _outbox = Substitute.For<IOutbox>();
+    private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
 
-    private RegistrarLicencaHandler Registrar => new(_repositorio, _relogio);
+    private RegistrarLicencaHandler Registrar => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio), _relogio);
+
+    private static Empresa NovaEmpresa() =>
+        Empresa.Criar(new DadosEmpresa { Codigo = "exemplo", Nome = "Depósito Exemplo", Unidades = ["Loja Centro"] }, _agora).Value;
 
     private static RegistrarLicencaCommand Comando(string produto = ProdutoTarsys.Crm) =>
         new(Guid.CreateVersion7(), produto, "Piloto", "Trial", _agora, _agora.AddDays(60));
@@ -23,7 +32,7 @@ public sealed class LicencasHandlerTests
     [Fact]
     public async Task Registrar_EmpresaInexistente_NaoEncontrado()
     {
-        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
+        _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Empresa?)null);
 
         var resultado = await Registrar.Handle(Comando(), CancellationToken.None);
 
@@ -34,7 +43,7 @@ public sealed class LicencasHandlerTests
     [Fact]
     public async Task Registrar_Backoffice_RegraNegocio()
     {
-        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
         _repositorio.ObterProdutoAsync(ProdutoTarsys.Backoffice, Arg.Any<CancellationToken>())
             .Returns(new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false));
 
@@ -42,12 +51,13 @@ public sealed class LicencasHandlerTests
 
         resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
         _repositorio.DidNotReceive().Adicionar(Arg.Any<Licenca>());
+        _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());
     }
 
     [Fact]
     public async Task Registrar_ProdutoDesconhecido_Validacao()
     {
-        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
 
         var resultado = await Registrar.Handle(Comando("XYZ"), CancellationToken.None);
 
@@ -58,7 +68,7 @@ public sealed class LicencasHandlerTests
     public async Task Registrar_Valida_AdicionaEDevolveOId()
     {
         var comando = Comando();
-        _repositorio.EmpresaExisteAsync(comando.EmpresaId, Arg.Any<CancellationToken>()).Returns(true);
+        _repositorio.ObterEmpresaAsync(comando.EmpresaId, Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
         _repositorio.ObterProdutoAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>())
             .Returns(new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true));
 
@@ -67,6 +77,8 @@ public sealed class LicencasHandlerTests
         resultado.IsSuccess.Should().BeTrue();
         _repositorio.Received(1).Adicionar(Arg.Is<Licenca>(l =>
             l.Id == resultado.Value && l.EmpresaId == comando.EmpresaId && l.Status == StatusLicenca.Trial));
+        _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
+            e.EventType == EventosProdutos.TenantProvisionado && e.Versao == 2 && e.Destino == ProdutoTarsys.Crm));
     }
 
     [Fact]

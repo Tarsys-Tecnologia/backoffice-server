@@ -67,13 +67,17 @@
 
 ### Testes primeiro
 
-- [ ] T016 [P] [US1] Integração: cenários 1–6 da US1 (200 válido pelo schema com `versao` = `ETag`; 304 com `If-None-Match`, com lista de tags e com `*`; novo `ETag` depois de mudar empresa, unidade, licença; `bot-api` em `CRM` → 403 `PROIBIDO`; empresa inexistente ou sem licença do produto → 404; token de pessoa e de staff → 403; sem token → 401) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoTests.cs`
-- [ ] T017 [P] [US1] Integração: conteúdo — só licença cancelada → `status = Cancelada` (a mais recente); unidades desativadas com `ativa = false`; módulos do produto; `limites` vazio; parâmetro de módulo `CRM.` criado no teste aparece com valor resolvido e `escoposPermitidos` com `Tenant`; parâmetro `auth.*` não aparece; `ETag` igual em duas leituras sem mudança, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoConteudoTests.cs` — research R3, R12
+- [X] T016 [P] [US1] Integração: cenários 1–6 da US1 (200 válido pelo schema com `versao` = `ETag`; 304 com `If-None-Match`, com lista de tags e com `*`; novo `ETag` depois de mudar empresa, unidade, licença; `bot-api` em `CRM` → 403 `PROIBIDO`; empresa inexistente ou sem licença do produto → 404; token de pessoa e de staff → 403; sem token → 401) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoTests.cs`
+  > `ConfiguracaoTests` (12 casos): vermelhos num worktree no commit da fase 2 com só os testes (404, endpoint ausente); verdes com a US1. 200 válido pelo schema com `versao` = `ETag` fraco; 304 com tag igual, lista e `*`; novo `ETag` após mudar nome, unidade e licença; `bot-api` em `CRM` 403 `PROIBIDO`; inexistente e sem licença 404; produto ausente/desconhecido 400; token de pessoa e de staff 403; sem token e token inválido 401 `NAO_AUTORIZADO` com `WWW-Authenticate: Bearer`; chave do staff não abre.
+- [X] T017 [P] [US1] Integração: conteúdo — só licença cancelada → `status = Cancelada` (a mais recente); unidades desativadas com `ativa = false`; módulos do produto; `limites` vazio; parâmetro de módulo `CRM.` criado no teste aparece com valor resolvido e `escoposPermitidos` com `Tenant`; parâmetro `auth.*` não aparece; `ETag` igual em duas leituras sem mudança, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoConteudoTests.cs` — research R3, R12
+  > `ConfiguracaoConteudoTests` (5): mesmo ciclo vermelho → verde. Só canceladas → `Cancelada` da mais recente; vigente vence a cancelada; unidade desativada `ativa = false`; módulos do CRM; `limites` vazio; parâmetro `CRM.` com valor da empresa (e o do sistema na outra), escopos `Sistema`/`Tenant`, sem `auth.*`; ETag igual em duas leituras.
 
 ### Implementação
 
-- [ ] T018 [US1] `ObterConfiguracaoQuery` + validator + handler em `src/Tarsys.Backoffice.Application/Gestao/Features/Configuracao/ObterConfiguracao.cs` e a projeção (`AsNoTracking`, ordem estável) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/ConsultaConfiguracao.cs`; ETag por hash (research R3)
-- [ ] T019 [US1] Política `ServicoConfiguracao` (aud, escopo, cliente → produto) em `src/Tarsys.Backoffice.Api/Seguranca/ServicoConfiguracao.cs` e `ConfiguracaoController` em `src/Tarsys.Backoffice.Api/Controllers/Integracao/ConfiguracaoController.cs` (ETag, `If-None-Match`, 304) (T016–T017 verdes)
+- [X] T018 [US1] `ObterConfiguracaoQuery` + validator + handler em `src/Tarsys.Backoffice.Application/Gestao/Features/Configuracao/ObterConfiguracao.cs` e a projeção (`AsNoTracking`, ordem estável) em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/ConsultaConfiguracao.cs`; ETag por hash (research R3)
+  > `ObterConfiguracao.cs` (query, validator, handler, `VersaoConfiguracao` = `W/"base64url(SHA-256[..16])"` do conteúdo sem `versao`/`geradoEm`) e `ConsultaConfiguracao.cs` (AsNoTracking, ordem ordinal em memória).
+- [X] T019 [US1] Política `ServicoConfiguracao` (aud, escopo, cliente → produto) em `src/Tarsys.Backoffice.Api/Seguranca/ServicoConfiguracao.cs` e `ConfiguracaoController` em `src/Tarsys.Backoffice.Api/Controllers/Integracao/ConfiguracaoController.cs` (ETag, `If-None-Match`, 304) (T016–T017 verdes)
+  > `ServicoConfiguracao` (requisito + handler: `aud` BACKOFFICE, cliente de serviço, escopo; `RespostaDeAutorizacao` dá 401/403 em ProblemDetails só para esta política) e `ConfiguracaoController` (403 para produto de outro serviço, ETag e 304 por comparação fraca). Suíte 547/547, build 0 avisos, format limpo.
 
 **Checkpoint**: US1 sozinha entrega a leitura que o CRM e o Bot precisam.
 
@@ -85,12 +89,15 @@
 
 ### Testes primeiro
 
-- [ ] T020 [P] [US2] Integração: cenários 1–4 da US2 (registro grava o evento na transação e o receptor do produto recebe, assinado e válido pelo schema; o outro produto não recebe nada; reprovisionar → 202 com `eventId`, dados atuais, auditado; sem licença `Trial`/`Ativa` ou empresa desativada → 422; registro recusado não grava evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ProvisionamentoTests.cs`
+- [X] T020 [P] [US2] Integração: cenários 1–4 da US2 (registro grava o evento na transação e o receptor do produto recebe, assinado e válido pelo schema; o outro produto não recebe nada; reprovisionar → 202 com `eventId`, dados atuais, auditado; sem licença `Trial`/`Ativa` ou empresa desativada → 422; registro recusado não grava evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ProvisionamentoTests.cs`
+  > `ProvisionamentoTests` (7): vermelhos antes da implementação (nenhum evento gravado; rota de reenvio 404), verdes depois. Registro do CRM: 1 evento só para o CRM, receptor no host do CRM com assinatura do segredo do CRM e corpo válido pelo schema v2; registro do Bot só para o Bot; registro recusado (409) não grava; reenvio 202 com `eventId` novo, unidade nova no corpo, auditado com o `eventId`; sem licença, suspensa, cancelada ou empresa desativada → 422 `REGRA_NEGOCIO` sem evento nem auditoria; produto desconhecido 400, empresa inexistente 404, sem staff 401.
 
 ### Implementação
 
-- [ ] T021 [US2] `RegistrarLicencaHandler` chama `AvisosProdutos.ProvisionarAsync` em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/Licencas.cs`
-- [ ] T022 [US2] `ReprovisionarProdutoCommand` + handler (auditoria explícita) em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/ReprovisionarProduto.cs` e `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffLicencasController.cs` (T020 verde)
+- [X] T021 [US2] `RegistrarLicencaHandler` chama `AvisosProdutos.ProvisionarAsync` em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/Licencas.cs`
+  > `RegistrarLicencaHandler` lê a empresa com as unidades (`ILicencaRepositorio.ObterEmpresaAsync`, no lugar de `EmpresaExisteAsync`) e chama `AvisosProdutos.ProvisionarAsync` na transação. Unitários de licença ajustados e conferindo o evento (e nenhum na recusa).
+- [X] T022 [US2] `ReprovisionarProdutoCommand` + handler (auditoria explícita) em `src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/ReprovisionarProduto.cs` e `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffLicencasController.cs` (T020 verde)
+  > `ReprovisionarProduto.cs` (command, validator, handler com `ObterVigenteAsync` e `IAuditoria` `Gestao.Licenca`/`Reprovisionar` com o `eventId`) + `ReprovisionarProdutoHandlerTests` (8); `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` → 202 `{eventId}`. `ContratoStaffTests` (contrato da 002) passa a ignorar `/produtos/`, como já ignora `/acessos`: a rota é do contrato da 004 (T037). Suíte 562/562, build 0 avisos, format limpo.
 
 ---
 

@@ -1,6 +1,6 @@
 # 12 — Staff: licenças das empresas
 
-Fontes: [spec 002, US2](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros). Empresa: [10 — Staff: empresas](10-staff-empresas.md).
+Fontes: [spec 002, US2](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md); [spec 004, US2](../../specs/004-contrato-com-produtos/spec.md) e [contrato do reenvio](../../specs/004-contrato-com-produtos/contracts/staff-produtos-api.openapi.yaml). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros). Empresa: [10 — Staff: empresas](10-staff-empresas.md).
 
 ## Quando acontece
 
@@ -12,6 +12,8 @@ Regras que a tela precisa conhecer:
 - **Plano** é texto livre por enquanto (os planos com limites chegam na spec 007).
 - `validaAte` vazio = sem fim. Se informado, precisa ser depois de `validaDe`.
 - `Cancelada` é final: não volta e não pode ser editada.
+- **O produto é avisado ao registrar** a licença (evento `TenantProvisionado`, só para o produto da licença): o CRM ou o Bot cria a empresa do lado dele, com o mesmo id e as mesmas unidades. A entrega é assíncrona, segundos depois do 201; a tela não espera por ela.
+- **Reenviar provisionamento**: se o produto perdeu o aviso (ex.: estava fora do ar), o staff reenvia com os dados atuais. Só para licença `Trial` ou `Ativa` e empresa ativa.
 
 Todas as chamadas levam `X-Chave-Staff` ([00 §2.1](00-referencia-comum.md)).
 
@@ -35,8 +37,8 @@ Qualquer outra ação responde **409 `CONFLITO`**. Mostre só os botões válido
 
 | Situação | Botões |
 |---|---|
-| `Trial` | **Ativar**, **Suspender**, **Cancelar**, **Editar** |
-| `Ativa` | **Suspender**, **Cancelar**, **Editar** |
+| `Trial` | **Ativar**, **Suspender**, **Cancelar**, **Editar**, **Reenviar provisionamento** |
+| `Ativa` | **Suspender**, **Cancelar**, **Editar**, **Reenviar provisionamento** |
 | `Suspensa` | **Reativar**, **Cancelar**, **Editar** |
 | `Cancelada` | nenhum (só leitura) |
 
@@ -56,6 +58,14 @@ sequenceDiagram
     else BACKOFFICE
         BO-->>F: 422 REGRA_NEGOCIO
     end
+    Note over BO: na mesma transação, TenantProvisionado v2 para o produto da licença (entregue em segundos)
+    S->>F: Reenviar provisionamento (licença Trial ou Ativa)
+    F->>BO: POST /api/v1/empresas/{id}/produtos/{produto}/provisionar
+    alt gravado
+        BO-->>F: 202 { eventId }
+    else empresa desativada ou sem licença Trial/Ativa do produto
+        BO-->>F: 422 REGRA_NEGOCIO
+    end
     S->>F: Suspender / Reativar / Ativar / Cancelar
     F->>BO: POST /api/v1/licencas/{id}/{acao}
     BO-->>F: 204 ou 409 CONFLITO
@@ -71,7 +81,8 @@ sequenceDiagram
 | Licenças da empresa | `lista` / `vazia` | Uma linha por licença: produto, plano, situação (selo colorido), validade (`01/12/2026 a 31/01/2027` ou "sem fim"). Botão **Nova licença** desabilitado para o produto que já tem licença não cancelada |
 | Nova licença | `editando` / `enviando` / `erro-campos` | Produto (CRM ou TarsysBot), plano, situação inicial (Trial ou Ativa), início, fim (opcional) |
 | Editar | `editando` / `enviando` / `conflito-versao` | Plano e fim da validade. Em 409 de versão: "Esta licença foi alterada por outra pessoa. Recarregue para ver a versão atual." com botão **Recarregar** |
-| Ação | `confirmar` | Cancelar pede confirmação: "Cancelar a licença do CRM? Não dá para desfazer." Suspender: "A empresa perde o acesso ao CRM até ser reativada." |
+| Ação | `confirmar` | Cancelar pede confirmação: "Cancelar a licença do CRM? Não dá para desfazer." Suspender: "A empresa perde o acesso ao CRM até ser reativada." Reenviar provisionamento: "Reenviar os dados da empresa para o CRM?" |
+| Reenviar provisionamento | `enviando` / `enviado` / `erro` | Em 202: aviso "Dados reenviados para o CRM." O `eventId` da resposta é para suporte (pode ir num detalhe ou no log do navegador). Desabilitado com a empresa desativada |
 
 Datas: a API usa ISO 8601 com fuso (`2026-12-01T00:00:00-03:00`). Mostre no fuso da empresa (`fusoHorario`).
 
@@ -112,17 +123,29 @@ Resposta **204**. Mande sempre a `versao` lida: se outra pessoa salvou antes, a 
 
 `acao`: `ativar`, `suspender`, `reativar` ou `cancelar`. Sem corpo. Resposta **204**.
 
+### `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar`
+
+`produto`: `CRM` ou `TARSYSBOT`. Sem corpo. Reenvia o `TenantProvisionado` com os dados atuais da empresa (unidades, licença, módulos); a ação fica na auditoria.
+
+Resposta **202**:
+
+```json
+{ "eventId": "0193b2d5-6f1e-7c3a-9a10-2b4c6d8e0f12" }
+```
+
+202 quer dizer "gravado para entrega": o produto recebe em segundos. Se a entrega falhar de vez, o evento aparece em **Entregas com falha** (fluxo 14, spec 004 US6).
+
 ## Erros
 
 Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 
 | Status | `code` | Quando | O que a tela faz |
 |---|---|---|---|
-| 400 | `VALIDACAO` | Campo fora das regras (ex.: `validaAte` antes de `validaDe`, `status` Suspensa no registro, `versao` não numérica, `acao` desconhecida). `errors` traz os campos | Mensagem embaixo do campo |
+| 400 | `VALIDACAO` | Campo fora das regras (ex.: `validaAte` antes de `validaDe`, `status` Suspensa no registro, `versao` não numérica, `acao` desconhecida, `produto` do reenvio diferente de `CRM`/`TARSYSBOT`). `errors` traz os campos | Mensagem embaixo do campo |
 | 401 | `NAO_AUTORIZADO` | Chave do staff ausente ou errada, ou produção | Faixa no topo |
 | 404 | `NAO_ENCONTRADO` | Empresa ou licença não existe | "Não encontrada." e volta para a lista |
 | 409 | `CONFLITO` | Já há licença não cancelada do produto; transição inválida (ex.: reativar uma cancelada); licença cancelada editada; `versao` desatualizada | Use o `detail` na mensagem; em versão desatualizada, ofereça **Recarregar** |
-| 422 | `REGRA_NEGOCIO` | Licença para `BACKOFFICE` | Não ofereça o Backoffice na lista de produtos |
+| 422 | `REGRA_NEGOCIO` | Licença para `BACKOFFICE`; reenvio com a empresa desativada ou sem licença `Trial`/`Ativa` do produto | Não ofereça o Backoffice na lista de produtos; mostre **Reenviar provisionamento** só nas situações da tabela acima e use o `detail` na mensagem |
 
 ```json
 {
@@ -141,3 +164,4 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 - **[Definido]** Registrar, editar e mudar situação: implementados e testados na spec 002 (US2).
 - **[Definido]** A leitura (com `versao`) vem no detalhe da empresa, `GET /api/v1/empresas/{id}` ([10](10-staff-empresas.md)).
 - **[Spec 003]** O login passa a recusar a entrada em produto sem licença `Trial` ou `Ativa` válida.
+- **[Definido na 004]** Aviso ao produto no registro e **Reenviar provisionamento**: implementados e testados (US2), com o receptor no formato do CRM conferindo assinatura e schema `TenantProvisionado.v2`.

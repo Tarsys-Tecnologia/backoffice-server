@@ -1,3 +1,4 @@
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Application.Gestao.Licencas;
@@ -5,7 +6,11 @@ namespace Tarsys.Backoffice.Application.Gestao.Licencas;
 /// <summary>Escrita do agregado Licenca (porta; implementação na Infrastructure).</summary>
 public interface ILicencaRepositorio
 {
-    Task<bool> EmpresaExisteAsync(Guid empresaId, CancellationToken ct);
+    /// <summary>A empresa com as unidades, só para leitura (monta o <c>TenantProvisionado</c>).</summary>
+    Task<Empresa?> ObterEmpresaAsync(Guid empresaId, CancellationToken ct);
+
+    /// <summary>A licença não cancelada da empresa no produto (no máximo uma, <c>IX_Licenca_Vigente</c>).</summary>
+    Task<Licenca?> ObterVigenteAsync(Guid empresaId, string produto, CancellationToken ct);
 
     Task<ProdutoTarsys?> ObterProdutoAsync(string codigo, CancellationToken ct);
 

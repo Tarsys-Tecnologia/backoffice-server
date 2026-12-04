@@ -2,12 +2,16 @@ using System.Globalization;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Application.Gestao.Features.Licencas;
 
-/// <summary>Registra a licença de uma empresa num produto (US2 da spec 002).</summary>
+/// <summary>
+/// Registra a licença de uma empresa num produto (US2 da spec 002) e grava o <c>TenantProvisionado</c> v2 para o produto
+/// dela na mesma transação (spec 004, FR-007).
+/// </summary>
 public sealed record RegistrarLicencaCommand(
     Guid EmpresaId,
     string Produto,
@@ -69,13 +73,13 @@ public sealed class MudarStatusLicencaValidator : AbstractValidator<MudarStatusL
             .WithMessage("Ação deve ser ativar, suspender, reativar ou cancelar.");
 }
 
-public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
     : ICommandHandler<RegistrarLicencaCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(RegistrarLicencaCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!await repositorio.EmpresaExisteAsync(command.EmpresaId, ct).ConfigureAwait(false))
+        if (await repositorio.ObterEmpresaAsync(command.EmpresaId, ct).ConfigureAwait(false) is not { } empresa)
         {
             return new Error(Error.Codigos.NaoEncontrado, $"Empresa {command.EmpresaId} não encontrada.");
         }
@@ -95,6 +99,7 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Tim
 
         // Uma vigente por produto: garantida pelo índice IX_Licenca_Vigente, traduzido para CONFLITO (research R2, R3).
         repositorio.Adicionar(licenca.Value);
+        await avisos.ProvisionarAsync(empresa, licenca.Value, ct).ConfigureAwait(false);
         return Result<Guid>.Success(licenca.Value.Id);
     }
 }

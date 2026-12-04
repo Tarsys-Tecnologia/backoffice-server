@@ -23,6 +23,14 @@ public sealed class StaffLicencasController(IDispatcher dispatcher) : Controller
             : this.ToHttp(resultado);
     }
 
+    /// <summary>Reenvia o provisionamento do produto (spec 004, US2): 202 com o <c>eventId</c> gravado na outbox.</summary>
+    [HttpPost("empresas/{id:guid}/produtos/{produto}/provisionar")]
+    public async Task<IActionResult> Reprovisionar(Guid id, string produto, CancellationToken ct)
+    {
+        var resultado = await dispatcher.Send(new ReprovisionarProdutoCommand(id, produto), ct);
+        return resultado.IsSuccess ? Accepted(new EventoGravado(resultado.Value)) : this.ToHttp(resultado);
+    }
+
     [HttpPut("licencas/{id:guid}")]
     public async Task<IActionResult> Editar(Guid id, EditarLicencaRequest request, CancellationToken ct)
     {
@@ -37,5 +45,8 @@ public sealed class StaffLicencasController(IDispatcher dispatcher) : Controller
 }
 
 public sealed record RegistrarLicencaRequest(string? Produto, string? Plano, string? Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte);
+
+/// <summary>Resposta 202 do reenvio: o evento gravado na outbox.</summary>
+public sealed record EventoGravado(Guid EventId);
 
 public sealed record EditarLicencaRequest(string? Plano, DateTimeOffset? ValidaAte, string? Versao);
