@@ -76,7 +76,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AcessoStaff.Politica, p => p.AddAuthenticationSchemes(AcessoStaff.EsquemaComposto).RequireAssertion(c =>
         c.User.HasClaim(AcessoStaff.ClaimCargo, AcessoStaff.CargoStaff)
         && (c.User.Identities.Any(i => i.AuthenticationType == AcessoStaff.Esquema)
-            || (c.User.HasClaim("aud", AcessoStaff.AudienciaBackoffice) && c.User.HasClaim("client_id", AcessoStaff.ClienteStaff)))));
+            || (c.User.HasClaim("aud", AcessoStaff.AudienciaBackoffice) && c.User.HasClaim("client_id", AcessoStaff.ClienteStaff)))))
+    // Serviço do produto lendo a configuração (spec 004, research R4).
+    .AddServicoConfiguracao();
 builder.Services.AddScoped<IUsuarioAtual, UsuarioDoRequest>();
 
 builder.Services.AddApplication();
