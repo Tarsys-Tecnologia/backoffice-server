@@ -109,10 +109,12 @@ Resposta 200: mesmos campos do fluxo 01 (`access_token`, `token_type`, `expires_
 |---|---|
 | Access token | `auth.tokenAcesso.minutos` = 10 min (5–15) |
 | Renovar a partir de | 60 s antes de vencer **[Proposta]** |
-| Revogação | Desativar ou alterar o acesso, trocar ou redefinir a senha encerram a sessão em todos os produtos: na hora (evento) ou, no pior caso, em até 10 min (vencimento do token) |
+| Revogação | Desativar ou alterar o acesso, trocar ou redefinir a senha (ou gerar senha provisória) encerram a sessão em todos os produtos: na hora (evento `AcessoRevogado`, segundos) ou, no pior caso, em até 10 min (vencimento do token) |
 
 Os valores mudam por empresa (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
 
 ## Situação
 
 Definido (Lucas, 26/11) e **implementado na 003** (fase 7): a cada renovação o Backoffice confere o ocioso (desde a última renovação) e o máximo (desde o início da sessão) do cargo, pelos parâmetros da empresa; recusa vem como `invalid_grant` e o front volta ao login. Cada renovação (e cada authorize) conta como atividade. O refresh tem validade igual ao ocioso e nunca passa do fim do turno. A sessão em `login.tarsys.com.br` segue os mesmos tempos (`GET /sessao` responde `autenticado: false` depois deles). Trava entre abas e janela de 60 s: **[Proposta]** para o front.
+
+**Implementado na 004 (US3):** ao desativar ou alterar o acesso (cargo, unidades, produtos), trocar ou redefinir a senha ou gerar senha provisória, o Backoffice revoga os refresh tokens e manda `AcessoRevogado` a cada produto do cliente que a pessoa tinha (CRM, Bot). A API do produto passa a recusar com **401** todo token emitido antes da revogação; o front tenta **uma** renovação, que volta `invalid_grant`, e cai em `sessao-encerrada`. O login seguinte gera token novo, aceito normalmente. Logout, ocioso e reuso de refresh não mandam o evento (o token curto vence sozinho). Empresa desativada também vira 401 nos produtos (detalhe no fluxo 10, com a US5 da 004).

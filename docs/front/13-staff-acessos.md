@@ -119,4 +119,4 @@ Sem corpo. Resposta **200** com `Cache-Control: no-store`:
 
 - **[Definido]** Implementado e testado na spec 003 (fase 6).
 - **[Spec 005]** A versão do cliente (Administrador e Gerente, fluxo 09) com as restrições de gerente.
-- **[Spec 004]** O evento `AcessoRevogado` para os produtos quando uma alteração derruba as sessões.
+- **[Definido]** Implementado na spec 004 (US3): desativar, alterar (cargo, unidades ou produtos) ou gerar senha provisória manda `AcessoRevogado` a cada produto (CRM, Bot) que a pessoa tinha antes; em segundos a API do produto recusa os tokens anteriores e a pessoa precisa entrar de novo. Editar só o nome não derruba nada. Acesso de staff não gera evento (não entra nos produtos).

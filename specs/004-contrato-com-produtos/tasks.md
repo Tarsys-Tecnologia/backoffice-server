@@ -107,12 +107,15 @@
 
 ### Testes primeiro
 
-- [ ] T023 [P] [US3] Integração: cenários 1, 3, 4, 5 e 6 da US3 (desativar → um evento por produto liberado, `motivo = Desativado`, `revogadoEm` sem fração; só CRM → só CRM; alteração que tira o Bot → Bot recebe `Alterado`; senha provisória, redefinida e trocada → `SenhaAlterada`; na troca pela própria pessoa a sessão em uso renova; acesso do staff → nenhum evento; sair, ocioso e reuso de refresh → nenhum evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/AcessoRevogadoTests.cs` — spec FR-011
-- [ ] T024 [P] [US3] Integração: `revogadoEm` coerente com a revogação (FR-012): com `FakeTimeProvider`, token renovado depois da revogação tem `iat >= revogadoEm`; renovação com o refresh antigo recusada, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/RevogadoEmTests.cs`
+- [X] T023 [P] [US3] Integração: cenários 1, 3, 4, 5 e 6 da US3 (desativar → um evento por produto liberado, `motivo = Desativado`, `revogadoEm` sem fração; só CRM → só CRM; alteração que tira o Bot → Bot recebe `Alterado`; senha provisória, redefinida e trocada → `SenhaAlterada`; na troca pela própria pessoa a sessão em uso renova; acesso do staff → nenhum evento; sair, ocioso e reuso de refresh → nenhum evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/AcessoRevogadoTests.cs` — spec FR-011
+  > `AcessoRevogadoTests` (8): vermelhos 5/8 no worktree em 17eb036 (antes da T014; os 3 que esperam nenhum evento passam por definição), verdes 8/8. Desativar CRM+Bot: 2 eventos `Desativado`, `revogadoEm` sem fração e igual nos dois, assinados e válidos pelo schema; só CRM; editar só o nome: nenhum, depois remover o Bot: `Alterado` ao CRM e ao TARSYSBOT; senha provisória + troca da pessoa: 2 `SenhaAlterada`, sessão em uso continua; redefinição por link: `SenhaAlterada`; staff, sair, reuso de refresh e ocioso (relógio +121 min): nenhum.
+- [X] T024 [P] [US3] Integração: `revogadoEm` coerente com a revogação (FR-012): com `FakeTimeProvider`, token renovado depois da revogação tem `iat >= revogadoEm`; renovação com o refresh antigo recusada, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/RevogadoEmTests.cs`
+  > `ValidadorTokenProduto` (validador de referência: JWKS + `iat < revogadoEm` em segundos) + `RevogadoEmTests` (2): vermelhos 2/2 em 17eb036, verdes 2/2. Desativado: token de antes recusado, refresh antigo 400. Alterado: token de antes recusado, refresh 400, login novo com `iat >= revogadoEm` aceito.
 
 ### Implementação
 
-- [ ] T025 [US3] Ajustes que os testes pedirem em `RevogacaoSessoes` e nos chamadores (a gravação veio na T014) (T023–T024 verdes)
+- [X] T025 [US3] Ajustes que os testes pedirem em `RevogacaoSessoes` e nos chamadores (a gravação veio na T014) (T023–T024 verdes)
+  > Nenhum ajuste de código: a T014 (fase 2) já cobria todos os cenários; testes verdes sobre a implementação existente. Fluxos do front 07 e 13 atualizados. Suíte 572/572, build 0 avisos, format limpo.
 
 ---
 
