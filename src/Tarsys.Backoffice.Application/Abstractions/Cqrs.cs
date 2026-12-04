@@ -92,7 +92,17 @@ public sealed record EventoIntegracao(string EventType, int Versao, Guid? Empres
 /// <summary>Grava eventos na outbox, na transação do command (FR-010). A entrega é do worker.</summary>
 public interface IOutbox
 {
-    void Gravar(EventoIntegracao evento);
+    /// <summary>Devolve o <c>eventId</c> gravado.</summary>
+    Guid Gravar(EventoIntegracao evento);
+}
+
+/// <summary>
+/// Registro explícito na auditoria, na transação do caso de uso, para o que não muda entidade auditada (spec 004,
+/// research R10: reenvio da outbox, reprovisionamento). O detalhe vira o "depois", em JSON.
+/// </summary>
+public interface IAuditoria
+{
+    void Registrar(string entidade, string entidadeId, string acao, object? detalhe);
 }
 
 /// <summary>

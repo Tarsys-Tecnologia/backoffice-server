@@ -1,4 +1,6 @@
+using System.Reflection;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Tarsys.Backoffice.Api.Seguranca;
 
@@ -33,5 +35,24 @@ public sealed class AcessoAdministrativoTests
             .ToList();
 
         semAtributo.Should().BeEmpty("todo controller do staff precisa de [AdministrativeAccess] (Art. II)");
+    }
+
+    /// <summary>
+    /// Spec 004 (T009, research R4): todo controller da API é do staff (<c>[AdministrativeAccess]</c>), dos serviços dos
+    /// produtos (política <c>ServicoConfiguracao</c>) ou da lista pública do login. Controller novo sem nada disso falha.
+    /// </summary>
+    [Fact]
+    public void TodoController_TemAcessoDefinido()
+    {
+        string[] publicos = ["AutenticacaoController", "OidcController"];
+        var semAcesso = typeof(Program).Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract && !publicos.Contains(t.Name))
+            .Where(t => !t.IsDefined(typeof(AdministrativeAccessAttribute), inherit: true)
+                        && t.GetCustomAttributes<AuthorizeAttribute>(inherit: true)
+                            .All(a => a.Policy != ServicoConfiguracao.Politica))
+            .Select(t => t.FullName)
+            .ToList();
+
+        semAcesso.Should().BeEmpty("todo controller precisa de [AdministrativeAccess] ou da política ServicoConfiguracao (Art. II)");
     }
 }

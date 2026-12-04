@@ -198,6 +198,108 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.ToTable("Licenca", "gestao");
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.Modulo", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Codigo");
+
+                    b.HasIndex("Produto", "Ordem")
+                        .IsUnique();
+
+                    b.ToTable("Modulo", "gestao", t =>
+                        {
+                            t.HasCheckConstraint("CK_Modulo_Codigo", "\"Codigo\" ~ '^(CRM|BOT)[.][A-Z_]+$'");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Codigo = "CRM.CORE",
+                            Nome = "Núcleo",
+                            Ordem = 1,
+                            Produto = "CRM"
+                        },
+                        new
+                        {
+                            Codigo = "CRM.VENDA_RAPIDA",
+                            Nome = "Venda rápida",
+                            Ordem = 2,
+                            Produto = "CRM"
+                        },
+                        new
+                        {
+                            Codigo = "CRM.IMPORTACAO",
+                            Nome = "Importação",
+                            Ordem = 3,
+                            Produto = "CRM"
+                        },
+                        new
+                        {
+                            Codigo = "CRM.FUNIL",
+                            Nome = "Funil",
+                            Ordem = 4,
+                            Produto = "CRM"
+                        },
+                        new
+                        {
+                            Codigo = "CRM.INTERACOES",
+                            Nome = "Interações",
+                            Ordem = 5,
+                            Produto = "CRM"
+                        },
+                        new
+                        {
+                            Codigo = "BOT.CORE",
+                            Nome = "Núcleo",
+                            Ordem = 1,
+                            Produto = "TARSYSBOT"
+                        },
+                        new
+                        {
+                            Codigo = "BOT.ATENDIMENTO",
+                            Nome = "Atendimento",
+                            Ordem = 2,
+                            Produto = "TARSYSBOT"
+                        },
+                        new
+                        {
+                            Codigo = "BOT.AUTOMACOES",
+                            Nome = "Automações",
+                            Ordem = 3,
+                            Produto = "TARSYSBOT"
+                        },
+                        new
+                        {
+                            Codigo = "BOT.CAMPANHAS",
+                            Nome = "Campanhas",
+                            Ordem = 4,
+                            Produto = "TARSYSBOT"
+                        },
+                        new
+                        {
+                            Codigo = "BOT.FLUXOS",
+                            Nome = "Fluxos",
+                            Ordem = 5,
+                            Produto = "TARSYSBOT"
+                        });
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", b =>
                 {
                     b.Property<string>("Codigo")
@@ -636,6 +738,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
+                        .WithMany()
+                        .HasForeignKey("Produto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.Modulo", b =>
+                {
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
                         .WithMany()
                         .HasForeignKey("Produto")

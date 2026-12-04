@@ -91,8 +91,37 @@ public sealed class Empresa : Entity
         string? contatoTelefone, string? fusoHorario, string? segmento) =>
         AplicarDados(nome, nomeFantasia, documento, contatoNome, contatoEmail, contatoTelefone, fusoHorario, segmento);
 
+    /// <summary>Desativa a empresa (spec 004, FR-014). Quem chama derruba as sessões e avisa os produtos.</summary>
+    public Error? Desativar()
+    {
+        if (Status == StatusEmpresa.Desativada)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "A empresa já está desativada.");
+        }
+
+        Status = StatusEmpresa.Desativada;
+        return null;
+    }
+
+    /// <summary>Reativa a empresa; acessos, cargos e senhas ficam como estavam (spec 004, FR-014).</summary>
+    public Error? Reativar()
+    {
+        if (Status == StatusEmpresa.Ativa)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "A empresa já está ativa.");
+        }
+
+        Status = StatusEmpresa.Ativa;
+        return null;
+    }
+
     public Result<Unidade> IncluirUnidade(string nome, DateTimeOffset agora)
     {
+        if (Status == StatusEmpresa.Desativada)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "A empresa está desativada. Reative antes de incluir unidades.");
+        }
+
         var limpo = (nome ?? string.Empty).Trim();
         if (limpo.Length is 0 or > 100)
         {

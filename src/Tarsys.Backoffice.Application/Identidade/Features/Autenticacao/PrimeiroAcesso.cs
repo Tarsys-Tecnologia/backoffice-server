@@ -181,7 +181,7 @@ public sealed class TrocarSenhaHandler(
 
         sessao.ConcluirTrocaDeSenha();
         sessao.RegistrarAtividade(agora);
-        await revogacao.RevogarAsync(acesso.Id, sessao.Id, "SenhaTrocada", ct).ConfigureAwait(false);
+        await revogacao.RevogarAsync(new Revogacao(acesso.Id, sessao.Id, MotivoRevogacao.SenhaTrocada, acesso.Produtos), ct).ConfigureAwait(false);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SenhaTrocada, null, acesso.EmpresaId, acesso.Id,
             origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<ResultadoEtapa>.Success(new ResultadoEtapa(false, null));

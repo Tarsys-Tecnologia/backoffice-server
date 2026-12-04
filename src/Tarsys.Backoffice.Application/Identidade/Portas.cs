@@ -75,14 +75,59 @@ public interface ISenhasComuns
     bool Contem(string senha);
 }
 
-/// <summary>Encerra as sessões de login do acesso e revoga os tokens OIDC dele (spec FR-024).</summary>
+/// <summary>Por que as sessões de um acesso caem (registro de autenticação e motivo do <c>AcessoRevogado</c>).</summary>
+public enum MotivoRevogacao
+{
+    AcessoAlterado,
+    AcessoDesativado,
+    SenhaProvisoria,
+    SenhaTrocada,
+    SenhaRedefinida,
+}
+
+/// <summary>
+/// Pedido de revogação (spec 004, research R6). <see cref="ProdutosAvisar"/> são os produtos liberados no acesso
+/// <b>antes</b> da operação: cada produto de cliente da lista recebe <c>AcessoRevogado</c>.
+/// </summary>
+/// <param name="AcessoId">Acesso cujas sessões caem.</param>
+/// <param name="Exceto">Sessão de login que continua (a de quem trocou a senha), ou nulo para todas.</param>
+/// <param name="Motivo">Motivo da revogação.</param>
+/// <param name="ProdutosAvisar">Produtos do acesso antes da mudança.</param>
+public sealed record Revogacao(Guid AcessoId, Guid? Exceto, MotivoRevogacao Motivo, IReadOnlyCollection<string> ProdutosAvisar);
+
+/// <summary>Corpo de <c>AcessoRevogado</c> v1 além do envelope (schema <c>AcessoRevogado.v1</c>).</summary>
+public sealed record DadosAcessoRevogado(Guid AcessoId, string RevogadoEm, string Motivo);
+
+/// <summary>Regras do evento <c>AcessoRevogado</c> (visão §7.5 e §9.2; spec 004, research R6 e R7).</summary>
+public static class RevogacaoProdutos
+{
+    public static string MotivoDoEvento(MotivoRevogacao motivo) => motivo switch
+    {
+        MotivoRevogacao.AcessoDesativado => "Desativado",
+        MotivoRevogacao.AcessoAlterado => "Alterado",
+        MotivoRevogacao.SenhaProvisoria or MotivoRevogacao.SenhaTrocada or MotivoRevogacao.SenhaRedefinida => "SenhaAlterada",
+        _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, "Motivo sem mapa para o evento."),
+    };
+
+    /// <summary>
+    /// UTC truncado para baixo, sem fração: o produto recusa <c>iat &lt; revogadoEm</c>, e o token emitido no mesmo
+    /// segundo, depois da revogação, continua aceito (research R7).
+    /// </summary>
+    public static string RevogadoEm(DateTimeOffset agora) =>
+        agora.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Só os produtos de cliente, sem repetir, na ordem recebida.</summary>
+    public static IReadOnlyList<string> Destinos(IEnumerable<string> produtos) =>
+        produtos.Where(p => Contratos.EventosProdutos.ProdutosDeCliente.Contains(p, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+}
+
+/// <summary>
+/// Encerra as sessões de login do acesso, revoga os tokens OIDC dele (spec 003 FR-024) e grava <c>AcessoRevogado</c>
+/// para os produtos do pedido (spec 004 FR-011), tudo na transação do caso de uso.
+/// </summary>
 public interface IRevogacaoSessoes
 {
-    /// <param name="acessoId">Acesso cujas sessões caem.</param>
-    /// <param name="exceto">Sessão de login que continua (a de quem trocou a senha), ou nulo para todas.</param>
-    /// <param name="motivo">Motivo interno, para o registro de autenticação (ex.: <c>AcessoAlterado</c>).</param>
-    /// <param name="ct">Cancelamento.</param>
-    Task RevogarAsync(Guid acessoId, Guid? exceto, string motivo, CancellationToken ct);
+    Task RevogarAsync(Revogacao pedido, CancellationToken ct);
 }
 
 /// <summary>Links do front de login mandados por e-mail (configuração do ambiente).</summary>

@@ -29,6 +29,8 @@ public sealed class FronteiraModulosTests
     {
         // Spec 003 (T010, research R11): o Identidade lê a Gestao só pela IGestaoConsulta, em Application.Contratos.
         typeof(Tarsys.Backoffice.Application.Contratos.IGestaoConsulta).Namespace.Should().Be("Tarsys.Backoffice.Application.Contratos");
+        // Spec 004 (T009, research R8): a Gestao derruba as sessões da empresa só pela ISessoesDaEmpresa.
+        typeof(Tarsys.Backoffice.Application.Contratos.ISessoesDaEmpresa).Namespace.Should().Be("Tarsys.Backoffice.Application.Contratos");
     }
 
     [Theory]

@@ -178,7 +178,7 @@ public sealed class PrimeiroAcessoHandlerTests
         sessao.Concluida.Should().BeTrue();
         pessoa.PrecisaTrocarSenha.Should().BeFalse();
         acesso.Situacao.Should().Be(SituacaoAcesso.Ativo);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, sessao.Id, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == sessao.Id && r.Motivo == MotivoRevogacao.SenhaTrocada), Arg.Any<CancellationToken>());
         _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.SenhaTrocada));
     }
 

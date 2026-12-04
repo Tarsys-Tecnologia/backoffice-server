@@ -131,7 +131,7 @@ public sealed class RedefinicaoSenhaHandlerTests
         pessoa.HashSenha.Should().Be("hash:lua verde praia");
         pessoa.Bloqueada(_agora).Should().BeFalse("redefinir desbloqueia");
         token.Valido(_agora).Should().BeFalse("uso único");
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, "SenhaRedefinida", Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == null && r.Motivo == MotivoRevogacao.SenhaRedefinida), Arg.Any<CancellationToken>());
         _sessoes.Received(1).Registrar(Arg.Is<RegistroAutenticacao>(r => r.Evento == EventoAutenticacao.SenhaRedefinida && r.AcessoId == acesso.Id));
     }
 
@@ -152,7 +152,7 @@ public sealed class RedefinicaoSenhaHandlerTests
         acesso.Desativar(_relogio.GetUtcNow());
         (await Redefinir.Handle(new RedefinirSenhaCommand("token-do-link", "lua verde praia"), CancellationToken.None))
             .Error!.Code.Should().Be(Error.Codigos.LinkInvalido, "desativado");
-        await _revogacao.DidNotReceive().RevogarAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revogacao.DidNotReceive().RevogarAsync(Arg.Any<Revogacao>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

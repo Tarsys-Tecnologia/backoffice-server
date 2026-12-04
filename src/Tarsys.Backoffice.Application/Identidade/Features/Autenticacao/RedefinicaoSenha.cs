@@ -111,7 +111,7 @@ public sealed class RedefinirSenhaHandler(
         token.Usar(agora);
         pessoa.DefinirSenha(hash.Gerar(command.NovaSenha));
         pessoa.Desbloquear();
-        await revogacao.RevogarAsync(acesso.Id, null, "SenhaRedefinida", ct).ConfigureAwait(false);
+        await revogacao.RevogarAsync(new Revogacao(acesso.Id, null, MotivoRevogacao.SenhaRedefinida, acesso.Produtos), ct).ConfigureAwait(false);
         sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SenhaRedefinida, null, acesso.EmpresaId, acesso.Id,
             origem.Ip, origem.Navegador, correlacao.Id, agora));
         return Result<Unit>.Success(Unit.Value);

@@ -17,6 +17,7 @@ public static class DependencyInjection
     {
         ArgumentNullException.ThrowIfNull(assembliesExtras);
         services.AddScoped<IDispatcher, Dispatcher>();
+        services.AddScoped<Gestao.Produtos.AvisosProdutos>();
         services.AddScoped<Identidade.IConvites, Identidade.Convites>();
 
         services.AddScoped(typeof(IComportamento<,>), typeof(LogComportamento<,>));

@@ -22,6 +22,7 @@ public sealed class AcessosHandlerTests
     private readonly IAcessoRepositorio _acessos = Substitute.For<IAcessoRepositorio>();
     private readonly IGestaoConsulta _gestao = Substitute.For<IGestaoConsulta>();
     private readonly IConvites _convites = Substitute.For<IConvites>();
+    private static readonly string[] _soCrm = ["CRM"];
     private readonly IRevogacaoSessoes _revogacao = Substitute.For<IRevogacaoSessoes>();
     private readonly IGeradorSegredo _gerador = Substitute.For<IGeradorSegredo>();
     private readonly IHashSenha _hash = Substitute.For<IHashSenha>();
@@ -138,7 +139,7 @@ public sealed class AcessosHandlerTests
         resultado.IsSuccess.Should().BeTrue();
         acesso.Cargo.Should().Be(Cargo.Gerente);
         _acessos.Received(1).DefinirVersaoEsperada(acesso, 7u);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == null && r.Motivo == MotivoRevogacao.AcessoAlterado && r.ProdutosAvisar.SequenceEqual(_soCrm)), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,7 +171,7 @@ public sealed class AcessosHandlerTests
 
         (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "desativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Desativado);
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == null && r.Motivo == MotivoRevogacao.AcessoDesativado && r.ProdutosAvisar.SequenceEqual(_soCrm)), Arg.Any<CancellationToken>());
 
         (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "reativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Ativo);
@@ -187,7 +188,7 @@ public sealed class AcessosHandlerTests
         resultado.Value.Should().Be(new SenhaProvisoriaGerada("k7mq3vxa9ret", _agora.AddHours(72)));
         pessoa.HashSenha.Should().Be("hash:k7mq3vxa9ret");
         pessoa.PrecisaTrocarSenha.Should().BeTrue();
-        await _revogacao.Received(1).RevogarAsync(acesso.Id, null, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == null && r.Motivo == MotivoRevogacao.SenhaProvisoria && r.ProdutosAvisar.SequenceEqual(_soCrm)), Arg.Any<CancellationToken>());
     }
 
     [Fact]
