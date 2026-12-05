@@ -48,6 +48,18 @@ public sealed class AcessosHandlerTests
         new(empresa ?? _empresa.Id, "Carlos Lima", "carlos", email, cargo, unidades ?? [_loja], produtos ?? ["CRM"], false);
 
     [Fact]
+    public async Task Criar_EmpresaDesativada_RegraNegocioSemGravar()
+    {
+        var desativada = new EmpresaConsulta(Guid.CreateVersion7(), "PAROU", "Parou", false);
+        _gestao.ObterEmpresaAsync(desativada.Id, Arg.Any<CancellationToken>()).Returns(desativada);
+
+        var resultado = await Criar.Handle(Comando(empresa: desativada.Id), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
+        _acessos.DidNotReceive().Adicionar(Arg.Any<Pessoa>(), Arg.Any<Acesso>());
+    }
+
+    [Fact]
     public async Task Criar_ColaboradorSemEmail_PendenteSemConvite()
     {
         var resultado = await Criar.Handle(Comando(), CancellationToken.None);

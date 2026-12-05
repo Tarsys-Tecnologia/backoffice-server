@@ -5,6 +5,7 @@ using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.EditarEmpresa;
+using Tarsys.Backoffice.Application.Gestao.Features.Empresas.MudarSituacaoEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.Unidades;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
@@ -77,6 +78,16 @@ public sealed class StaffEmpresasController(IDispatcher dispatcher) : Controller
     [HttpPost("{id:guid}/unidades/{unidadeId:guid}/reativar")]
     public async Task<IActionResult> ReativarUnidade(Guid id, Guid unidadeId, CancellationToken ct) =>
         this.ToNoContent(await dispatcher.Send(new MudarUnidadeCommand(id, unidadeId, AcaoUnidade.Reativar), ct));
+
+    /// <summary>Desativa a empresa: sessões de todos os acessos caem e os produtos são avisados (spec 004, US5).</summary>
+    [HttpPost("{id:guid}/desativar")]
+    public async Task<IActionResult> Desativar(Guid id, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new MudarSituacaoEmpresaCommand(id, AcaoEmpresa.Desativar), ct));
+
+    /// <summary>Reativa a empresa; acessos, cargos e senhas ficam como estavam (spec 004, US5).</summary>
+    [HttpPost("{id:guid}/reativar")]
+    public async Task<IActionResult> Reativar(Guid id, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new MudarSituacaoEmpresaCommand(id, AcaoEmpresa.Reativar), ct));
 }
 
 public sealed record NomeUnidadeRequest(string? Nome);

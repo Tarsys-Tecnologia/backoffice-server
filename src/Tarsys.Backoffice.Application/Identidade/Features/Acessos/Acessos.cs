@@ -176,9 +176,14 @@ public sealed class CriarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsul
     public async Task<Result<AcessoCriado>> Handle(CriarAcessoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (await gestao.ObterEmpresaAsync(command.EmpresaId, ct).ConfigureAwait(false) is null)
+        if (await gestao.ObterEmpresaAsync(command.EmpresaId, ct).ConfigureAwait(false) is not { } empresa)
         {
             return new Error(Error.Codigos.NaoEncontrado, "Empresa não encontrada.");
+        }
+
+        if (!empresa.Ativa)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "A empresa está desativada. Reative antes de criar acessos.");
         }
 
         var cargo = Enum.Parse<Cargo>(command.Cargo);

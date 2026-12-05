@@ -4,6 +4,7 @@ using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Application.Gestao.Features.Licencas;
@@ -93,6 +94,11 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Avi
         if (await repositorio.ObterEmpresaAsync(command.EmpresaId, ct).ConfigureAwait(false) is not { } empresa)
         {
             return new Error(Error.Codigos.NaoEncontrado, $"Empresa {command.EmpresaId} não encontrada.");
+        }
+
+        if (empresa.Status == StatusEmpresa.Desativada)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "A empresa está desativada. Reative antes de registrar licença.");
         }
 
         var produto = await repositorio.ObterProdutoAsync(command.Produto, ct).ConfigureAwait(false);

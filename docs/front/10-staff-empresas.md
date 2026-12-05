@@ -169,6 +169,52 @@ Resposta **204**. Entra na auditoria com o antes e o depois.
 | 404 | `NAO_ENCONTRADO` | Empresa não existe | "Empresa não encontrada." e volta para a lista |
 | 409 | `CONFLITO` | `versao` desatualizada | Estado `conflito-versao` |
 
+## Desativar e reativar a empresa
+
+A empresa parou de pagar ou encerrou o contrato: o staff a desativa e ninguém dela entra mais. Se voltar, o staff reativa e as pessoas entram de novo com os mesmos acessos, cargos e senhas.
+
+```mermaid
+sequenceDiagram
+    actor S as Staff Tarsys
+    participant F as Front do staff
+    participant BO as Backoffice
+    participant P as CRM / Bot
+    S->>F: detalhe da empresa → "Desativar empresa"
+    F->>F: modal de confirmação
+    S->>F: confirma
+    F->>BO: POST /api/v1/empresas/{id}/desativar
+    BO->>BO: situação Desativada, sessões e refresh tokens de todos os acessos revogados
+    BO-->>P: ConfiguracaoTenantAlterada (cada produto licenciado)
+    P->>BO: relê a configuração: empresa.ativa = false → recusa o tenant (401)
+    BO-->>F: 204
+    F->>BO: GET /api/v1/empresas/{id} (recarrega o detalhe)
+```
+
+### Estados da tela
+
+| Estado | O que aparece |
+|---|---|
+| `ativa` | No detalhe, botão **Desativar empresa** (vermelho). Não aparece para a empresa `TARSYS` |
+| `confirmando-desativacao` | Modal: "Desativar {nome}? Todas as pessoas da empresa saem do CRM e do Bot na hora e não conseguem mais entrar. Os dados ficam guardados." Botões **Cancelar** e **Desativar** |
+| `desativada` | Selo `Desativada` no topo; botão **Reativar empresa**. Botões de registrar licença, incluir unidade e criar acesso ficam escondidos (a API recusa com 422); editar dados e consultar continuam |
+| `confirmando-reativacao` | Modal: "Reativar {nome}? As pessoas voltam a entrar com os mesmos acessos." Botões **Cancelar** e **Reativar** |
+| `salvando` | Botão do modal com indicador; os dois botões desabilitados |
+
+### `POST /api/v1/empresas/{id}/desativar` · `POST /api/v1/empresas/{id}/reativar`
+
+Sem corpo. Resposta **204**. Entra na auditoria (situação antes e depois).
+
+- **Desativar:** encerra as sessões de login e revoga os refresh tokens de todos os acessos da empresa; quem estava no CRM ou no Bot é derrubado (o produto passa a responder 401, fluxo 07) e o login responde `CREDENCIAIS_INVALIDAS`, a mesma resposta de senha errada (fluxo 02). Cada produto com licença não cancelada é avisado; não vai `AcessoRevogado` por pessoa.
+- **Reativar:** volta a `Ativa` e avisa os produtos. Ninguém é logado de volta: cada pessoa entra de novo.
+
+| Status | `code` | Quando | O que a tela faz |
+|---|---|---|---|
+| 401 | `NAO_AUTORIZADO` | Sem token/chave, ou token vencido | Voltar ao login do painel |
+| 404 | `NAO_ENCONTRADO` | Empresa não existe | "Empresa não encontrada." e volta para a lista |
+| 422 | `REGRA_NEGOCIO` | Já está na situação pedida (desativar uma desativada, reativar uma ativa); desativar a empresa `TARSYS` | Usar o `detail` e recarregar o detalhe |
+
+Na empresa desativada, `POST .../licencas`, `POST .../unidades` e `POST .../acessos` respondem **422** `REGRA_NEGOCIO` ("A empresa está desativada. Reative antes de ...").
+
 ## Consultar empresas (lista e detalhe)
 
 ```mermaid
@@ -276,4 +322,5 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 - **[Definido]** `GET /api/v1/empresas`, `GET /api/v1/empresas/{id}` e `GET /api/v1/produtos`: implementados e testados na spec 002 (US4).
 - **[Definido]** `PUT /api/v1/empresas/{id}`: implementado e testado na spec 002 (US3).
 - **[Definido na 004]** Salvar a edição avisa cada produto com licença não cancelada (`ConfiguracaoTenantAlterada`, US4): o CRM e o Bot passam a mostrar os dados novos em segundos. Nada muda na tela nem nas respostas.
+- **[Definido na 004]** Desativar e reativar a empresa (US5): implementados e testados; sessões de todos os acessos caem na hora, os produtos recusam o tenant e licença, unidade e acesso novos ficam bloqueados até reativar.
 - **[Definido na 003]** O staff entra pelo login (cliente `backoffice-web`); o header `X-Chave-Staff` vale só fora de produção e sai na 005. Definir o administrador e os demais acessos: fluxo 13.

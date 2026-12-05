@@ -43,6 +43,20 @@ public sealed class LicencasHandlerTests
     }
 
     [Fact]
+    public async Task Registrar_EmpresaDesativada_RegraNegocioSemEvento()
+    {
+        var empresa = NovaEmpresa();
+        empresa.Desativar();
+        _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(empresa);
+
+        var resultado = await Registrar.Handle(Comando(), CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
+        _repositorio.DidNotReceive().Adicionar(Arg.Any<Licenca>());
+        _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());
+    }
+
+    [Fact]
     public async Task Registrar_Backoffice_RegraNegocio()
     {
         _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
