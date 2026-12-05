@@ -10,6 +10,7 @@ Marcação: **[Definido]** decidido; **[Proposta]** proposta do back, pode mudar
 |---|---|---|
 | Produção | `https://login.tarsys.com.br` | Domínio a registrar [Lucas] |
 | Desenvolvimento | `https://localhost:5001` (HTTP em `http://localhost:5000`) | **[Definido na 001]** |
+| Homologação | `https://backoffice-server-vd01.onrender.com` | Render, em Staging ([homologacao-render.md](../processo/homologacao-render.md)) |
 
 | Prefixo | O que é | Quem chama |
 |---|---|---|
@@ -17,6 +18,7 @@ Marcação: **[Definido]** decidido; **[Proposta]** proposta do back, pode mudar
 | `/api/v1/acessos*` | API da área "Minha empresa" | Front de login (área "Minha empresa"), com Bearer token |
 | `/connect/*` | Endpoints OIDC | Navegador (redirecionamento) e fronts dos produtos |
 | `/.well-known/openid-configuration`, `/.well-known/jwks` | Descoberta e chaves públicas | Biblioteca OIDC dos fronts, APIs dos produtos |
+| `/openapi/v1.json`, `/scalar/v1` | Contrato OpenAPI e tela do Scalar para explorar e chamar a API (a do staff com o header `X-Chave-Staff`). Só fora de Production | Quem desenvolve o front |
 
 ## 2. Cookies do login (só em `login.tarsys.com.br`)
 

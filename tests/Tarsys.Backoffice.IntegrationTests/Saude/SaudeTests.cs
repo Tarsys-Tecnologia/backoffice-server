@@ -77,4 +77,28 @@ public sealed class SaudeTests(BackofficeFactory factory)
         using var corpo = await JsonAsync(pronto);
         corpo.RootElement.TryGetProperty("verificacoes", out _).Should().BeFalse("detalhes por dependência só fora de produção");
     }
+
+    [Fact]
+    public async Task Scalar_ForaDeProducao_TelaDisponivelEChaveDoStaffNoDocumento()
+    {
+        var cliente = factory.CreateClient();
+
+        var tela = await cliente.GetAsync("/scalar/v1", TestContext.Current.CancellationToken);
+        tela.StatusCode.Should().Be(HttpStatusCode.OK);
+        tela.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+
+        using var documento = await JsonAsync(await cliente.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken));
+        var chave = documento.RootElement.GetProperty("components").GetProperty("securitySchemes").GetProperty("ChaveStaff");
+        chave.GetProperty("type").GetString().Should().Be("apiKey");
+        chave.GetProperty("in").GetString().Should().Be("header");
+        chave.GetProperty("name").GetString().Should().Be("X-Chave-Staff");
+    }
+
+    [Fact]
+    public async Task EmProducao_ScalarResponde404()
+    {
+        await using var producao = factory.WithWebHostBuilder(BackofficeFactory.ComoProducao);
+
+        (await producao.CreateClient().GetAsync("/scalar/v1", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

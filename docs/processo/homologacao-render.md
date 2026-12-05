@@ -110,6 +110,8 @@ Nunca aponte um destino de homologação para um receptor público (ex.: `webhoo
 
 Rode a [verificação do quickstart](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6) contra `https://backoffice-homologacao.onrender.com` (ou o endereço que o Render mostrar). O contrato fica em `/openapi/v1.json`.
 
+**Tela do Scalar** (só fora de Production, como o contrato): `/scalar/v1`. Mostra todas as rotas e permite chamar a API pelo navegador, na mesma origem da API, sem esbarrar no CORS. Para a API do staff, abra **Authentication** (ou o cadeado de uma rota), escolha `ChaveStaff` e cole a `Staff__ChaveProvisoria`: a tela manda o header `X-Chave-Staff` em cada chamada. A chave fica só no navegador; não use em computador compartilhado. As rotas de login (`/api/v1/autenticacao/*`) pedem cookie e CSRF e são testadas pelo front, não por aqui.
+
 ### 5. Primeiro staff, sem Shell
 
 O plano gratuito do Render não tem Shell nem job avulso. O `criar-staff` roda no seu PC, com a mesma imagem de configuração do serviço, gravando direto no banco do Render. O e-mail do convite entra na fila do banco e **quem envia é o serviço no Render** (por isso o SMTP do passo 3.1 precisa estar configurado lá).

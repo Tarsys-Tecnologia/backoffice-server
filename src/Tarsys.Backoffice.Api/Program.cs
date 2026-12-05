@@ -49,8 +49,8 @@ builder.Services.AddProblemDetails();
 // Saúde (FR-022, contracts/health.openapi.yaml): /health sem dependências; /health/ready com o banco.
 builder.Services.AddHealthChecks().AddDbContextCheck<ComumDbContext>("banco", tags: [Saude.TagPronto]);
 
-// OpenAPI nativo, servido só fora de produção (FR-027, research R12).
-builder.Services.AddOpenApi();
+// OpenAPI nativo e tela do Scalar, servidos só fora de produção (FR-027, research R12).
+builder.Services.AddDocumentacaoApi();
 builder.Services.AddExceptionHandler<ExcecaoGlobal>();
 
 var connectionString = builder.Configuration.GetConnectionString("Backoffice")
@@ -148,10 +148,7 @@ if (Tarsys.Backoffice.Api.Comandos.Comandos.EhComando(args))
 
 app.MapHealthChecks("/health", Saude.Opcoes(app.Environment, _ => false));
 app.MapHealthChecks("/health/ready", Saude.Opcoes(app.Environment, c => c.Tags.Contains(Saude.TagPronto)));
-if (!app.Environment.IsProduction())
-{
-    app.MapOpenApi();
-}
+app.MapDocumentacaoApi();
 
 app.MapControllers();
 
