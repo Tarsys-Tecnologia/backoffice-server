@@ -3,6 +3,7 @@ using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Empresas;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 
@@ -40,7 +41,8 @@ public sealed class EditarEmpresaValidator : AbstractValidator<EditarEmpresaComm
     }
 }
 
-public sealed class EditarEmpresaHandler(IEmpresaRepositorio repositorio) : ICommandHandler<EditarEmpresaCommand, Unit>
+/// <summary>Grava <c>ConfiguracaoTenantAlterada</c> para cada produto licenciado (spec 004, US4).</summary>
+public sealed class EditarEmpresaHandler(IEmpresaRepositorio repositorio, AvisosProdutos avisos) : ICommandHandler<EditarEmpresaCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarEmpresaCommand command, CancellationToken ct)
     {
@@ -54,6 +56,12 @@ public sealed class EditarEmpresaHandler(IEmpresaRepositorio repositorio) : ICom
         repositorio.DefinirVersaoEsperada(empresa, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
         var erro = empresa.Editar(command.Nome, command.NomeFantasia, command.Documento, command.Contato?.Nome,
             command.Contato?.Email, command.Contato?.Telefone, command.FusoHorario, command.Segmento);
-        return erro is null ? Result<Unit>.Success(Unit.Value) : erro;
+        if (erro is not null)
+        {
+            return erro;
+        }
+
+        await avisos.ConfiguracaoAlteradaAsync(empresa.Id, ct).ConfigureAwait(false);
+        return Result<Unit>.Success(Unit.Value);
     }
 }

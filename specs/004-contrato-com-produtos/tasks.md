@@ -125,13 +125,17 @@
 
 ### Testes primeiro
 
-- [ ] T026 [P] [US4] Integração: cenários 1–4 da US4 (editar empresa; criar, renomear, desativar, reativar unidade → CRM e Bot; editar, ativar, suspender, reativar, cancelar licença do Bot → só Bot, inclusive cancelamento; empresa só com licença cancelada não recebe; operação recusada não grava; registrar licença não gera este evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoAlteradaTests.cs`
-- [ ] T027 [P] [US4] Integração: valor de parâmetro de módulo de produto com licença → evento para o produto; parâmetro `auth.*` → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ParametroProdutoTests.cs` — research R12
+- [X] T026 [P] [US4] Integração: cenários 1–4 da US4 (editar empresa; criar, renomear, desativar, reativar unidade → CRM e Bot; editar, ativar, suspender, reativar, cancelar licença do Bot → só Bot, inclusive cancelamento; empresa só com licença cancelada não recebe; operação recusada não grava; registrar licença não gera este evento) em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ConfiguracaoAlteradaTests.cs`
+  > `ConfiguracaoAlteradaTests` (6): vermelhos 4/6 antes da implementação (sem evento; os 2 que esperam nenhum evento passam por definição), verdes 6/6. Editar empresa: 1 para o CRM e 1 para o Bot, recebido no host do Bot, assinado e válido pelo schema v1; criar, renomear, desativar e reativar unidade: um par a cada operação; licença do Bot editar, ativar, suspender, reativar e cancelar: só o Bot, inclusive no cancelamento; empresa só com licença cancelada do CRM não recebe mais; versão velha (409), validação (400), unidade inexistente (404) e transição inválida da licença: nenhum evento; registrar licença não gera este evento.
+- [X] T027 [P] [US4] Integração: valor de parâmetro de módulo de produto com licença → evento para o produto; parâmetro `auth.*` → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Produtos/ParametroProdutoTests.cs` — research R12
+  > `ParametroProdutoTests` (4), com definição criada no teste: vermelhos 2/4, verdes 4/4. `CRM.*` com licença: evento só para o CRM na criação e na alteração do valor; `BOT.*`: só para o Bot; `CRM.*` sem licença do CRM: nenhum; `auth.*`: nenhum.
 
 ### Implementação
 
-- [ ] T028 [US4] Chamadas a `AvisosProdutos.ConfiguracaoAlteradaAsync` em `EditarEmpresa.cs`, `Unidades.cs` e nos handlers de licença (`Licencas.cs`) em `src/Tarsys.Backoffice.Application/Gestao/Features/` (T026 verde)
-- [ ] T029 [US4] Evento no `DefinirValorParametroHandler` quando a definição é de módulo de produto, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/DefinirValorParametro.cs` (T027 verde)
+- [X] T028 [US4] Chamadas a `AvisosProdutos.ConfiguracaoAlteradaAsync` em `EditarEmpresa.cs`, `Unidades.cs` e nos handlers de licença (`Licencas.cs`) em `src/Tarsys.Backoffice.Application/Gestao/Features/` (T026 verde)
+  > `AvisosProdutos.ConfiguracaoAlteradaAsync` em `EditarEmpresaHandler` e nos 3 handlers de `Unidades.cs` (só no sucesso); `EditarLicencaHandler` e `MudarStatusLicencaHandler` chamam `ConfiguracaoAlterada(empresa, produto da licença)` via `RegrasLicenca.Avisar`. Unitários ajustados, conferindo o evento e a ausência dele na recusa.
+- [X] T029 [US4] Evento no `DefinirValorParametroHandler` quando a definição é de módulo de produto, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/DefinirValorParametro/DefinirValorParametro.cs` (T027 verde)
+  > `AvisosProdutos.ParametroAlteradoAsync` (módulo `CRM.` → CRM, `BOT.` → TARSYSBOT, só com licença não cancelada) chamado pelo `DefinirValorParametroHandler` após criar ou alterar o valor; unitário com `CRM.FUNIL` (1 evento) e `BOT.FLUXOS` sem licença (0). Fluxos do front 10, 11 e 12 com a nota de aviso aos produtos. Suíte 585/585, build 0 avisos, format limpo.
 
 ---
 

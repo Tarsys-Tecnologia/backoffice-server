@@ -42,6 +42,17 @@ internal static class RegrasLicenca
         uint.TryParse(versao, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     internal static Error NaoEncontrada(Guid id) => new(Error.Codigos.NaoEncontrado, $"Licença {id} não encontrada.");
+
+    /// <summary>Mudança aceita avisa o produto da licença; recusada não grava evento.</summary>
+    internal static Result<Unit> Avisar(Result<Unit> resultado, Licenca licenca, AvisosProdutos avisos)
+    {
+        if (resultado.IsSuccess)
+        {
+            avisos.ConfiguracaoAlterada(licenca.EmpresaId, licenca.Produto);
+        }
+
+        return resultado;
+    }
 }
 
 public sealed class RegistrarLicencaValidator : AbstractValidator<RegistrarLicencaCommand>
@@ -104,7 +115,8 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Avi
     }
 }
 
-public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+/// <summary>Grava <c>ConfiguracaoTenantAlterada</c> só para o produto da licença (spec 004, US4).</summary>
+public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
     : ICommandHandler<EditarLicencaCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarLicencaCommand command, CancellationToken ct)
@@ -117,11 +129,12 @@ public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, TimePr
         }
 
         repositorio.DefinirVersaoEsperada(licenca, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
-        return licenca.Editar(command.Plano, command.ValidaAte, relogio.GetUtcNow());
+        return RegrasLicenca.Avisar(licenca.Editar(command.Plano, command.ValidaAte, relogio.GetUtcNow()), licenca, avisos);
     }
 }
 
-public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, TimeProvider relogio)
+/// <summary>Grava <c>ConfiguracaoTenantAlterada</c> só para o produto da licença, inclusive no cancelamento (spec 004, US4).</summary>
+public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
     : ICommandHandler<MudarStatusLicencaCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(MudarStatusLicencaCommand command, CancellationToken ct)
@@ -130,6 +143,6 @@ public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, T
         var licenca = await repositorio.ObterAsync(command.Id, ct).ConfigureAwait(false);
         return licenca is null
             ? RegrasLicenca.NaoEncontrada(command.Id)
-            : licenca.Aplicar(RegrasLicenca.Acoes[command.Acao], relogio.GetUtcNow());
+            : RegrasLicenca.Avisar(licenca.Aplicar(RegrasLicenca.Acoes[command.Acao], relogio.GetUtcNow()), licenca, avisos);
     }
 }

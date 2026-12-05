@@ -275,4 +275,5 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 - **[Definido]** `POST /api/v1/empresas`: implementado e testado na spec 002 (US1).
 - **[Definido]** `GET /api/v1/empresas`, `GET /api/v1/empresas/{id}` e `GET /api/v1/produtos`: implementados e testados na spec 002 (US4).
 - **[Definido]** `PUT /api/v1/empresas/{id}`: implementado e testado na spec 002 (US3).
+- **[Definido na 004]** Salvar a edição avisa cada produto com licença não cancelada (`ConfiguracaoTenantAlterada`, US4): o CRM e o Bot passam a mostrar os dados novos em segundos. Nada muda na tela nem nas respostas.
 - **[Definido na 003]** O staff entra pelo login (cliente `backoffice-web`); o header `X-Chave-Staff` vale só fora de produção e sai na 005. Definir o administrador e os demais acessos: fluxo 13.

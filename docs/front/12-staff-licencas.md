@@ -165,3 +165,4 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 - **[Definido]** A leitura (com `versao`) vem no detalhe da empresa, `GET /api/v1/empresas/{id}` ([10](10-staff-empresas.md)).
 - **[Spec 003]** O login passa a recusar a entrada em produto sem licença `Trial` ou `Ativa` válida.
 - **[Definido na 004]** Aviso ao produto no registro e **Reenviar provisionamento**: implementados e testados (US2), com o receptor no formato do CRM conferindo assinatura e schema `TenantProvisionado.v2`.
+- **[Definido na 004]** Editar, ativar, suspender, reativar e cancelar avisam só o produto da licença (`ConfiguracaoTenantAlterada`, US4), inclusive no cancelamento: o produto corta ou libera o acesso em segundos. Nada muda na tela nem nas respostas.

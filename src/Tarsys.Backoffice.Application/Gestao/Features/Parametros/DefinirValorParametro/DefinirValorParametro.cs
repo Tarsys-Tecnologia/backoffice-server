@@ -1,6 +1,7 @@
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Parametros;
 
@@ -22,7 +23,8 @@ public sealed class DefinirValorParametroValidator : AbstractValidator<DefinirVa
     }
 }
 
-public sealed class DefinirValorParametroHandler(IParametroRepositorio repositorio, TimeProvider relogio)
+/// <summary>Parâmetro de módulo de produto licenciado grava <c>ConfiguracaoTenantAlterada</c> (spec 004, US4, research R12).</summary>
+public sealed class DefinirValorParametroHandler(IParametroRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
     : ICommandHandler<DefinirValorParametroCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(DefinirValorParametroCommand command, CancellationToken ct)
@@ -38,16 +40,23 @@ public sealed class DefinirValorParametroHandler(IParametroRepositorio repositor
         var existente = await repositorio.ObterValorEmpresaAsync(definicao.Id, command.EmpresaId, ct).ConfigureAwait(false);
         if (existente is not null)
         {
-            return existente.Alterar(definicao, command.Valor, agora) is { } erro ? erro : Result<Unit>.Success(Unit.Value);
+            if (existente.Alterar(definicao, command.Valor, agora) is { } erro)
+            {
+                return erro;
+            }
         }
-
-        var novo = ParametroValor.Criar(definicao, EscopoParametro.Empresa, command.EmpresaId, command.Valor, agora);
-        if (!novo.IsSuccess)
+        else
         {
-            return novo.Error!;
+            var novo = ParametroValor.Criar(definicao, EscopoParametro.Empresa, command.EmpresaId, command.Valor, agora);
+            if (!novo.IsSuccess)
+            {
+                return novo.Error!;
+            }
+
+            repositorio.Adicionar(novo.Value);
         }
 
-        repositorio.Adicionar(novo.Value);
+        await avisos.ParametroAlteradoAsync(command.EmpresaId, definicao.Modulo, ct).ConfigureAwait(false);
         return Result<Unit>.Success(Unit.Value);
     }
 }

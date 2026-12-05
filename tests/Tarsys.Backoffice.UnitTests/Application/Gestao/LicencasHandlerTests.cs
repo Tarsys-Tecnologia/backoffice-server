@@ -21,7 +21,9 @@ public sealed class LicencasHandlerTests
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
 
-    private RegistrarLicencaHandler Registrar => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio), _relogio);
+    private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio);
+
+    private RegistrarLicencaHandler Registrar => new(_repositorio, Avisos, _relogio);
 
     private static Empresa NovaEmpresa() =>
         Empresa.Criar(new DadosEmpresa { Codigo = "exemplo", Nome = "Depósito Exemplo", Unidades = ["Loja Centro"] }, _agora).Value;
@@ -84,7 +86,7 @@ public sealed class LicencasHandlerTests
     [Fact]
     public async Task Editar_LicencaInexistente_NaoEncontrado()
     {
-        var resultado = await new EditarLicencaHandler(_repositorio, _relogio)
+        var resultado = await new EditarLicencaHandler(_repositorio, Avisos, _relogio)
             .Handle(new EditarLicencaCommand(Guid.CreateVersion7(), "Piloto", null, "1"), CancellationToken.None);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
@@ -97,21 +99,40 @@ public sealed class LicencasHandlerTests
             new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true), "Piloto", StatusLicenca.Trial, _agora, null, _agora).Value;
         _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
 
-        var resultado = await new EditarLicencaHandler(_repositorio, _relogio)
+        var resultado = await new EditarLicencaHandler(_repositorio, Avisos, _relogio)
             .Handle(new EditarLicencaCommand(licenca.Id, "Piloto 2", _agora.AddDays(30), "4242"), CancellationToken.None);
 
         resultado.IsSuccess.Should().BeTrue();
         _repositorio.Received(1).DefinirVersaoEsperada(licenca, 4242u);
         licenca.Plano.Should().Be("Piloto 2");
+        _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
+            e.EventType == EventosProdutos.ConfiguracaoTenantAlterada && e.Destino == ProdutoTarsys.Crm && e.EmpresaId == licenca.EmpresaId));
     }
 
     [Fact]
     public async Task MudarStatus_LicencaInexistente_NaoEncontrado()
     {
-        var resultado = await new MudarStatusLicencaHandler(_repositorio, _relogio)
+        var resultado = await new MudarStatusLicencaHandler(_repositorio, Avisos, _relogio)
             .Handle(new MudarStatusLicencaCommand(Guid.CreateVersion7(), "cancelar"), CancellationToken.None);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
+        _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());
+    }
+
+    [Fact]
+    public async Task MudarStatus_Cancelar_AvisaSoOProdutoDaLicenca_TransicaoRecusadaNaoAvisa()
+    {
+        var licenca = Licenca.Registrar(Guid.CreateVersion7(),
+            new ProdutoTarsys(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true), "Piloto", StatusLicenca.Trial, _agora, null, _agora).Value;
+        _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
+        var handler = new MudarStatusLicencaHandler(_repositorio, Avisos, _relogio);
+
+        (await handler.Handle(new MudarStatusLicencaCommand(licenca.Id, "reativar"), CancellationToken.None)).IsSuccess.Should().BeFalse();
+        _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());
+
+        (await handler.Handle(new MudarStatusLicencaCommand(licenca.Id, "cancelar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
+            e.EventType == EventosProdutos.ConfiguracaoTenantAlterada && e.Destino == ProdutoTarsys.TarsysBot));
     }
 
     [Fact]

@@ -1,9 +1,13 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Features.Parametros.DefinirValorParametro;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Parametros;
 
 namespace Tarsys.Backoffice.UnitTests.Application;
@@ -17,7 +21,33 @@ public sealed class DefinirValorParametroHandlerTests
         Guid.NewGuid(), "auth.bloqueio.tentativas", TipoParametro.Int, "5", "BACKOFFICE.AUTH",
         [EscopoParametro.Sistema, EscopoParametro.Empresa], "Tentativas até bloquear", 3, 10, somenteStaff: true);
 
-    private DefinirValorParametroHandler Handler() => new(_repositorio, _relogio);
+    private readonly IOutbox _outbox = Substitute.For<IOutbox>();
+    private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
+
+    public DefinirValorParametroHandlerTests() =>
+        _produtos.LicenciadosAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([ProdutoTarsys.Crm]);
+
+    private DefinirValorParametroHandler Handler() => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio), _relogio);
+
+    private static ParametroDefinicao DefinicaoDe(string modulo) => ParametroDefinicao.Criar(
+        Guid.NewGuid(), "crm.funil.etapas", TipoParametro.Int, "5", modulo,
+        [EscopoParametro.Sistema, EscopoParametro.Empresa], "Etapas do funil", 1, 20, somenteStaff: false);
+
+    [Theory]
+    [InlineData("CRM.FUNIL", 1)]
+    [InlineData("BOT.FLUXOS", 0)]
+    public async Task Handle_ParametroDeModuloDeProduto_AvisaSoSeOProdutoTemLicenca(string modulo, int eventos)
+    {
+        var empresa = Guid.NewGuid();
+        var definicao = DefinicaoDe(modulo);
+        _repositorio.ObterDefinicaoAsync("crm.funil.etapas", Arg.Any<CancellationToken>()).Returns(definicao);
+
+        var resultado = await Handler().Handle(new DefinirValorParametroCommand("crm.funil.etapas", empresa, "7"), CancellationToken.None);
+
+        resultado.IsSuccess.Should().BeTrue();
+        _outbox.Received(eventos).Gravar(Arg.Is<EventoIntegracao>(e =>
+            e.EventType == EventosProdutos.ConfiguracaoTenantAlterada && e.EmpresaId == empresa && e.Destino == ProdutoTarsys.Crm));
+    }
 
     [Fact]
     public async Task Handle_ValorForaDaFaixa_RetornaParametroForaDaFaixaSemGravar()

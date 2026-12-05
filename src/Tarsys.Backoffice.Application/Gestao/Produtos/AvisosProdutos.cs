@@ -43,6 +43,22 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
         }
     }
 
+    /// <summary>
+    /// Valor de parâmetro mudou (research R12): avisa o produto dono do módulo (<c>CRM.</c> → CRM, <c>BOT.</c> → TARSYSBOT)
+    /// se ele tem licença não cancelada; parâmetro de outro módulo (ex.: <c>auth.*</c>) não avisa ninguém.
+    /// </summary>
+    public async Task ParametroAlteradoAsync(Guid empresaId, string modulo, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(modulo);
+        string? produto = modulo.StartsWith("CRM.", StringComparison.Ordinal) ? ProdutoTarsys.Crm
+            : modulo.StartsWith("BOT.", StringComparison.Ordinal) ? ProdutoTarsys.TarsysBot
+            : null;
+        if (produto is not null && (await produtos.LicenciadosAsync(empresaId, ct).ConfigureAwait(false)).Contains(produto, StringComparer.Ordinal))
+        {
+            ConfiguracaoAlterada(empresaId, produto);
+        }
+    }
+
     /// <summary>Configuração mudou só para um produto (licença dele, inclusive cancelada).</summary>
     public void ConfiguracaoAlterada(Guid empresaId, string produto) =>
         outbox.Gravar(new EventoIntegracao(EventosProdutos.ConfiguracaoTenantAlterada, EventosProdutos.VersaoConfiguracaoTenantAlterada,

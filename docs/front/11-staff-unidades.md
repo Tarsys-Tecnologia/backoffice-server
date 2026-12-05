@@ -91,3 +91,4 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 ## Situação
 
 - **[Definido]** Incluir, renomear, desativar e reativar: implementados e testados na spec 002 (US3).
+- **[Definido na 004]** Cada inclusão, renomeação, desativação ou reativação avisa os produtos com licença não cancelada (`ConfiguracaoTenantAlterada`, US4): a unidade aparece ou some no CRM e no Bot em segundos. Nada muda na tela nem nas respostas.
