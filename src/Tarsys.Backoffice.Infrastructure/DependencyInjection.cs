@@ -79,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<EntregadorEmail>();
 
         services.AddScoped<IOutbox, OutboxWriter>();
+        services.AddScoped<Application.Outbox.IOutboxAdministracao, OutboxAdministracao>();
         services.AddScoped<ProcessadorOutbox>();
         services.AddScoped<LimpezaOutbox>();
         services.AddSingleton<MetricasOutbox>();

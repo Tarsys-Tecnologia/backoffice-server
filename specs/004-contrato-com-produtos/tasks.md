@@ -165,12 +165,15 @@
 
 ### Testes primeiro
 
-- [ ] T034 [P] [US6] Integração: cenários 1–4 da US6 (lista com filtros e paginação, sem corpo nem conteúdo; reenviar um → `Pendente`, tentativas 0, entregue com o mesmo `eventId`, auditado; reenviar destino → quantidade; item não `Falhou` → 422; inexistente → 404; destino sem itens → 0; e-mail `Falhou` reenviado chega ao Mailpit) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/ReenvioTests.cs`
+- [X] T034 [P] [US6] Integração: cenários 1–4 da US6 (lista com filtros e paginação, sem corpo nem conteúdo; reenviar um → `Pendente`, tentativas 0, entregue com o mesmo `eventId`, auditado; reenviar destino → quantidade; item não `Falhou` → 422; inexistente → 404; destino sem itens → 0; e-mail `Falhou` reenviado chega ao Mailpit) em `tests/Tarsys.Backoffice.IntegrationTests/Outbox/ReenvioTests.cs`
+  > `ReenvioTests` (11): vermelhos 11/11 antes da implementação (rotas inexistentes), verdes 11/11. Lista filtrada por empresa, destino e tipo, paginada, mais antigas primeiro, com id, tipo, `eventType`, versão, destino, empresa, tentativas e último erro, sem corpo (o marcador do conteúdo não aparece); filtro fora do contrato 400; reenviar um → 204, entregue de novo no host do CRM com o mesmo `eventId`, `Entregue`, auditado (`Comum.Outbox`/`Reenviar`); destino sem configuração → `Pendente`, tentativas 0, próxima imediata; reenviar destino → `quantidade` e só aquele destino volta (o do CRM segue `Falhou`), auditado; destino sem itens → 0, vazio 400; item `Pendente` → 422; inexistente → 404; e-mail `Falhou` reenviado chega ao Mailpit; sem staff 401.
 
 ### Implementação
 
-- [ ] T035 [US6] Porta `IOutboxAdministracao` em `src/Tarsys.Backoffice.Application/Abstractions/Cqrs.cs`, casos de uso `ListarFalhasOutboxQuery`, `ReenviarOutboxCommand`, `ReenviarOutboxDestinoCommand` em `src/Tarsys.Backoffice.Application/Outbox/` e implementação em `src/Tarsys.Backoffice.Infrastructure/Outbox/OutboxAdministracao.cs`
-- [ ] T036 [US6] `StaffOutboxController` (`[AdministrativeAccess]`) em `src/Tarsys.Backoffice.Api/Controllers/Comum/StaffOutboxController.cs` (T034 verde)
+- [X] T035 [US6] Porta `IOutboxAdministracao` em `src/Tarsys.Backoffice.Application/Abstractions/Cqrs.cs`, casos de uso `ListarFalhasOutboxQuery`, `ReenviarOutboxCommand`, `ReenviarOutboxDestinoCommand` em `src/Tarsys.Backoffice.Application/Outbox/` e implementação em `src/Tarsys.Backoffice.Infrastructure/Outbox/OutboxAdministracao.cs`
+  > `IOutboxAdministracao` + `ListarFalhasOutboxQuery`, `ReenviarOutboxCommand`, `ReenviarOutboxDestinoCommand` (validators e handlers, auditoria explícita por `IAuditoria`) em `src/Tarsys.Backoffice.Application/Outbox/ReenvioOutbox.cs` (a porta ficou junto dos casos de uso, não em `Cqrs.cs`); `OutboxAdministracao` na Infrastructure sobre o `ComumDbContext` (lista sem `Conteudo`; reenvio muda os registros rastreados na transação: `Pendente`, tentativas 0, próxima agora, sem trava nem `ProcessadoEm`; `UltimoErro` mantido). `ReenvioOutboxHandlerTests` (5).
+- [X] T036 [US6] `StaffOutboxController` (`[AdministrativeAccess]`) em `src/Tarsys.Backoffice.Api/Controllers/Comum/StaffOutboxController.cs` (T034 verde)
+  > `StaffOutboxController` (`[AdministrativeAccess]`): `GET /api/v1/outbox/falhas`, `POST /api/v1/outbox/{id}/reenviar` (204), `POST /api/v1/outbox/reenviar` (200 `{quantidade}`). Fluxo `docs/front/14-staff-entregas-com-falha.md` novo e índice `docs/front/README.md` atualizado (07, 10, 12, 13, 14). Suíte 616/616, build 0 avisos, format limpo.
 
 ---
 

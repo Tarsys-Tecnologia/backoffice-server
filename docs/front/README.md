@@ -34,13 +34,14 @@ A situação de cada ponto vem marcada:
 | 04 | [Primeiro acesso por convite](04-primeiro-acesso-por-convite.md) | 003 | Proposta |
 | 05 | [Senha provisória e troca obrigatória](05-senha-provisoria-e-troca-obrigatoria.md) | 003 | Proposta |
 | 06 | [Esqueci a senha e redefinição](06-esqueci-a-senha-e-redefinicao.md) | 003 | Definido no desenho, detalhes na 003 |
-| 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003 | Definido |
+| 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003, 004 | Definido; revogação pelos produtos na 004 |
 | 08 | [Sair](08-sair.md) | 003 | Definido no desenho, detalhes na 003 |
 | 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Proposta |
-| 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002 | Criar, editar e consultar implementados |
+| 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002, 004 | Criar, editar, consultar, desativar e reativar implementados |
 | 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002 | Incluir, renomear, desativar e reativar implementados |
-| 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002 | Registrar, editar e mudar situação implementados |
-| 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite |
+| 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002, 004 | Registrar, editar, mudar situação e reenviar provisionamento implementados |
+| 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003, 004 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite; `AcessoRevogado` aos produtos (004) |
+| 14 | [Staff: entregas com falha](14-staff-entregas-com-falha.md) | 004 | Listar e reenviar (um e por destino) implementados |
 
 Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os fronts dos produtos) e telas do staff de cadastro (002). Entram quando as specs forem escritas.
 
