@@ -15,9 +15,28 @@ Os exemplos em [`exemplos/`](exemplos/) precisam validar contra o schema corresp
 | `ConfiguracaoTenantAlterada` | 1 | CRM, Bot | Licença, módulos, limites, parâmetros, unidades ou dados da empresa mudaram, inclusive empresa desativada | Invalida o cache e relê a configuração | [schema](ConfiguracaoTenantAlterada.v1.schema.json) · [exemplo](exemplos/ConfiguracaoTenantAlterada.v1.json) |
 | `AcessoRevogado` | 1 | CRM, Bot (os que o acesso tinha liberados) | Acesso desativado ou alterado, senha trocada ou redefinida | Recusa tokens do `acessoId` com `iat < revogadoEm` | [schema](AcessoRevogado.v1.schema.json) · [exemplo](exemplos/AcessoRevogado.v1.json) |
 
-### Descontinuado
 
-- `TenantProvisionado` **v1** (com o bloco `admin`, schema em `crm-server`): substituído pela v2, porque o administrador agora nasce no Backoffice. Nenhum produto chegou a implementar a v1, então ela não é publicada em paralelo. **[Proposta]**
+## Quem emite, quando e para quem (spec 004)
+
+Todo evento é gravado na outbox na mesma transação da operação que o causou, um por produto de destino, e entregue pelo worker (assinatura, retentativas, `Falhou`). Operação recusada não grava evento (FR-007). O destino de cada produto vem de `Outbox:Destinos:<produto>` (configuração de ambiente, FR-017).
+
+| Operação (quem emite) | Evento | Para quem |
+|---|---|---|
+| Staff registra licença `Trial` ou `Ativa` (`POST /api/v1/empresas/{id}/licencas`) | `TenantProvisionado` v2 | O produto da licença |
+| Staff reenvia o provisionamento (`POST /api/v1/empresas/{id}/produtos/{produto}/provisionar`), com licença `Trial`/`Ativa` e empresa ativa | `TenantProvisionado` v2 (com os dados atuais) | O produto da rota |
+| Staff edita a empresa, desativa ou reativa (`PUT /api/v1/empresas/{id}`, `POST .../desativar`, `.../reativar`) | `ConfiguracaoTenantAlterada` v1 | Cada produto com licença não cancelada |
+| Staff cria, edita, desativa ou reativa uma unidade | `ConfiguracaoTenantAlterada` v1 | Cada produto com licença não cancelada |
+| Staff edita a licença ou muda a situação dela (inclusive cancelada) | `ConfiguracaoTenantAlterada` v1 | Só o produto da licença |
+| O valor de um parâmetro de módulo de produto (`CRM.*`, `BOT.*`) muda (regra pronta no caso de uso; a API de parâmetros de produto vem com o primeiro parâmetro de produto) | `ConfiguracaoTenantAlterada` v1 | O produto do módulo, se licenciado |
+| Staff desativa um acesso | `AcessoRevogado` v1, `motivo = Desativado` | Cada produto que o acesso tinha liberado |
+| Staff altera cargo, unidades ou produtos de um acesso | `AcessoRevogado` v1, `motivo = Alterado` | Cada produto que o acesso tinha liberado **antes** da mudança |
+| Senha provisória (staff), senha redefinida ou trocada (pessoa) | `AcessoRevogado` v1, `motivo = SenhaAlterada` | Cada produto que o acesso tinha liberado |
+
+Registrar a licença não gera `ConfiguracaoTenantAlterada` (gera o `TenantProvisionado`). Sair, fim de sessão, ocioso, reuso de refresh token e empresa desativada não geram `AcessoRevogado`.
+
+## Descontinuado
+
+- `TenantProvisionado` **v1** (com o bloco `admin`, schema em `crm-server`): substituído pela v2, porque o administrador agora nasce no Backoffice. Nenhum produto chegou a implementar a v1, então ela não é publicada em paralelo (spec 004, FR-013).
 
 ## Mudanças da v1 para a v2 de `TenantProvisionado`
 

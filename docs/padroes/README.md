@@ -12,7 +12,7 @@ O Backoffice segue os padrões do Tarsys CRM **por link, sem cópia** ([ADR-0012
 
 ## O que o Backoffice faz diferente
 
-Só o que muda em relação ao CRM (atualizado ao fim da feature 003).
+Só o que muda em relação ao CRM (atualizado ao fim da feature 004).
 
 - **Módulos:** dois módulos de negócio, `Identidade` e `Gestao`, mais `Comum` (auditoria e outbox), cada um com seu schema e seu contexto de banco, sem FK entre schemas ([ADR-0001](../adr/0001-monolito-modular-identidade-e-gestao.md)). As pastas de feature ficam dentro do módulo (definido na 001):
 
@@ -49,3 +49,12 @@ Só o que muda em relação ao CRM (atualizado ao fim da feature 003).
 - **Limite por IP:** rate limiter do ASP.NET Core, global, por caminho e IP, antes da autenticação (o OpenIddict atende `/connect/token` dentro dela). Limites em `LimiteTentativas` (ver `docs/front/00` §6).
 - **Chaves:** certificados de assinatura e criptografia do OIDC e o da Data Protection vêm de configuração (PFX em base64 + senha); as chaves da Data Protection ficam no banco (`comum."ChaveDataProtection"`), cifradas pelo certificado. Staging e Production não sobem sem eles; Development e Testes usam chaves efêmeras.
 - **Comandos de linha:** o mesmo executável da API roda `criar-staff --nome --usuario --email` (primeiro staff, recusado se já houver staff ativo) e `gerar-certificado --nome` (PFX em base64 + senha para um secret). Rodam e saem sem subir o servidor (`Comandos.cs`).
+
+### Contrato com os produtos (spec 004)
+
+- **Porta entre módulos em `Application/Contratos/`:** quando a Gestao precisa de algo da Identidade (ou o contrário), a porta fica fora dos dois módulos, como a `IGestaoConsulta` da 003. Ex.: `ISessoesDaEmpresa.RevogarTodasAsync(empresaId)`, que a empresa desativada usa para derrubar as sessões de todos os acessos dela na transação do caso de uso; a implementação fica na Infrastructure (Art. III). Os nomes e produtos de evento também ficam aí (`EventosProdutos`).
+- **Avisos aos produtos num ponto só:** handler da Gestao que muda algo da configuração chama `AvisosProdutos` (`ConfiguracaoAlteradaAsync`, `ConfiguracaoAlterada(empresa, produto)`, `ParametroAlteradoAsync`, `ProvisionarAsync`) **só no caminho de sucesso**, depois da regra; quem recebe cada evento está no [catálogo de eventos](../contratos/eventos/README.md#quem-emite-quando-e-para-quem-spec-004). O `AcessoRevogado` sai da `IRevogacaoSessoes` da 003, no mesmo ponto que revoga os tokens, com `revogadoEm` truncado para o segundo.
+- **Auditoria explícita (`IAuditoria`):** ação que não altera entidade auditada (reenviar provisionamento, reenviar item da outbox) chama `IAuditoria.Registrar(entidade, entidadeId, acao, detalhe)`; o detalhe vira o "depois", em JSON. Ação que altera entidade continua auditada só pelo interceptor. O interceptor serializa enums como número (ex.: `Status: 1`).
+- **`Controllers/Integracao/`:** API lida por serviço de produto (hoje, a configuração). Só aceita o token de serviço (`client_credentials`) com o escopo `backoffice.configuracao`, pela política `ServicoConfiguracao`; cada cliente só lê o próprio produto (`crm-api` → `CRM`, `bot-api` → `TARSYSBOT`). Não usa `[AdministrativeAccess]` nem tenant de claim: o tenant vem da rota e o produto limita o que se lê.
+- **ETag de leitura para produto:** `W/"<hash>"` do conteúdo serializado (SHA-256, sem campos de relógio como `geradoEm`), igual ao campo `versao`; `If-None-Match` com comparação fraca → 304 (`VersaoConfiguracao`).
+- **Administração da outbox:** a porta `IOutboxAdministracao` lista os `Falhou` sem projetar o corpo nem o conteúdo do e-mail e devolve um item a `Pendente` com o mesmo id; o worker faz o resto. Destinos de webhook só de configuração (`Outbox:Destinos:<produto>`), nunca do banco.

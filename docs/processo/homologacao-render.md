@@ -1,6 +1,6 @@
 # Homologação no Render (Staging)
 
-Decisão: [ADR-0013](../adr/0013-homologacao-no-render.md). Detalhes técnicos: [research R9 e R10 da spec 002](../../specs/002-cadastro-minimo-staff/research.md). Verificação depois do deploy: [quickstart da 002, seção Homologação](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6) e, para o login (003), o [quickstart da 003](../../specs/003-login-unico/quickstart.md).
+Decisão: [ADR-0013](../adr/0013-homologacao-no-render.md). Detalhes técnicos: [research R9 e R10 da spec 002](../../specs/002-cadastro-minimo-staff/research.md). Verificação depois do deploy: [quickstart da 002, seção Homologação](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6), para o login (003), o [quickstart da 003](../../specs/003-login-unico/quickstart.md), e para o contrato com os produtos (004), o [quickstart da 004](../../specs/004-contrato-com-produtos/quickstart.md).
 
 A API de homologação roda a imagem do `Dockerfile` da raiz com `ASPNETCORE_ENVIRONMENT=Staging`. Nada de segredo vai para o repositório: tudo o que é sensível fica nas variáveis de ambiente do Render.
 
@@ -59,6 +59,12 @@ dotnet run --project src/Tarsys.Backoffice.Api -- gerar-certificado --nome assin
 
 Rode uma vez para cada: `assinatura`, `criptografia` e `dataprotection`. **Guarde os seis valores num cofre de senhas**: o passo 5 precisa dos mesmos.
 
+O comando sobe no perfil de desenvolvimento, que aplica as migrações antes; sem o Postgres local rodando ele para com erro de conexão. Nesse caso, desligue as migrações só para o comando (visto na T043 da 004):
+
+```powershell
+$env:Banco__AplicarMigracoesAoIniciar = "false"; dotnet run --project src/Tarsys.Backoffice.Api -- gerar-certificado --nome assinatura; Remove-Item Env:Banco__AplicarMigracoesAoIniciar
+```
+
 | Variável | Valor |
 |---|---|
 | `Oidc__Emissor` | o endereço público do serviço com barra no fim, ex.: `https://backoffice-homologacao.onrender.com/` |
@@ -81,6 +87,24 @@ Rode uma vez para cada: `assinatura`, `criptografia` e `dataprotection`. **Guard
 **Sem SMTP não há login em homologação**: o convite e o código de verificação do staff (sempre pedido para o staff) só chegam por e-mail.
 
 Rotação da chave de assinatura: acrescente `Oidc__Certificados__Assinatura__1__Pfx`/`__Senha` com um certificado novo; os dois aparecem no JWKS e assina o que vence por último. Depois de 10 min (validade do token), apague o `__0` e passe o novo para `__0` quando quiser.
+
+### 3.2 Variáveis do contrato com os produtos (spec 004)
+
+Só quando o servidor do produto tiver o receptor de webhook. Sem destino configurado a API sobe normalmente: os eventos daquele produto ficam `Pendente` (com um aviso no log a cada ciclo do worker) e saem quando o destino for configurado.
+
+| Variável | Valor |
+|---|---|
+| `Outbox__Destinos__CRM__Url` | a URL do receptor de webhooks do `crm-server` em homologação |
+| `Outbox__Destinos__CRM__Segredo` | o segredo HMAC combinado com o CRM (gere como a chave do staff, passo 2). O mesmo valor vai na variável do receptor no CRM |
+| `Outbox__Destinos__CRM__SegredoAnterior` | só durante uma troca de segredo: o valor antigo. O Backoffice assina sempre com o atual; apague depois que o CRM deixar de aceitar o antigo |
+| `Outbox__Destinos__TARSYSBOT__Url` / `__Segredo` / `__SegredoAnterior` | iguais, para o receptor do Bot |
+| `Oidc__Clientes__crm-api__*` e `Oidc__Clientes__bot-api__*` | os da seção 3.1: o servidor do produto lê a configuração (`GET /api/v1/tenants/{id}/configuracao`) com esse token |
+
+Nunca aponte um destino de homologação para um receptor público (ex.: `webhook.site`) com dados reais.
+
+**Banco:** a 004 acrescenta a migração `AdicionarModulosProduto` no schema `gestao` (tabela `Modulo` com o catálogo fixo de módulos do CRM e do Bot). Como as anteriores, ela é aplicada ao subir em Staging; o SQL idempotente revisado está em [`specs/004-contrato-com-produtos/sql/gestao.sql`](../../specs/004-contrato-com-produtos/sql/gestao.sql) (só `CREATE TABLE`, `INSERT` dos 10 módulos, `CREATE UNIQUE INDEX` e o histórico; nada destrutivo).
+
+**Empresa do piloto cadastrada antes da 004:** ela não recebeu `TenantProvisionado`. Depois de configurar o destino, o staff chama `POST /api/v1/empresas/{id}/produtos/CRM/provisionar` (202). Evento que foi a `Falhou` (ex.: receptor fora do ar por mais de 7 h, ou 4xx): `GET /api/v1/outbox/falhas` e `POST /api/v1/outbox/{id}/reenviar` ([fluxo 14](../front/14-staff-entregas-com-falha.md)).
 
 ### 4. Conferir
 
