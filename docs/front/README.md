@@ -2,7 +2,7 @@
 
 O back e o front são projetos separados. Esta pasta descreve, **para quem implementa as telas e nunca leu o código do back**, todos os fluxos que dependem do Backoffice, do schema ao detalhe técnico: sequência, URLs e headers, schema completo de pedido e resposta, cookies, CORS, OIDC, claims, tempos de sessão, cada erro com o que a tela deve fazer, limites de tentativa, diagramas e estados de tela. A regra está na [constituição, Art. VII](../../.specify/memory/constitution.md): **toda feature que cria ou muda um fluxo atualiza o arquivo dele no mesmo PR**, nesse nível de detalhe. **[Lucas, 26/11]**
 
-**Comece por [00 — Referência técnica comum](00-referencia-comum.md)**: endereços, cookies, CSRF, CORS, formato de erro, limites, OIDC (PKCE, armazenamento de tokens) e leitura do token. Cada fluxo repete o que é dele e aponta para lá o que é comum.
+**Comece pelo [Guia rápido](#guia-rápido-do-convite-ao-token)** (o processo inteiro, na ordem) e depois pela **[00 — Referência técnica comum](00-referencia-comum.md)**: endereços, cookies, CSRF, CORS, formato de erro, limites, OIDC (PKCE, armazenamento de tokens) e leitura do token. Cada fluxo repete o que é dele e aponta para lá o que é comum.
 
 Os fronts que usam estes fluxos:
 
@@ -13,6 +13,61 @@ Os fronts que usam estes fluxos:
 | Front do CRM | a definir | `crm-web` | Entra pelo login único |
 | Front do Bot | a definir | `bot-web` | Entra pelo login único |
 | Painel do staff | a definir | `backoffice-web` | Cadastro interno da Tarsys |
+
+## Guia rápido: do convite ao token
+
+Endereço da API: produção `https://login.tarsys.com.br`; homologação `https://backoffice-server-vd01.onrender.com` ([00 §1](00-referencia-comum.md#1-endereços)). Nos exemplos, `<api>` é esse endereço. Todas as chamadas a `/api/v1/autenticacao/*` vão com `credentials: "include"` (cookies) e, se forem `POST`, com o header `X-CSRF-TOKEN`.
+
+### A. Primeiro acesso (uma vez por pessoa)
+
+| # | Quem | Chamada | Resultado |
+|---|---|---|---|
+| A1 | Staff (painel) ou, na 005, Administrador/Gerente | `POST <api>/api/v1/empresas/{empresaId}/acessos` com nome, usuário, **e-mail**, cargo, unidades e produtos ([13](13-staff-acessos.md)) | `201 { "id": "...", "situacao": "Pendente" }`; o convite entra na fila de e-mail. Sem e-mail: gerar senha provisória ([05](05-senha-provisoria-e-troca-obrigatoria.md)) e pular para B |
+| A2 | Backoffice | e-mail com o link `Login:UrlAtivar?token=<token>` (produção: `https://login.tarsys.com.br/ativar?token=...`) | Link de uso único, vale 72 h |
+| A3 | Front de login (`/ativar`) | `GET <api>/api/v1/autenticacao/sessao` | `200 { ..., "csrf": "CfDJ8..." }` + cookie `tarsys.csrf` |
+| A4 | Front de login | `POST <api>/api/v1/autenticacao/convite` `{ "token": "<da URL>" }` | `200 { "nome", "usuario", "codigoEmpresa", "regrasSenha": { "tamanhoMinimo": 8, "tamanhoMaximo": 128 }, "validaAte" }` |
+| A5 | Front de login | `POST <api>/api/v1/autenticacao/ativar` `{ "token": "<da URL>", "novaSenha": "..." }` | `204`. Não abre sessão: a pessoa entra pelo B ([04](04-primeiro-acesso-por-convite.md)) |
+
+### B. Entrar num produto (toda vez que não houver token)
+
+| # | Quem | Chamada | Resultado |
+|---|---|---|---|
+| B1 | Front do produto | Gera PKCE, `state`, `nonce` e redireciona o navegador para `GET <api>/connect/authorize?client_id=crm-web&response_type=code&scope=openid%20crm%20offline_access&redirect_uri=...&code_challenge=...&code_challenge_method=S256&state=...&nonce=...` ([01](01-entrar-num-produto-oidc.md)) | Sem sessão: `302` para `Login:UrlFront?retorno=<authorize>` (produção: `https://login.tarsys.com.br/entrar?retorno=...`). Com sessão: pula para B6 |
+| B2 | Front de login (`/entrar`) | `GET <api>/api/v1/autenticacao/sessao` | `csrf`; se já houver sessão completa (`autenticado: true`), navegar direto para o `retorno` |
+| B3 | Front de login | `POST <api>/api/v1/autenticacao/entrar` `{ "codigoEmpresa": "EXEMPLO", "usuario": "joana", "senha": "..." }` ([02](02-login-codigo-empresa-usuario-senha.md)) | `200 { "etapa": "Concluido" \| "CodigoEmail" \| "TrocarSenha", "emailMascarado", "reenvioEmSegundos" }` + cookie `tarsys.sessao` |
+| B4 | Front de login, se `CodigoEmail` | `POST <api>/api/v1/autenticacao/codigo` `{ "codigo": "048392" }` ([03](03-codigo-por-email-2fa.md)) | `200 { "etapa": "Concluido" \| "TrocarSenha" }` |
+| B5 | Front de login, se `TrocarSenha` | `POST <api>/api/v1/autenticacao/trocar-senha` `{ "novaSenha": "..." }` ([05](05-senha-provisoria-e-troca-obrigatoria.md)) | `200 { "etapa": "Concluido" }` |
+| B6 | Front de login | Navega o navegador para o `retorno` (`/connect/authorize?...`). Sem `retorno`: estado `entrou` ([02](02-login-codigo-empresa-usuario-senha.md#passo-a-passo)) | `302` para `redirect_uri?code=...&state=...` (ou `?error=access_denied`) |
+| B7 | Front do produto (`/callback`) | Confere `state`; `POST <api>/connect/token` (form) `grant_type=authorization_code&client_id=crm-web&code=...&redirect_uri=...&code_verifier=...` | `200 { "access_token", "token_type": "Bearer", "expires_in": 600, "refresh_token", "id_token", "scope" }`; conferir `nonce` |
+| B8 | Front do produto | Chama a API do produto com `Authorization: Bearer <access_token>` | — |
+
+### C. Enquanto usa e ao sair
+
+| # | Chamada | Quando |
+|---|---|---|
+| C1 | `POST <api>/connect/token` `grant_type=refresh_token&client_id=...&refresh_token=...` | Só se houve atividade, ~60 s antes de vencer ou num 401 da API do produto; troca os **dois** tokens ([07](07-renovacao-do-token-e-sessao.md)) |
+| C2 | Navegador para `GET <api>/connect/logout?id_token_hint=...&post_logout_redirect_uri=...&client_id=...` | Botão **Sair** do produto: encerra a sessão em todos os produtos ([08](08-sair.md)) |
+| C3 | `POST <api>/api/v1/autenticacao/sair` | **Sair** / **Entrar com outro usuário** dentro do front de login ([08](08-sair.md)) |
+| C4 | `POST <api>/api/v1/autenticacao/esqueci-senha` `{ "codigoEmpresa", "usuario" }` → e-mail com `Login:UrlRedefinirSenha?token=...` → `GET /sessao` → `POST /redefinir-senha` `{ "token", "novaSenha" }` | Esqueci a senha (só quem tem e-mail confirmado) ([06](06-esqueci-a-senha-e-redefinicao.md)) |
+
+### O que fazer em cada etapa ou erro
+
+| Situação | Resposta | O que o front faz | Detalhe |
+|---|---|---|---|
+| Qualquer `POST` de autenticação sem CSRF válido | 400 `VALIDACAO` com `errors.csrf` | `GET /sessao` de novo e repetir **uma** vez | [00 §3](00-referencia-comum.md#3-csrf-antiforgery) |
+| Convite vencido, usado ou substituído | 410 `LINK_INVALIDO` | "Peça um novo convite a quem criou o seu acesso" | [04](04-primeiro-acesso-por-convite.md) |
+| Senha fora das regras (ativar, trocar, redefinir) | 400 `VALIDACAO` com `errors.novaSenha` | Mensagem no campo | [04](04-primeiro-acesso-por-convite.md) |
+| Login recusado (qualquer motivo, inclusive bloqueio ou empresa desativada) | 401 `CREDENCIAIS_INVALIDAS` | Mensagem genérica; nunca dizer qual campo | [02](02-login-codigo-empresa-usuario-senha.md) |
+| E-mail do código não saiu | 422 `ENVIO_EMAIL_FALHOU` | "Tente de novo em instantes" | [02](02-login-codigo-empresa-usuario-senha.md), [03](03-codigo-por-email-2fa.md) |
+| Código do e-mail errado ou vencido | 401 `CODIGO_INVALIDO` | Limpar o campo; depois da 5ª, `NAO_AUTORIZADO` → voltar ao login | [03](03-codigo-por-email-2fa.md) |
+| Sessão do login vencida no meio das etapas | 401 `NAO_AUTORIZADO` | Voltar para `/entrar` (mantendo o `retorno`) | [03](03-codigo-por-email-2fa.md), [05](05-senha-provisoria-e-troca-obrigatoria.md) |
+| Muitas tentativas | 429 `MUITAS_TENTATIVAS` + `Retry-After` | Contagem regressiva | [00 §6](00-referencia-comum.md#6-limite-de-tentativas-429) |
+| Produto não liberado, licença cancelada, cargo sem o cliente | `?error=access_denied` no callback | Mensagem + **Sair**; não reiniciar sozinho | [01](01-entrar-num-produto-oidc.md) |
+| Código de autorização vencido ou `code_verifier` errado | 400 `invalid_grant` no `/connect/token` | Reiniciar o B1 sem mensagem | [01](01-entrar-num-produto-oidc.md) |
+| Renovação recusada (ocioso, turno, revogado, logout, reuso) | 400 `invalid_grant` | Apagar tokens, "Sua sessão foi encerrada", voltar ao B1 | [07](07-renovacao-do-token-e-sessao.md) |
+| API do produto recusou o token | 401 | Tentar **uma** renovação (C1); se falhar, como acima | [07](07-renovacao-do-token-e-sessao.md) |
+
+Para testar estes passos na homologação sem front (Scalar ou PowerShell): [homologacao-render.md, seção 6](../processo/homologacao-render.md#6-testar-o-login-sem-front).
 
 ## Como ler cada fluxo
 
@@ -27,15 +82,15 @@ A situação de cada ponto vem marcada:
 
 | # | Fluxo | Feature | Situação |
 |---|---|---|---|
-| 00 | [Referência técnica comum](00-referencia-comum.md) | 001, 003 | Proposta, fechada na 001 e na 003 |
-| 01 | [Entrar num produto (OIDC + PKCE)](01-entrar-num-produto-oidc.md) | 003 | Definido no desenho, detalhes na 003 |
-| 02 | [Login com código da empresa, usuário e senha](02-login-codigo-empresa-usuario-senha.md) | 003 | Definido no desenho, detalhes na 003 |
-| 03 | [Código por e-mail (2FA)](03-codigo-por-email-2fa.md) | 003 | Definido no desenho, detalhes na 003 |
-| 04 | [Primeiro acesso por convite](04-primeiro-acesso-por-convite.md) | 003 | Proposta |
-| 05 | [Senha provisória e troca obrigatória](05-senha-provisoria-e-troca-obrigatoria.md) | 003 | Proposta |
-| 06 | [Esqueci a senha e redefinição](06-esqueci-a-senha-e-redefinicao.md) | 003 | Definido no desenho, detalhes na 003 |
-| 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003, 004 | Definido; revogação pelos produtos na 004 |
-| 08 | [Sair](08-sair.md) | 003 | Definido no desenho, detalhes na 003 |
+| 00 | [Referência técnica comum](00-referencia-comum.md) | 001, 003 | Definido e implementado (001, 003) |
+| 01 | [Entrar num produto (OIDC + PKCE)](01-entrar-num-produto-oidc.md) | 003 | Definido e implementado na 003 |
+| 02 | [Login com código da empresa, usuário e senha](02-login-codigo-empresa-usuario-senha.md) | 003 | Definido e implementado na 003 |
+| 03 | [Código por e-mail (2FA)](03-codigo-por-email-2fa.md) | 003 | Definido e implementado na 003 |
+| 04 | [Primeiro acesso por convite](04-primeiro-acesso-por-convite.md) | 003 | Definido e implementado na 003; reenvio pela "Minha empresa" na 005 |
+| 05 | [Senha provisória e troca obrigatória](05-senha-provisoria-e-troca-obrigatoria.md) | 003 | Definido e implementado na 003 (geração pelo staff); geração pela "Minha empresa" na 005 |
+| 06 | [Esqueci a senha e redefinição](06-esqueci-a-senha-e-redefinicao.md) | 003 | Definido e implementado na 003 |
+| 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003, 004 | Definido e implementado; revogação pelos produtos na 004 |
+| 08 | [Sair](08-sair.md) | 003 | Definido e implementado na 003 |
 | 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Proposta |
 | 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002, 004 | Criar, editar, consultar, desativar e reativar implementados |
 | 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002 | Incluir, renomear, desativar e reativar implementados |
@@ -47,9 +102,9 @@ Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os f
 
 ## Regras que valem para todos os fluxos
 
-- **Base:** a API de autenticação fica em `https://login.tarsys.com.br/api/v1/autenticacao/...` e o OIDC em `https://login.tarsys.com.br/connect/...`. No mesmo host, sem CORS. Em desenvolvimento, `https://localhost:5001`.
+- **Base:** a API de autenticação fica em `https://login.tarsys.com.br/api/v1/autenticacao/...` e o OIDC em `https://login.tarsys.com.br/connect/...`. No mesmo host, sem CORS. Em desenvolvimento, `https://localhost:5001`; na homologação, ver [00 §1 e §2.2](00-referencia-comum.md).
 - **Sessão do login:** cookie httpOnly, Secure, `SameSite=Lax`, gravado pelo Backoffice. O front nunca lê nem guarda esse cookie: só chama a API com `credentials: "include"`.
-- **CSRF:** os `POST` da API de autenticação exigem o token antiforgery. **[Proposta]** O front pega o token em `GET /api/v1/autenticacao/sessao` (campo `csrf`) e manda no header `X-CSRF-TOKEN`. Formato exato: **[Spec 003]**.
+- **CSRF:** os `POST` da API de autenticação exigem o token antiforgery **[Definido na 003]**: o front pega o token em `GET /api/v1/autenticacao/sessao` (campo `csrf`) e manda no header `X-CSRF-TOKEN`. O mesmo token serve para a tela inteira ([00 §3](00-referencia-comum.md#3-csrf-antiforgery)).
 - **Erros:** ProblemDetails com `code` estável. A tela trata pelo `code`, nunca pelo texto de `title` ou `detail`. Catálogo: [`docs/contratos/erros.md`](../contratos/erros.md). Mostre o `correlationId` em erro 500 ("informe este código ao suporte").
-- **Tokens dos produtos:** o access token vale 10 minutos e é validado pelo produto. O front guarda o access token **em memória** e o refresh token como o cliente OIDC recomendar. **[Proposta]** O que o token traz: [`docs/contratos/token.md`](../contratos/token.md).
+- **Tokens dos produtos:** o access token vale 10 minutos e é validado pelo produto. O front guarda o access token **em memória** e o refresh token como o cliente OIDC recomendar ([00 §7](00-referencia-comum.md#7-oidc-nos-fronts-dos-produtos)). O que o token traz: [`docs/contratos/token.md`](../contratos/token.md).
 - **Nunca** guardar senha, código do e-mail ou link de uso único em `localStorage`, log ou analytics.

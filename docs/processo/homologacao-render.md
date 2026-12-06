@@ -35,7 +35,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 1. **New → Web Service** → escolha o repositório `Tarsys-Tecnologia/backoffice-server` (se não aparecer, conecte o GitHub ao workspace e dê acesso a esse repositório).
 2. Name: `backoffice-homologacao`. Language: **Docker**. Branch: a combinada (recomendado: `main`). Region: a mesma do Postgres. Instance type: **Free**.
 3. **Health Check Path**: `/health/ready`.
-4. **Environment Variables**:
+4. **Environment Variables**. Cada linha da tabela é **uma** variável, com o nome exatamente como está (os `__` separam níveis; não digite `*` nem junte várias numa só). **Não use o botão "Generate" do Render** para os valores: ele cria um texto aleatório no lugar do valor certo (connection string, endereços, certificados). Gere só os segredos (chave do staff, segredos de cliente e de destino) pelo comando do passo 2.
 
 | Variável | Valor |
 |---|---|
@@ -44,7 +44,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `ConnectionStrings__Backoffice` | `Host=<hostname interno>;Port=5432;Database=tarsys_backoffice;Username=backoffice;Password=<senha>` (o Npgsql não aceita o formato `postgres://...` da "Internal Database URL"; monte assim) |
 | `Staff__ChaveProvisoria` | a chave do passo 2 |
 | `Cors__Origens__0` | a origem do front do seu sócio, ex.: `http://localhost:5173` (sem barra no fim). Mais origens: `Cors__Origens__1`, `Cors__Origens__2`... |
-| `Proxy__RedesConfiaveis__0` | a rede de onde o proxy do Render chama o serviço, em CIDR (spec 003, FR-028). **Confirme o valor com o suporte ou a documentação do Render antes de usar.** Sem ela, a API ignora o `X-Forwarded-For` e vê todo mundo com o IP do proxy: o limite de tentativas (10 `entrar` por minuto) passa a valer para todos os usuários juntos |
+| `Proxy__RedesConfiaveis__0` / `__1` | **Obrigatória no Render**: `0.0.0.0/0` e `::/0` (spec 003, FR-028). O Render não publica a faixa do proxy dele, e o serviço só é alcançável por esse proxy. Sem ela, a API não lê o `X-Forwarded-Proto`, acha que o pedido veio em HTTP e o OIDC recusa tudo com "This server only accepts HTTPS requests" (a descoberta `/.well-known/openid-configuration` falha); e vê todo mundo com o IP do proxy, então o limite de tentativas (10 `entrar` por minuto) vale para todos juntos. Uma faixa como `10.0.0.0/8` **não** funcionou. Em produção (VPS), fixar só a faixa do proxy real |
 | `AllowedHosts` | opcional em Staging; ex.: `backoffice-homologacao.onrender.com`. Em Production é obrigatório (a API não sobe com `*`) |
 
 5. **Create Web Service**. O primeiro deploy compila a imagem (alguns minutos) e aplica as migrações ao subir. No primeiro deploy (banco vazio) o log mostra três `Failed executing DbCommand ... __EFMigrationsHistory`: é o EF procurando o histórico antes de criá-lo, esperado. A linha `libgssapi_krb5.so.2: cannot open shared object file` também é inofensiva (o Npgsql testa Kerberos, que não usamos).
@@ -81,10 +81,17 @@ $env:Banco__AplicarMigracoesAoIniciar = "false"; dotnet run --project src/Tarsys
 | `Oidc__Clientes__backoffice-web__Escopos__0` | `backoffice` |
 | `Oidc__Clientes__crm-web__...` e `Oidc__Clientes__bot-web__...` | iguais às do painel, com os endereços do front de cada produto e escopo `crm` / `bot`. Só quando esses fronts forem testar |
 | `Oidc__Clientes__crm-api__Tipo` / `__Segredo` / `__Escopos__0` | `confidencial` / um segredo gerado como a chave do staff / `backoffice.configuracao`. Igual para `bot-api`. Só quando o servidor do CRM ou do Bot for buscar token |
-| `Email__Smtp__Host`, `__Porta`, `__Seguranca`, `__Usuario`, `__Senha` | o SMTP (Gmail ou Brevo). `Seguranca`: `StartTls` (porta 587) ou `SslNaConexao` (465) |
-| `Email__Remetente__Email` / `__Nome` | o remetente, ex.: `nao-responda@tarsys.com.br` / `Tarsys` |
+| `Email__Smtp__Host` | o servidor SMTP. No Render Free: `smtp-relay.brevo.com` (abaixo) |
+| `Email__Smtp__Porta` | `2525` no Render Free (Brevo). As portas 25, 465 e 587 são bloqueadas para saída no plano Free |
+| `Email__Smtp__Seguranca` | `StartTls` (Brevo na 2525, ou qualquer servidor na 587); `SslNaConexao` só para a 465; `Nenhuma` nunca fora do PC |
+| `Email__Smtp__Usuario` | o login SMTP (no Brevo: o "Login" da página SMTP & API, não o e-mail da conta) |
+| `Email__Smtp__Senha` | a senha SMTP (no Brevo: a "SMTP key" gerada lá) |
+| `Email__Remetente__Email` | o remetente, ex.: `nao-responda@tarsys.com.br`. No Brevo, precisa ser um remetente validado na conta |
+| `Email__Remetente__Nome` | ex.: `Tarsys` |
 
 **Sem SMTP não há login em homologação**: o convite e o código de verificação do staff (sempre pedido para o staff) só chegam por e-mail.
+
+**SMTP no Render Free:** o plano Free bloqueia a saída nas portas 25, 465 e 587; com o Gmail (587/465) o log mostra `TimeoutException` ao enviar. Use um serviço que aceite outra porta: o **Brevo** (tem plano gratuito) na **2525** com `StartTls` funcionou na homologação. Em plano pago ou na VPS, qualquer SMTP na 587 serve. Diagnóstico pelo log do serviço: `E-mail ... enviado` (ok), `Falha ao enviar e-mail` com `AuthenticationException` (usuário ou senha SMTP, ou conta Brevo ainda não ativada) ou `TimeoutException` (porta bloqueada). O código do 2FA é enviado na hora: se o SMTP falhar, o `entrar` do staff responde `422 ENVIO_EMAIL_FALHOU`.
 
 Rotação da chave de assinatura: acrescente `Oidc__Certificados__Assinatura__1__Pfx`/`__Senha` com um certificado novo; os dois aparecem no JWKS e assina o que vence por último. Depois de 10 min (validade do token), apague o `__0` e passe o novo para `__0` quando quiser.
 
@@ -110,7 +117,7 @@ Nunca aponte um destino de homologação para um receptor público (ex.: `webhoo
 
 Rode a [verificação do quickstart](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6) contra `https://backoffice-homologacao.onrender.com` (ou o endereço que o Render mostrar). O contrato fica em `/openapi/v1.json`.
 
-**Tela do Scalar** (só fora de Production, como o contrato): `/scalar/v1`. Mostra todas as rotas e permite chamar a API pelo navegador, na mesma origem da API, sem esbarrar no CORS. Para a API do staff, abra **Authentication** (ou o cadeado de uma rota), escolha `ChaveStaff` e cole a `Staff__ChaveProvisoria`: a tela manda o header `X-Chave-Staff` em cada chamada. A chave fica só no navegador; não use em computador compartilhado. As rotas de login (`/api/v1/autenticacao/*`) pedem cookie e CSRF e são testadas pelo front, não por aqui.
+**Tela do Scalar** (só fora de Production, como o contrato): `/scalar/v1`. Mostra todas as rotas e permite chamar a API pelo navegador, na mesma origem da API, sem esbarrar no CORS. Para a API do staff, abra **Authentication** (ou o cadeado de uma rota), escolha `ChaveStaff` e cole a `Staff__ChaveProvisoria`: a tela manda o header `X-Chave-Staff` em cada chamada. A chave fica só no navegador; não use em computador compartilhado. As rotas de login (`/api/v1/autenticacao/*`) também podem ser chamadas por aqui, com o CSRF: ver a seção 6.
 
 ### 5. Primeiro staff, sem Shell
 
@@ -143,13 +150,61 @@ Por que cada detalhe:
 - `DataProtection__Certificado` igual ao do serviço: o e-mail na fila é cifrado com as chaves do banco, protegidas por esse certificado. Com outro, o serviço não consegue ler o convite.
 - `Login__UrlAtivar` igual ao do serviço: o link do e-mail é montado no seu PC.
 
-Testado localmente (T080) com um Postgres exposto como o do Render e a imagem em Staging. Não testado contra o Render de verdade: se a conexão recusar o SSL, mande a mensagem de erro.
+Testado localmente (T080) com um Postgres exposto como o do Render e a imagem em Staging, e usado contra o Render de verdade em 06/12 (com `SSL Mode=Require`).
+
+### 6. Testar o login sem front
+
+Enquanto o front de login não existe, dá para fazer o primeiro acesso e o login pela tela do Scalar (`/scalar/v1`) ou pelo PowerShell. A ordem das chamadas é a do [guia rápido do front](../front/README.md#guia-rápido-do-convite-ao-token).
+
+**Regras para as duas ferramentas:**
+- Toda rota `POST /api/v1/autenticacao/*` exige o header `X-CSRF-TOKEN` com o `csrf` do `GET /api/v1/autenticacao/sessao`, e o cookie `tarsys.csrf` que esse `GET` grava. Sem o header: `400 VALIDACAO` com `errors.csrf`.
+- O mesmo `csrf` serve para a sequência inteira (não muda depois do `entrar`). Ele só é aceito com os **mesmos** cookies e o **mesmo** header de autenticação do `GET /sessao`: no Scalar, deixe a `ChaveStaff` ligada (ou desligada) do começo ao fim; no PowerShell, use a mesma `-WebSession`.
+- A `ChaveStaff` não serve para estas rotas; elas não pedem chave.
+- Depois de usar o Scalar com senha no corpo, limpe o histórico de requisições dele (ícone de relógio).
+
+**Primeiro acesso pelo Scalar** (link do e-mail: `<Login__UrlAtivar>?token=<token>`):
+1. `GET /api/v1/autenticacao/sessao` → copie o `csrf` da resposta.
+2. `POST /api/v1/autenticacao/convite`, header `X-CSRF-TOKEN` = o `csrf`, corpo `{ "token": "<token do e-mail>" }` → 200 com código da empresa, usuário e validade.
+3. `POST /api/v1/autenticacao/ativar`, mesmo header, corpo `{ "token": "<token>", "novaSenha": "<senha>" }` → 204.
+
+**Login pelo Scalar:**
+1. `GET /api/v1/autenticacao/sessao` → `csrf`.
+2. `POST /api/v1/autenticacao/entrar`, header `X-CSRF-TOKEN`, corpo `{ "codigoEmpresa": "TARSYS", "usuario": "<usuario>", "senha": "<senha>" }` → `etapa: "CodigoEmail"` (staff sempre recebe o código).
+3. `POST /api/v1/autenticacao/codigo`, mesmo header, corpo `{ "codigo": "<6 dígitos do e-mail>" }` → `etapa: "Concluido"`. `GET /sessao` passa a responder `autenticado: true`.
+
+**Pelo PowerShell** (pede token e senha sem mostrar na tela; troque o endereço se for outro serviço):
+
+```powershell
+$base = "https://backoffice-server-vd01.onrender.com/api/v1/autenticacao"
+$s = $null
+$sessao = Invoke-RestMethod "$base/sessao" -SessionVariable s
+$h = @{ "X-CSRF-TOKEN" = $sessao.csrf }
+$token = Read-Host "Token do convite"
+Invoke-RestMethod "$base/convite" -Method Post -WebSession $s -Headers $h -ContentType "application/json" -Body (@{ token = $token } | ConvertTo-Json)
+$senha = [Net.NetworkCredential]::new("", (Read-Host "Nova senha" -AsSecureString)).Password
+Invoke-WebRequest "$base/ativar" -Method Post -WebSession $s -Headers $h -ContentType "application/json" -Body (@{ token = $token; novaSenha = $senha } | ConvertTo-Json) | Select-Object StatusCode
+```
+
+Para o login, na mesma janela: `POST $base/entrar` com `@{ codigoEmpresa = "TARSYS"; usuario = "..."; senha = $senha }` e depois `POST $base/codigo` com `@{ codigo = (Read-Host "Código") }`, sempre com `-WebSession $s -Headers $h`.
+
+**Limite: o token OIDC só sai com um front.** O `/connect/authorize` é um redirecionamento de navegador: sem sessão, ele manda para `Login__UrlFront?retorno=...`; com sessão, volta para o `redirect_uri` do cliente com `?code=`. Por isso, para pegar o token do painel (`backoffice-web`) ou de um produto é preciso um front rodando no endereço cadastrado no cliente (ou um cliente OIDC de teste que abra o navegador e escute nesse endereço). Pelo Scalar e pelo PowerShell só se testa a parte da API de autenticação. Até o painel ter login, o staff opera a homologação pela `ChaveStaff` (seção 4).
+
+**Clientes OIDC na homologação** (variáveis da seção 3.1; o front de quem desenvolve roda, por exemplo, em `http://localhost:5173`):
+
+| `client_id` | `scope` | `RedirectUris__0` | `PostLogoutRedirectUris__0` | `Origens__0` |
+|---|---|---|---|---|
+| `backoffice-web` (painel) | `openid backoffice offline_access` | `http://localhost:5173/callback` | `http://localhost:5173/` | `http://localhost:5173` |
+| `conta-web` ("Minha empresa", 005) | `openid backoffice.acessos offline_access` | `http://localhost:5173/minha-empresa/callback` | `http://localhost:5173/` | `http://localhost:5173` |
+| `crm-web` / `bot-web` | `openid crm offline_access` / `openid bot offline_access` | o callback do front do produto | a inicial do front do produto | a origem do front do produto |
+
+O `redirect_uri` do authorize e o `post_logout_redirect_uri` do logout precisam ser **exatamente** os cadastrados. A origem do front também precisa estar em `Cors__Origens__*` (para `/api/v1/autenticacao/*`, seção 3) e em `Origens__*` do cliente (para `/connect/token`). Os cookies saem com `SameSite=None` só em Staging; se o navegador bloquear cookie de terceiros, use o proxy do servidor de desenvolvimento ([00 §2.2](../front/00-referencia-comum.md)).
 
 ## Limites do plano gratuito
 
 - O serviço dorme depois de ~15 min sem uso; a primeira chamada leva de 30 s a 1 min.
 - O Postgres gratuito expira depois de um período (o Render avisa por e-mail). Para recriar: crie outro, troque `ConnectionStrings__Backoffice` e faça novo deploy; as migrações recriam tudo. Só há dado de teste.
 - Sem SMTP (`Email__Smtp__Host`), a fila de e-mail fica pendente e ninguém consegue entrar (convite e código vão por e-mail).
+- Saída SMTP bloqueada nas portas 25, 465 e 587: use o Brevo na 2525 (seção 3.1).
 - O serviço dormindo também segura a fila: o e-mail sai quando ele acorda.
 
 ## Trocar a chave do staff
