@@ -37,7 +37,7 @@ Decisões técnicas da 005. Legenda como na spec: **[Lucas]**, **[Proposta]**, *
 
 - Acesso de outra empresa ou fora do alcance do Gerente → 404 `NAO_ENCONTRADO` em todas as rotas, para não revelar que existe.
 - Cargo que não pode (Gerente criando Gerente, dando unidade que não tem, mudando cargo), último Administrador e ação sobre o próprio acesso (Q4) → 403 `CARGO_NAO_PERMITIDO`.
-- A ordem é: alcance (404) → próprio acesso (403) → cargo e unidades (403) → regras da 003 (422, 409, 400).
+- A ordem é: ator (403 `PROIBIDO`) → próprio acesso (403) → alcance (404) → cargo e unidades (403) → regras da 003 (422, 409, 400). **[Builder, 06/12]** O próprio acesso vem antes do alcance porque o Gerente não está no próprio alcance (só vê colaboradores): na ordem inversa ele receberia 404, e a Q4 pede 403. Não revela nada, já que é o acesso de quem pede.
 
 ## R7. `GET /api/v1/empresa` **[Proposta]**
 

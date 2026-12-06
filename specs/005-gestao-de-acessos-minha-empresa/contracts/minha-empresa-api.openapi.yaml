@@ -6,7 +6,9 @@ info:
     Administrador e Gerente de uma empresa cliente (spec 005). Autenticação: Bearer do cliente OIDC conta-web, escopo
     backoffice.acessos, aud BACKOFFICE, cargo Administrador ou Gerente (research R2). Sem CSRF. O X-Chave-Staff não vale aqui.
     A empresa vem sempre do tenant_id do token. Acesso de outra empresa ou fora do alcance do Gerente → 404.
-    Toda alteração entra na auditoria com quem fez. Fluxo: docs/front/09-minha-empresa-gestao-de-acessos.md.
+    Toda alteração entra na auditoria com quem fez. Em toda rota: 401 NAO_AUTORIZADO sem token válido; 403 PROIBIDO com token
+    de outro cliente ou se o acesso de quem pede já não é Administrador ou Gerente ativo (relido do banco a cada pedido).
+    Ordem dos erros: próprio acesso (403 CARGO_NAO_PERMITIDO) → fora do alcance (404) → cargo e unidades (403) → regras. Fluxo: docs/front/09-minha-empresa-gestao-de-acessos.md.
 security:
   - Bearer: []
 paths:
@@ -76,7 +78,7 @@ paths:
         content: { application/json: { schema: { $ref: "#/components/schemas/EditarAcesso" } } }
       responses:
         "204": { description: Alterado }
-        "400": { description: VALIDACAO }
+        "400": { description: "VALIDACAO (inclusive cargo privilegiado sem e-mail, ou nenhuma unidade sobrando)" }
         "403": { description: "CARGO_NAO_PERMITIDO (Gerente mudando cargo ou dando unidade que não é dele; último Administrador; próprio acesso)" }
         "404": { description: NAO_ENCONTRADO }
         "409": { description: "CONFLITO (versao desatualizada)" }
@@ -91,7 +93,7 @@ paths:
         "204": { description: Feito; desativar encerra as sessões e avisa os produtos }
         "403": { description: "CARGO_NAO_PERMITIDO (último Administrador; próprio acesso)" }
         "404": { description: NAO_ENCONTRADO }
-        "409": { description: CONFLITO }
+        "409": { description: "CONFLITO (já desativado, ou reativar quem não está desativado)" }
         "422": { description: REGRA_NEGOCIO }
   /api/v1/acessos/{id}/senha-provisoria:
     post:
@@ -115,7 +117,8 @@ paths:
         "204": { description: Convite na fila }
         "403": { description: "CARGO_NAO_PERMITIDO (próprio acesso)" }
         "404": { description: NAO_ENCONTRADO }
-        "422": { description: "REGRA_NEGOCIO (acesso sem e-mail ou já ativo)" }
+        "409": { description: "CONFLITO (o acesso não está Pendente)" }
+        "422": { description: "REGRA_NEGOCIO (acesso sem e-mail: use a senha provisória)" }
 components:
   securitySchemes:
     Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
