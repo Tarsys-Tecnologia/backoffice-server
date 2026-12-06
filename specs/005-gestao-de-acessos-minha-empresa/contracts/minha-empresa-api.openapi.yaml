@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — API da área "Minha empresa" (v1)
+  version: "1.0.0"
+  description: |
+    Administrador e Gerente de uma empresa cliente (spec 005). Autenticação: Bearer do cliente OIDC conta-web, escopo
+    backoffice.acessos, aud BACKOFFICE, cargo Administrador ou Gerente (research R2). Sem CSRF. O X-Chave-Staff não vale aqui.
+    A empresa vem sempre do tenant_id do token. Acesso de outra empresa ou fora do alcance do Gerente → 404.
+    Toda alteração entra na auditoria com quem fez. Fluxo: docs/front/09-minha-empresa-gestao-de-acessos.md.
+security:
+  - Bearer: []
+paths:
+  /api/v1/empresa:
+    get:
+      summary: Dados da empresa para os seletores (spec FR-016)
+      responses:
+        "200":
+          description: Empresa, unidades (Gerente só as dele) e produtos licenciados
+          content: { application/json: { schema: { $ref: "#/components/schemas/Empresa" } } }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO }
+  /api/v1/acessos:
+    get:
+      summary: Lista paginada dos acessos que quem pede pode ver (spec FR-005, FR-013)
+      parameters:
+        - { name: situacao, in: query, schema: { type: string, enum: [Pendente, Ativo, Desativado] } }
+        - { name: unidadeId, in: query, schema: { type: string, format: uuid } }
+        - { name: busca, in: query, schema: { type: string, maxLength: 120 }, description: "Nome ou usuário" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanhoPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Página de acessos, por nome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, total, pagina, tamanhoPagina]
+                properties:
+                  itens: { type: array, items: { $ref: "#/components/schemas/AcessoItem" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+                  tamanhoPagina: { type: integer }
+        "400": { description: VALIDACAO }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO }
+    post:
+      summary: Cria um acesso (spec FR-004, FR-006)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CriarAcesso" } } }
+      responses:
+        "201":
+          description: Criado; com e-mail, o convite já está na fila
+          headers: { Location: { schema: { type: string } } }
+          content:
+            application/json:
+              schema: { type: object, required: [id, situacao], properties: { id: { type: string, format: uuid }, situacao: { type: string, enum: [Pendente] } } }
+        "400": { description: VALIDACAO }
+        "403": { description: "CARGO_NAO_PERMITIDO (Gerente criando Gerente ou Administrador, ou dando unidade que não é dele)" }
+        "409": { description: USUARIO_DUPLICADO }
+        "422": { description: "REGRA_NEGOCIO (unidade inativa ou de outra empresa, produto sem licença)" }
+  /api/v1/acessos/{id}:
+    get:
+      summary: Detalhe de um acesso (spec FR-014)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Detalhe, content: { application/json: { schema: { $ref: "#/components/schemas/AcessoDetalhe" } } } }
+        "404": { description: NAO_ENCONTRADO }
+    put:
+      summary: Altera cargo, unidades e produtos (spec FR-004, FR-007, FR-009, FR-015)
+      description: Encerra as sessões da pessoa e avisa os produtos (AcessoRevogado). O Gerente só mexe nas unidades dele (as outras ficam).
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EditarAcesso" } } }
+      responses:
+        "204": { description: Alterado }
+        "400": { description: VALIDACAO }
+        "403": { description: "CARGO_NAO_PERMITIDO (Gerente mudando cargo ou dando unidade que não é dele; último Administrador; próprio acesso)" }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (versao desatualizada)" }
+        "422": { description: REGRA_NEGOCIO }
+  /api/v1/acessos/{id}/{acao}:
+    post:
+      summary: Desativa ou reativa (spec FR-004, FR-008)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: acao, in: path, required: true, schema: { type: string, enum: [desativar, reativar] } }
+      responses:
+        "204": { description: Feito; desativar encerra as sessões e avisa os produtos }
+        "403": { description: "CARGO_NAO_PERMITIDO (último Administrador; próprio acesso)" }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: CONFLITO }
+        "422": { description: REGRA_NEGOCIO }
+  /api/v1/acessos/{id}/senha-provisoria:
+    post:
+      summary: Gera senha provisória (spec FR-008; fluxo 05)
+      description: Resposta com Cache-Control no-store. A senha aparece só aqui.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Senha gerada
+          content:
+            application/json:
+              schema: { type: object, required: [senhaProvisoria, validaAte], properties: { senhaProvisoria: { type: string }, validaAte: { type: string, format: date-time } } }
+        "403": { description: "CARGO_NAO_PERMITIDO (próprio acesso)" }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (acesso desativado)" }
+  /api/v1/acessos/{id}/reenviar-convite:
+    post:
+      summary: Reenvia o convite; o link anterior deixa de valer (spec FR-008; fluxo 04)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Convite na fila }
+        "403": { description: "CARGO_NAO_PERMITIDO (próprio acesso)" }
+        "404": { description: NAO_ENCONTRADO }
+        "422": { description: "REGRA_NEGOCIO (acesso sem e-mail ou já ativo)" }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Cargo: { type: string, enum: [Administrador, Gerente, Colaborador] }
+    Produto: { type: string, enum: [CRM, TARSYSBOT] }
+    AcessoItem:
+      type: object
+      required: [id, nome, usuario, email, cargo, unidades, produtos, situacao, versao]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        usuario: { type: string }
+        email: { type: [string, "null"], description: "Completo também para o Gerente (Q2)" }
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        unidades: { type: array, items: { type: string, format: uuid }, description: "Vazio = todas (Administrador)" }
+        produtos: { type: array, items: { $ref: "#/components/schemas/Produto" } }
+        situacao: { type: string, enum: [Pendente, Ativo, Desativado] }
+        versao: { type: string }
+    AcessoDetalhe:
+      allOf:
+        - { $ref: "#/components/schemas/AcessoItem" }
+        - type: object
+          required: [doisFatores, bloqueado, senhaProvisoriaAte]
+          properties:
+            doisFatores: { type: boolean }
+            bloqueado: { type: boolean }
+            senhaProvisoriaAte: { type: [string, "null"], format: date-time }
+    CriarAcesso:
+      type: object
+      required: [nome, usuario, cargo, unidades, produtos]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 120 }
+        usuario: { type: string, pattern: "^[a-z0-9._-]{3,30}$" }
+        email: { type: [string, "null"], maxLength: 254, description: "Obrigatório se cargo ≠ Colaborador" }
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        unidades: { type: array, items: { type: string, format: uuid }, description: "Ao menos uma; ignorado para Administrador" }
+        produtos: { type: array, items: { $ref: "#/components/schemas/Produto" } }
+    EditarAcesso:
+      type: object
+      required: [cargo, unidades, produtos, versao]
+      properties:
+        cargo: { $ref: "#/components/schemas/Cargo" }
+        unidades: { type: array, items: { type: string, format: uuid } }
+        produtos: { type: array, items: { $ref: "#/components/schemas/Produto" } }
+        versao: { type: string }
+    Empresa:
+      type: object
+      required: [codigo, nome, unidades, produtos]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
+        unidades:
+          type: array
+          items: { type: object, required: [id, nome, ativa], properties: { id: { type: string, format: uuid }, nome: { type: string }, ativa: { type: boolean } } }
+        produtos:
+          type: array
+          items:
+            type: object
+            required: [produto, vagasUsadas, vagasTotal]
+            properties:
+              produto: { $ref: "#/components/schemas/Produto" }
+              vagasUsadas: { type: integer, description: "Acessos Pendente ou Ativo com o produto" }
+              vagasTotal: { type: [integer, "null"], description: "null até o catálogo de planos (007)" }

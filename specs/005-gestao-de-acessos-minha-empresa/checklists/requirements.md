@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain — FR-009, FR-010, FR-013 (e-mail) e FR-018 dependem das Q1–Q4
+- [x] No [NEEDS CLARIFICATION] markers remain (Q1–Q4 respondidas no G1, 06/12)
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,4 +32,5 @@
 ## Notes
 
 - Rotas e códigos de erro aparecem porque são o contrato com o front (padrão das specs 003 e 004).
-- Pendente: respostas do Lucas às Q1–Q4 no G1.
+- G1 aprovado em 06/12 (Lucas: "as quatro recomendadas").
+- Analyze (06/12): as 21 FRs e os 5 SCs têm task; plano, research, data-model, contrato e tasks consistentes com a spec. Ajuste feito: auditoria do Gerente na T014 (FR-012). Pendência conhecida: a âncora da seção 6 da doc do Render no quickstart só existe depois de trazer a `main` para a branch (pré-condição da T001).

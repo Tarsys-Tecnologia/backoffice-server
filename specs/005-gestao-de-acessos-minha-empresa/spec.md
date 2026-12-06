@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Draft (aguardando o G1)
+**Status**: Aprovada no G1 em 2026-12-06 (Lucas: "as quatro recomendadas", Q1 B, Q2–Q4 A)
 
 **Input**: User description: "Feature 005 do roadmap (docs/produto/roadmap-features.md): gestão de acessos 'Minha empresa'. API de acessos para Administrador e Gerente (visão §7.8), com as regras de cargo (§7.2), limite MaxUsuarios ao liberar produto (§8.4) só quando o plano definir o limite (até a 007 não há limite), filtro por empresa e testes de isolamento (Art. II), inclusive do Gerente fora das unidades dele. Pronto quando: o Administrador do piloto cria um Gerente; o Gerente cria um Colaborador sem e-mail com senha provisória e o desativa; o Gerente recebe CARGO_NAO_PERMITIDO ao tentar criar outro Gerente."
 
@@ -17,7 +17,7 @@ Na 003 só o staff da Tarsys cria e mantém os acessos das empresas (`/api/v1/em
 1. **API do cliente** (`/api/v1/acessos*` e `/api/v1/empresa`): a empresa vem sempre do token, nunca da URL nem do corpo.
 2. **Regras de cargo** (visão §7.2): o Administrador cuida de todos; o Gerente só de colaboradores das unidades dele.
 3. **Mesmos casos de uso do staff**: criar, alterar, desativar, reativar, senha provisória e reenviar convite são os da 003, com as restrições de quem pede. A revogação de sessões e o `AcessoRevogado` da 004 valem igual.
-4. **Chave provisória do staff**: a 003 decidiu que a 005 remove o `X-Chave-Staff` [Lucas] (ver Q1).
+4. **Chave provisória do staff**: a 003 decidiu que a 005 removeria o `X-Chave-Staff`; na Q1 o Lucas adiou a remoção para quando o painel do staff tiver login.
 
 Quem usa: Administrador e Gerente das empresas clientes (pela área "Minha empresa"); indiretamente, os colaboradores, que passam a ser criados pela própria empresa.
 
@@ -30,15 +30,15 @@ Decisões já tomadas em documentos aprovados e só aplicadas aqui:
 - A tela é a área "Minha empresa" do front de `login.tarsys.com.br`, igual para todos os produtos; cliente OIDC `conta-web`, `aud = BACKOFFICE`, escopo `backoffice.acessos`; o authorize libera Administrador e Gerente de qualquer empresa e recusa Colaborador. [Lucas, 26/11 — visão §7.8]
 - Cargos fixos, um por acesso, com lista de unidades que vale em todos os produtos; Gerente cria e desativa colaboradores das unidades dele e não cria gerente. [Lucas, 26/11 — visão §7.2]
 - A 005 é a versão do cliente dos casos de uso de acessos do staff, com as regras de gerente. [Lucas — spec 003, FR-031a]
-- O `X-Chave-Staff` vale fora de produção até a 005, e a 005 o remove. [Lucas — spec 003, FR-029] (reaberto na Q1)
+- O `X-Chave-Staff` vale fora de produção até a 005, e a 005 o remove. [Lucas — spec 003, FR-029] (remoção adiada na Q1)
 - `MaxUsuarios` só é aplicado quando o plano definir o limite; até a 007 não há limite. [Proposta aceita, roadmap]
 
-Perguntas abertas para o Lucas (recomendação em cada uma; ver "Perguntas abertas" no fim):
+Respostas do Lucas em 2026-12-06 ("as quatro recomendadas"):
 
-- Q1: Remover a chave do staff agora? → **pendente**
-- Q2: O Gerente vê o e-mail dos colaboradores? → **pendente**
-- Q3: O Gerente libera produtos para os colaboradores dele? → **pendente**
-- Q4: Administrador e Gerente podem mexer no próprio acesso? → **pendente**
+- Q1: Remover a chave do staff agora? → A: Não. O `X-Chave-Staff` continua em Development, Testes e Staging até o painel do staff ter login, e sai numa mudança pequena e própria quando o front do painel entrar; em Production continua sem valer. A 005 não mexe na chave, só atualiza o texto "até a 005" nos fluxos. [Lucas, 06/12] (FR-018)
+- Q2: O Gerente vê o e-mail dos colaboradores? → A: Sim, completo, como o Administrador (só dos colaboradores que ele vê). [Lucas, 06/12] (FR-013)
+- Q3: O Gerente libera produtos para os colaboradores dele? → A: Sim, dentro dos produtos com licença não cancelada. [Lucas, 06/12] (FR-009)
+- Q4: Administrador e Gerente mexem no próprio acesso pela "Minha empresa"? → A: Não: alterar, desativar, reativar, senha provisória e reenviar convite do próprio acesso → 403 `CARGO_NAO_PERMITIDO`; a senha se troca pelo fluxo da 003. O último Administrador continua protegido. [Lucas, 06/12] (FR-010)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -110,18 +110,18 @@ A tela pede `GET /api/v1/empresa` para montar os seletores de unidades e produto
 
 ---
 
-### User Story 5 - Staff sem a chave provisória (Priority: P3, depende da Q1)
+### User Story 5 - Ninguém mexe no próprio acesso pela área (Priority: P2)
 
-O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffice-web`.
+O Administrador vê o próprio acesso na lista (o Gerente não, porque só vê colaboradores), mas nenhum dos dois altera, desativa, reativa, gera senha provisória nem reenvia convite para si mesmo. A senha se troca pelo fluxo da 003; o cargo ou as unidades, outro Administrador muda. [Lucas, 06/12, Q4]
 
-**Why this priority**: decidido na 003, mas hoje o staff só opera a homologação pela chave, porque o front do painel ainda não tem login (ver Q1).
+**Why this priority**: evita que alguém se tranque fora por engano (ex.: o Administrador tirar de si o produto ou se desativar).
 
-**Independent Test**: com a chave configurada, uma chamada às rotas do staff só com `X-Chave-Staff` → 401 em qualquer ambiente; com o token do staff → 200.
+**Independent Test**: com o token de um Administrador (e de um Gerente), chamar cada ação com o `id` do próprio acesso e receber 403 `CARGO_NAO_PERMITIDO`, sem nenhuma mudança no banco.
 
 **Acceptance Scenarios**:
 
-1. **Given** qualquer ambiente, **When** alguém chama uma rota do staff só com `X-Chave-Staff`, **Then** recebe 401.
-2. **Given** o token do staff, **When** ele chama a mesma rota, **Then** recebe 200, como hoje.
+1. **Given** um Administrador, **When** ele chama `PUT`, `desativar`, `reativar`, `senha-provisoria` ou `reenviar-convite` com o próprio `id`, **Then** recebe 403 `CARGO_NAO_PERMITIDO` e nada muda.
+2. **Given** dois Administradores ativos, **When** um rebaixa o outro, **Then** recebe 204 (a regra do último Administrador não se aplica, porque sobra um).
 
 ---
 
@@ -129,7 +129,7 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 
 - **Gerente tirando a última unidade dele de um colaborador** que tem outras unidades: permitido; o colaborador some da lista desse Gerente. Se o colaborador ficaria sem nenhuma unidade: 400 `VALIDACAO` (regra que já existe). [Proposta]
 - **Colaborador com unidade desativada**: a unidade continua na lista dele; o Gerente dessa unidade continua vendo o colaborador. Criar ou dar unidade desativada: recusado (regra da 003).
-- **Gerente que também perde a unidade** (o Administrador tira a unidade A do Gerente): as sessões dele caem (regra da 003) e, no token novo, ele já não vê os colaboradores só da unidade A.
+- **Gerente que também perde a unidade** (o Administrador tira a unidade A do Gerente): as sessões dele caem (regra da 003) e, como o alcance é lido do banco a cada pedido (FR-003), ele deixa de ver na hora os colaboradores só da unidade A.
 - **Reenviar convite de acesso sem e-mail ou já ativo**: 422 `REGRA_NEGOCIO` (regra da 003).
 - **Reativar acesso já ativo** ou desativar já desativado: como no staff (409 `CONFLITO` / 422), mesmas mensagens. [Builder: seguir a 003]
 - **`versao` desatualizada** no `PUT`: 409 `CONFLITO`.
@@ -156,14 +156,14 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 - **FR-006**: O Gerente MUST criar só `Colaborador`, e só com unidades dele; outro cargo ou unidade que não é dele → 403 `CARGO_NAO_PERMITIDO`.
 - **FR-007**: Ao alterar um colaborador, o Gerente MUST mexer só nas unidades dele: as unidades que não são dele ficam como estavam, e mudar o cargo → 403 `CARGO_NAO_PERMITIDO`.
 - **FR-008**: O Gerente MUST poder desativar, reativar, gerar senha provisória e reenviar convite dos colaboradores que ele vê (FR-005).
-- **FR-009**: Liberar produtos: [Q3, recomendação: o Gerente pode liberar e tirar produtos dos colaboradores que vê, dentro dos licenciados].
-- **FR-010**: Ações sobre o próprio acesso: [Q4, recomendação: recusadas na área com 403 `CARGO_NAO_PERMITIDO`; senha pelo fluxo de troca da 003].
+- **FR-009**: O Gerente MUST poder liberar e tirar produtos (CRM, Bot) dos colaboradores que vê, dentro dos produtos com licença não cancelada. [Lucas, 06/12, Q3]
+- **FR-010**: Nenhuma ação da área sobre o **próprio** acesso de quem pede (alterar, desativar, reativar, senha provisória, reenviar convite) é permitida: 403 `CARGO_NAO_PERMITIDO`, sem mudança. A senha se troca pelo fluxo da 003. [Lucas, 06/12, Q4]
 
 **Casos de uso e efeitos**
 
 - **FR-011**: As operações do cliente MUST usar os mesmos casos de uso do staff (criar, alterar, desativar, reativar, senha provisória, reenviar convite), com as mesmas validações, mensagens, revogação de sessões e eventos `AcessoRevogado` (004). Só muda quem pode o quê.
 - **FR-012**: Toda operação do cliente MUST entrar na auditoria com quem fez (acesso e cargo do token), a empresa e o acesso alvo, como as do staff.
-- **FR-013**: `GET /api/v1/acessos` MUST aceitar filtros por situação, unidade e busca (nome ou usuário), paginação (`pagina` ≥ 1, `tamanhoPagina` 1–100, padrão 50) e devolver `total`; cada item traz `id`, `nome`, `usuario`, `email` (ver Q2), `cargo`, `unidades`, `produtos`, `situacao` e `versao`.
+- **FR-013**: `GET /api/v1/acessos` MUST aceitar filtros por situação, unidade e busca (nome ou usuário), paginação (`pagina` ≥ 1, `tamanhoPagina` 1–100, padrão 50) e devolver `total`; cada item traz `id`, `nome`, `usuario`, `email` (completo também para o Gerente [Lucas, 06/12, Q2]), `cargo`, `unidades`, `produtos`, `situacao` e `versao`.
 - **FR-014**: `GET /api/v1/acessos/{id}` MUST devolver os campos da lista mais `doisFatores`, `bloqueado` e `senhaProvisoriaAte`, como no staff.
 - **FR-015**: `PUT /api/v1/acessos/{id}` MUST exigir a `versao`; diferente da atual → 409 `CONFLITO`.
 
@@ -174,7 +174,7 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 
 **Chave provisória do staff**
 
-- **FR-018**: [Q1, recomendação: manter o `X-Chave-Staff` em Development, Testes e Staging até o painel do staff ter login, e removê-lo numa mudança própria quando o front do painel entrar; em Production ele já não vale].
+- **FR-018**: O `X-Chave-Staff` MUST continuar como está (Development, Testes e Staging; nunca em Production) até o painel do staff ter login; a remoção é uma mudança própria, fora desta feature. A 005 só troca o texto "até a 005" nos fluxos do front por "até o painel do staff ter login". [Lucas, 06/12, Q1]
 
 **Contrato e testes**
 
@@ -191,13 +191,13 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 ## Backoffice Tarsys — Impacto na plataforma *(mandatory)*
 
 - **Feature do roadmap**: [005 — Gestão de acessos ("Minha empresa")](../../docs/produto/roadmap-features.md)
-- **Módulo(s) afetado(s)**: Identidade (rotas do cliente, regras por ator nos casos de uso de acessos; chave do staff, conforme a Q1). Gestao só é lida (empresa, unidades, licenças), pela consulta da 003, sem FK entre schemas.
+- **Módulo(s) afetado(s)**: Identidade (rotas do cliente, regras por ator nos casos de uso de acessos). A chave do staff não muda (Q1). Gestao só é lida (empresa, unidades, licenças), pela consulta da 003, sem FK entre schemas.
 - **Quem usa**: Administrador e Gerente das empresas clientes (área "Minha empresa"); o staff continua com as rotas dele.
 - **Parâmetros novos**: nenhum.
 - **Contratos com os produtos** (`docs/contratos/`): nenhuma mudança. `AcessoRevogado` sai igual, agora também por ações do cliente. Avisar CRM e Bot: **não** precisa (o link para a "Minha empresa" já está no aviso da 003).
 - **Impacto em outras empresas**: nenhum; toda operação é da empresa do token (FR-002), com teste (FR-020).
 - **Serve para todos os clientes e produtos?** Sim (Art. I).
-- **Segurança e LGPD**: o Gerente só vê colaboradores das unidades dele; acessos fora do alcance respondem 404; toda ação é auditada com o ator; e-mail para o Gerente conforme a Q2; a senha provisória só aparece na resposta da geração (como na 003).
+- **Segurança e LGPD**: o Gerente só vê colaboradores das unidades dele; acessos fora do alcance respondem 404; toda ação é auditada com o ator; o Gerente vê o e-mail completo dos colaboradores que vê (Q2); a senha provisória só aparece na resposta da geração (como na 003).
 
 ## Fluxos para o front *(mandatory)*
 
@@ -205,14 +205,14 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 
 | Fluxo | Arquivo em `docs/front/` | Novo ou alterado | O que muda para o front |
 |---|---|---|---|
-| Minha empresa | `09-minha-empresa-gestao-de-acessos.md` | alterado | Sai de **[Proposta]** para definido: rotas, paginação, `versao`, `GET /empresa` com `vagasTotal = null`, regras do Gerente (404 fora do alcance, 403 por cargo ou unidade), respostas das Q2–Q4 |
+| Minha empresa | `09-minha-empresa-gestao-de-acessos.md` | alterado | Sai de **[Proposta]** para definido: rotas, paginação, `versao`, `GET /empresa` com `vagasTotal = null`, regras do Gerente (404 fora do alcance, 403 por cargo ou unidade), e-mail completo, produtos pelo Gerente e 403 no próprio acesso |
 | Primeiro acesso por convite | `04-primeiro-acesso-por-convite.md` | alterado | Reenviar convite pela "Minha empresa": Administrador para todos, Gerente para os colaboradores dele (e não "quem criou") |
 | Senha provisória | `05-senha-provisoria-e-troca-obrigatoria.md` | alterado | `POST /api/v1/acessos/{id}/senha-provisoria` deixa de ser só planejado |
-| Referência comum | `00-referencia-comum.md` | alterado | Chave do staff conforme a Q1 |
-| Staff: empresas, acessos, falhas | `10`, `13`, `14` | alterado | Texto "até a 005" da chave conforme a Q1; `13` aponta para o `09` como versão do cliente |
+| Referência comum | `00-referencia-comum.md` | alterado | Chave do staff: "até o painel do staff ter login" no lugar de "até a 005" |
+| Staff: empresas, acessos, falhas | `10`, `13`, `14` | alterado | Texto "até a 005" da chave vira "até o painel do staff ter login"; `13` aponta para o `09` como versão do cliente |
 | Índice | `README.md` | alterado | `09` passa a "Definido" |
 
-- **Detalhes ainda abertos para o front**: os das Q2–Q4.
+- **Detalhes ainda abertos para o front**: nenhum.
 
 ## Success Criteria *(mandatory)*
 
@@ -234,16 +234,4 @@ O staff deixa de usar o `X-Chave-Staff` e passa a usar só o token do `backoffic
 
 ## Perguntas abertas
 
-1. **Q1 — Chave do staff (`X-Chave-Staff`).** A 003 decidiu que a 005 a remove [Lucas]. Hoje, porém, o staff só opera a homologação pela chave (Scalar), porque o painel ainda não tem login: sem ela, para pegar um token do `backoffice-web` é preciso o fluxo do navegador com a tela de login do front.
-   - A: remover agora, como decidido (a homologação fica sem operação pelo staff até o front do painel ter login).
-   - **B (recomendada)**: manter em Development, Testes e Staging até o painel ter login e remover numa mudança pequena e própria quando ele entrar; em Production continua sem valer.
-   - C: remover só de Staging e manter em Development e Testes.
-2. **Q2 — O Gerente vê o e-mail dos colaboradores?**
-   - **A (recomendada)**: vê completo, como o Administrador. Ele cria o colaborador com e-mail e reenvia o convite; com o e-mail mascarado, não teria como conferir um erro de digitação. Só vê colaboradores das unidades dele.
-   - B: vê mascarado (`c•••@exemplo.com.br`); só o Administrador vê completo.
-3. **Q3 — O Gerente libera produtos (CRM, Bot) para os colaboradores dele?**
-   - **A (recomendada)**: sim, dentro dos produtos com licença não cancelada. É o dia a dia da loja; o limite de usuários, quando existir (007), segura o abuso.
-   - B: não; só o Administrador libera produtos, e o Gerente cria o colaborador sem produto.
-4. **Q4 — Administrador e Gerente podem mexer no próprio acesso pela "Minha empresa"?**
-   - **A (recomendada)**: não: alterar, desativar, reativar, senha provisória e reenviar convite do próprio acesso → 403 `CARGO_NAO_PERMITIDO`. A senha se troca pelo fluxo da 003; um Administrador muda o outro. Evita se trancar fora por engano.
-   - B: pode, com as regras gerais (o último Administrador continua protegido).
+Nenhuma. As Q1–Q4 foram respondidas no G1 (ver Clarifications).
