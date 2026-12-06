@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## Endpoints
 
-Todos exigem o staff: `Authorization: Bearer {token do backoffice-web}` (fora de produção também `X-Chave-Staff`, até a 005). Todas as ações de reenvio ficam na auditoria.
+Todos exigem o staff: `Authorization: Bearer {token do backoffice-web}` (fora de produção também `X-Chave-Staff`, até o painel do staff ter login). Todas as ações de reenvio ficam na auditoria.
 
 ### `GET /api/v1/outbox/falhas`
 

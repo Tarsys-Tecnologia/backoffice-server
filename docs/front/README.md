@@ -22,7 +22,7 @@ Endereço da API: produção `https://login.tarsys.com.br`; homologação `https
 
 | # | Quem | Chamada | Resultado |
 |---|---|---|---|
-| A1 | Staff (painel) ou, na 005, Administrador/Gerente | `POST <api>/api/v1/empresas/{empresaId}/acessos` com nome, usuário, **e-mail**, cargo, unidades e produtos ([13](13-staff-acessos.md)) | `201 { "id": "...", "situacao": "Pendente" }`; o convite entra na fila de e-mail. Sem e-mail: gerar senha provisória ([05](05-senha-provisoria-e-troca-obrigatoria.md)) e pular para B |
+| A1 | Staff (painel) ou Administrador/Gerente (área "Minha empresa") | Staff: `POST <api>/api/v1/empresas/{empresaId}/acessos` ([13](13-staff-acessos.md)); cliente: `POST <api>/api/v1/acessos` ([09](09-minha-empresa-gestao-de-acessos.md)); com nome, usuário, **e-mail**, cargo, unidades e produtos | `201 { "id": "...", "situacao": "Pendente" }`; o convite entra na fila de e-mail. Sem e-mail: gerar senha provisória ([05](05-senha-provisoria-e-troca-obrigatoria.md)) e pular para B |
 | A2 | Backoffice | e-mail com o link `Login:UrlAtivar?token=<token>` (produção: `https://login.tarsys.com.br/ativar?token=...`) | Link de uso único, vale 72 h |
 | A3 | Front de login (`/ativar`) | `GET <api>/api/v1/autenticacao/sessao` | `200 { ..., "csrf": "CfDJ8..." }` + cookie `tarsys.csrf` |
 | A4 | Front de login | `POST <api>/api/v1/autenticacao/convite` `{ "token": "<da URL>" }` | `200 { "nome", "usuario", "codigoEmpresa", "regrasSenha": { "tamanhoMinimo": 8, "tamanhoMaximo": 128 }, "validaAte" }` |
@@ -86,12 +86,12 @@ A situação de cada ponto vem marcada:
 | 01 | [Entrar num produto (OIDC + PKCE)](01-entrar-num-produto-oidc.md) | 003 | Definido e implementado na 003 |
 | 02 | [Login com código da empresa, usuário e senha](02-login-codigo-empresa-usuario-senha.md) | 003 | Definido e implementado na 003 |
 | 03 | [Código por e-mail (2FA)](03-codigo-por-email-2fa.md) | 003 | Definido e implementado na 003 |
-| 04 | [Primeiro acesso por convite](04-primeiro-acesso-por-convite.md) | 003 | Definido e implementado na 003; reenvio pela "Minha empresa" na 005 |
-| 05 | [Senha provisória e troca obrigatória](05-senha-provisoria-e-troca-obrigatoria.md) | 003 | Definido e implementado na 003 (geração pelo staff); geração pela "Minha empresa" na 005 |
+| 04 | [Primeiro acesso por convite](04-primeiro-acesso-por-convite.md) | 003 | Definido e implementado na 003; reenvio pela "Minha empresa" implementado na 005 |
+| 05 | [Senha provisória e troca obrigatória](05-senha-provisoria-e-troca-obrigatoria.md) | 003 | Definido e implementado na 003 (geração pelo staff); geração pela "Minha empresa" implementada na 005 |
 | 06 | [Esqueci a senha e redefinição](06-esqueci-a-senha-e-redefinicao.md) | 003 | Definido e implementado na 003 |
 | 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003, 004 | Definido e implementado; revogação pelos produtos na 004 |
 | 08 | [Sair](08-sair.md) | 003 | Definido e implementado na 003 |
-| 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Proposta |
+| 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Definido e implementado na 005 |
 | 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002, 004 | Criar, editar, consultar, desativar e reativar implementados |
 | 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002 | Incluir, renomear, desativar e reativar implementados |
 | 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002, 004 | Registrar, editar, mudar situação e reenviar provisionamento implementados |

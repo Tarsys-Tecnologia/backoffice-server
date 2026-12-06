@@ -12,7 +12,7 @@ O Backoffice segue os padrões do Tarsys CRM **por link, sem cópia** ([ADR-0012
 
 ## O que o Backoffice faz diferente
 
-Só o que muda em relação ao CRM (atualizado ao fim da feature 004).
+Só o que muda em relação ao CRM (atualizado ao fim da feature 005).
 
 - **Módulos:** dois módulos de negócio, `Identidade` e `Gestao`, mais `Comum` (auditoria e outbox), cada um com seu schema e seu contexto de banco, sem FK entre schemas ([ADR-0001](../adr/0001-monolito-modular-identidade-e-gestao.md)). As pastas de feature ficam dentro do módulo (definido na 001):
 
@@ -58,3 +58,10 @@ Só o que muda em relação ao CRM (atualizado ao fim da feature 004).
 - **`Controllers/Integracao/`:** API lida por serviço de produto (hoje, a configuração). Só aceita o token de serviço (`client_credentials`) com o escopo `backoffice.configuracao`, pela política `ServicoConfiguracao`; cada cliente só lê o próprio produto (`crm-api` → `CRM`, `bot-api` → `TARSYSBOT`). Não usa `[AdministrativeAccess]` nem tenant de claim: o tenant vem da rota e o produto limita o que se lê.
 - **ETag de leitura para produto:** `W/"<hash>"` do conteúdo serializado (SHA-256, sem campos de relógio como `geradoEm`), igual ao campo `versao`; `If-None-Match` com comparação fraca → 304 (`VersaoConfiguracao`).
 - **Administração da outbox:** a porta `IOutboxAdministracao` lista os `Falhou` sem projetar o corpo nem o conteúdo do e-mail e devolve um item a `Pendente` com o mesmo id; o worker faz o resto. Destinos de webhook só de configuração (`Outbox:Destinos:<produto>`), nunca do banco.
+
+### Gestão de acessos pela empresa (spec 005)
+
+- **Um caso de uso, vários atores:** os commands e queries de acessos recebem um `Solicitante` (`Solicitante.Staff` nas rotas do staff, `Solicitante.Cliente(sub)` nas da "Minha empresa"). O handler monta o `AtorAcessos` pelo `ResolvedorAtor`, que relê o acesso no banco a cada pedido (ativo, da empresa do token, Administrador ou Gerente; senão 403 `PROIBIDO`), e pergunta à `PoliticaAcessos` (pura, testada em unitário) o que ele pode. Regra nova por cargo entra na política, não em handler novo.
+- **Ordem dos erros:** ator → próprio acesso (403) → fora do alcance (404, sem revelar que existe) → cargo e unidades (403) → regras da 003. O helper `RegrasAcesso.AlvoAsync` faz as três primeiras para as rotas com `{id}`.
+- **Política `MinhaEmpresa`:** Bearer do OpenIddict com `aud` BACKOFFICE, `client_id` `conta-web`, escopo `backoffice.acessos` e cargo Administrador ou Gerente; 401/403 em ProblemDetails como a `ServicoConfiguracao`. O controller tira a empresa e quem pede do token (`MinhaEmpresa.QuemPede`); nenhuma rota do cliente recebe a empresa.
+- **Filtro de alcance no SQL:** lista paginada (`ListarPaginaAsync`) com o filtro do Gerente (`Colaborador` com alguma unidade dele) na consulta, ordem nome + id e `total` com os mesmos filtros.

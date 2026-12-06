@@ -187,14 +187,14 @@ Invoke-WebRequest "$base/ativar" -Method Post -WebSession $s -Headers $h -Conten
 
 Para o login, na mesma janela: `POST $base/entrar` com `@{ codigoEmpresa = "TARSYS"; usuario = "..."; senha = $senha }` e depois `POST $base/codigo` com `@{ codigo = (Read-Host "Código") }`, sempre com `-WebSession $s -Headers $h`.
 
-**Limite: o token OIDC só sai com um front.** O `/connect/authorize` é um redirecionamento de navegador: sem sessão, ele manda para `Login__UrlFront?retorno=...`; com sessão, volta para o `redirect_uri` do cliente com `?code=`. Por isso, para pegar o token do painel (`backoffice-web`) ou de um produto é preciso um front rodando no endereço cadastrado no cliente (ou um cliente OIDC de teste que abra o navegador e escute nesse endereço). Pelo Scalar e pelo PowerShell só se testa a parte da API de autenticação. Até o painel ter login, o staff opera a homologação pela `ChaveStaff` (seção 4).
+**Limite: o token OIDC só sai com um front.** O `/connect/authorize` é um redirecionamento de navegador: sem sessão, ele manda para `Login__UrlFront?retorno=...`; com sessão, volta para o `redirect_uri` do cliente com `?code=`. Por isso, para pegar o token do painel (`backoffice-web`) ou de um produto é preciso um front rodando no endereço cadastrado no cliente (ou um cliente OIDC de teste que abra o navegador e escute nesse endereço). Pelo Scalar e pelo PowerShell só se testa a parte da API de autenticação. Até o painel ter login, o staff opera a homologação pela `ChaveStaff` (seção 4). A área "Minha empresa" (API `/api/v1/empresa` e `/api/v1/acessos*`, fluxo 09) só aceita o token do `conta-web`: sem o front dela, ela é provada pelos testes automáticos ([quickstart da 005](../../specs/005-gestao-de-acessos-minha-empresa/quickstart.md)).
 
 **Clientes OIDC na homologação** (variáveis da seção 3.1; o front de quem desenvolve roda, por exemplo, em `http://localhost:5173`):
 
 | `client_id` | `scope` | `RedirectUris__0` | `PostLogoutRedirectUris__0` | `Origens__0` |
 |---|---|---|---|---|
 | `backoffice-web` (painel) | `openid backoffice offline_access` | `http://localhost:5173/callback` | `http://localhost:5173/` | `http://localhost:5173` |
-| `conta-web` ("Minha empresa", 005) | `openid backoffice.acessos offline_access` | `http://localhost:5173/minha-empresa/callback` | `http://localhost:5173/` | `http://localhost:5173` |
+| `conta-web` ("Minha empresa", 005; `Escopos__0 = backoffice.acessos`) | `openid backoffice.acessos offline_access` | `http://localhost:5173/minha-empresa/callback` | `http://localhost:5173/` | `http://localhost:5173` |
 | `crm-web` / `bot-web` | `openid crm offline_access` / `openid bot offline_access` | o callback do front do produto | a inicial do front do produto | a origem do front do produto |
 
 O `redirect_uri` do authorize e o `post_logout_redirect_uri` do logout precisam ser **exatamente** os cadastrados. A origem do front também precisa estar em `Cors__Origens__*` (para `/api/v1/autenticacao/*`, seção 3) e em `Origens__*` do cliente (para `/connect/token`). Os cookies saem com `SameSite=None` só em Staging; se o navegador bloquear cookie de terceiros, use o proxy do servidor de desenvolvimento ([00 §2.2](../front/00-referencia-comum.md)).

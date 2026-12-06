@@ -11,7 +11,7 @@ O staff da Tarsys, no painel interno, cuida das pessoas que entram nos produtos 
 ## Autenticação
 
 - **Login do staff (padrão):** o painel entra pelo fluxo 01 com `client_id=backoffice-web` (o staff passa pelo código do e-mail, fluxo 03) e manda `Authorization: Bearer <access token>`. O token precisa ser do `backoffice-web`, com `aud = BACKOFFICE` e `cargo = StaffTarsys`; token de outro cliente ou de outro cargo → **403** `PROIBIDO`.
-- **Chave provisória:** `X-Chave-Staff` continua aceita **fora de produção, até a 005**, para o painel não quebrar enquanto o login do front fica pronto ([00 §2.1](00-referencia-comum.md)). Em produção, só o token.
+- **Chave provisória:** `X-Chave-Staff` continua aceita **fora de produção, até o painel do staff ter login** (adiado na 005, Q1), para o painel não quebrar enquanto o login do front fica pronto ([00 §2.1](00-referencia-comum.md)). Em produção, só o token.
 - Sem nenhum dos dois → **401** `NAO_AUTORIZADO`.
 
 ## Diagrama
@@ -118,5 +118,5 @@ Sem corpo. Resposta **200** com `Cache-Control: no-store`:
 ## Situação
 
 - **[Definido]** Implementado e testado na spec 003 (fase 6).
-- **[Spec 005]** A versão do cliente (Administrador e Gerente, fluxo 09) com as restrições de gerente.
+- **[Definido na 005]** A versão do cliente (Administrador e Gerente) é o [fluxo 09](09-minha-empresa-gestao-de-acessos.md), com as restrições do Gerente e os mesmos casos de uso.
 - **[Definido]** Implementado na spec 004 (US3): desativar, alterar (cargo, unidades ou produtos) ou gerar senha provisória manda `AcessoRevogado` a cada produto (CRM, Bot) que a pessoa tinha antes; em segundos a API do produto recusa os tokens anteriores e a pessoa precisa entrar de novo. Editar só o nome não derruba nada. Acesso de staff não gera evento (não entra nos produtos).

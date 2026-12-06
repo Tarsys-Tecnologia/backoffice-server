@@ -57,7 +57,7 @@ sequenceDiagram
 
 ## Endpoints
 
-### `POST https://login.tarsys.com.br/api/v1/acessos/{id}/senha-provisoria` **[Spec 005; na 003 o staff usa `POST /api/v1/empresas/{empresaId}/acessos/{id}/senha-provisoria`, fluxo 13]**
+### `POST https://login.tarsys.com.br/api/v1/acessos/{id}/senha-provisoria` **[Definido na 005: Administrador ou Gerente pela "Minha empresa", fluxo 09; o staff usa `POST /api/v1/empresas/{empresaId}/acessos/{id}/senha-provisoria`, fluxo 13]**
 
 Headers: `Authorization: Bearer <access token de conta-web>`. Corpo vazio.
 

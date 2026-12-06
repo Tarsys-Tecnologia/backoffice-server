@@ -116,7 +116,7 @@ A confirmação de senha é só da tela: **não** vai no corpo. Resposta **204**
 |---|---|
 | Validade do convite | `auth.convite.validadeHoras` = 72 h |
 | Uso | Único: depois de ativar, o link responde `LINK_INVALIDO` |
-| Reenviar convite | O staff (fluxo 13, `POST /api/v1/empresas/{empresaId}/acessos/{id}/reenviar-convite`) e, na 005, quem criou o acesso (fluxo 09); o link anterior deixa de valer **[Definido na 003]** |
+| Reenviar convite | O staff (fluxo 13, `POST /api/v1/empresas/{empresaId}/acessos/{id}/reenviar-convite`) e o Administrador ou o Gerente pela "Minha empresa" (fluxo 09, `POST /api/v1/acessos/{id}/reenviar-convite`, **[Definido na 005]**); o link anterior deixa de valer **[Definido na 003]** |
 
 ## Situação
 

@@ -8,7 +8,7 @@ Fontes: [spec 002](../../specs/002-cadastro-minimo-staff/spec.md), [contrato Ope
 
 Alguém do staff da Tarsys cadastra um cliente novo: a empresa (o "tenant") e as unidades dela (lojas, filiais). Sem empresa não há licença, acesso nem login nos produtos.
 
-Autenticação ([00 §2.1](00-referencia-comum.md)): o painel entra pelo login (fluxo 01, `client_id=backoffice-web`, com o código do e-mail) e manda `Authorization: Bearer <token>`. Fora de produção, e só até a 005, ainda vale o header `X-Chave-Staff`. Depois de criar a empresa, o próximo passo é **definir o administrador** dela ([13 — Staff: acessos](13-staff-acessos.md)).
+Autenticação ([00 §2.1](00-referencia-comum.md)): o painel entra pelo login (fluxo 01, `client_id=backoffice-web`, com o código do e-mail) e manda `Authorization: Bearer <token>`. Fora de produção, e só até o painel do staff ter login, ainda vale o header `X-Chave-Staff`. Depois de criar a empresa, o próximo passo é **definir o administrador** dela ([13 — Staff: acessos](13-staff-acessos.md)).
 
 ## Diagrama
 
@@ -48,7 +48,7 @@ Mostre o código em maiúsculas enquanto a pessoa digita: a API grava assim e el
 
 ### `POST /api/v1/empresas`
 
-Headers: `Authorization: Bearer <token do staff>` (ou `X-Chave-Staff` fora de produção, até a 005), `Content-Type: application/json`.
+Headers: `Authorization: Bearer <token do staff>` (ou `X-Chave-Staff` fora de produção, até o painel do staff ter login), `Content-Type: application/json`.
 
 | Campo | Tipo | Obrigatório | Validação | Exemplo |
 |---|---|---|---|---|
@@ -323,4 +323,4 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 - **[Definido]** `PUT /api/v1/empresas/{id}`: implementado e testado na spec 002 (US3).
 - **[Definido na 004]** Salvar a edição avisa cada produto com licença não cancelada (`ConfiguracaoTenantAlterada`, US4): o CRM e o Bot passam a mostrar os dados novos em segundos. Nada muda na tela nem nas respostas.
 - **[Definido na 004]** Desativar e reativar a empresa (US5): implementados e testados; sessões de todos os acessos caem na hora, os produtos recusam o tenant e licença, unidade e acesso novos ficam bloqueados até reativar.
-- **[Definido na 003]** O staff entra pelo login (cliente `backoffice-web`); o header `X-Chave-Staff` vale só fora de produção e sai na 005. Definir o administrador e os demais acessos: fluxo 13.
+- **[Definido na 003]** O staff entra pelo login (cliente `backoffice-web`); o header `X-Chave-Staff` vale só fora de produção e sai quando o painel do staff tiver login (adiado na 005, Q1). Definir o administrador e os demais acessos: fluxo 13.

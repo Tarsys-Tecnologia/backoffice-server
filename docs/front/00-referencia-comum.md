@@ -15,7 +15,7 @@ Marcação: **[Definido]** decidido; **[Proposta]** proposta do back, pode mudar
 | Prefixo | O que é | Quem chama |
 |---|---|---|
 | `/api/v1/autenticacao/*` | API do front de login | Só o front de login, no mesmo host |
-| `/api/v1/acessos*` | API da área "Minha empresa" | Front de login (área "Minha empresa"), com Bearer token |
+| `/api/v1/empresa`, `/api/v1/acessos*` | API da área "Minha empresa" (fluxo 09, **[Definido na 005]**) | Front de login (área "Minha empresa"), com Bearer token do `conta-web` |
 | `/connect/*` | Endpoints OIDC | Navegador (redirecionamento) e fronts dos produtos |
 | `/.well-known/openid-configuration`, `/.well-known/jwks` | Descoberta e chaves públicas | Biblioteca OIDC dos fronts, APIs dos produtos |
 | `/openapi/v1.json`, `/scalar/v1` | Contrato OpenAPI e tela do Scalar para explorar e chamar a API (a do staff com o header `X-Chave-Staff`; a de autenticação com o `X-CSRF-TOKEN`, seção 3). Só fora de Production | Quem desenvolve o front |
@@ -37,7 +37,7 @@ Os dois **[Definido na 003]**. Só em Staging (homologação) saem com `SameSite
 
 **Padrão (003):** o painel entra pelo fluxo 01 com `client_id=backoffice-web` (o staff passa pelo código do e-mail) e chama a API administrativa (`/api/v1/empresas`, `/api/v1/licencas`, `/api/v1/produtos`, `/api/v1/empresas/{id}/acessos`) com `Authorization: Bearer <access token>`. O token precisa ser do `backoffice-web` (`aud = BACKOFFICE`, `cargo = StaffTarsys`); de outro cliente ou cargo → **403** `PROIBIDO`. Renovar como no fluxo 07.
 
-**Provisório (até a 005, fora de produção):** o mesmo acesso com um header:
+**Provisório (até o painel do staff ter login, fora de produção):** o mesmo acesso com um header:
 
 | Header | Valor | Onde vale |
 |---|---|---|
@@ -46,7 +46,7 @@ Os dois **[Definido na 003]**. Só em Staging (homologação) saem com `SameSite
 - **Production nunca aceita a chave**: toda chamada responde 401.
 - Sem o header ou com a chave errada → **401** com `code = "NAO_AUTORIZADO"` (ProblemDetails, seção 5). A tela mostra "Chave do staff inválida ou ausente" e pede a chave de novo.
 - Guardar a chave **só em memória** (ou `sessionStorage` durante a sessão do navegador); nunca em `localStorage`, no código do front, em log ou em URL.
-- O header continua aceito fora de produção **até a 005**, para o painel não quebrar enquanto o login do front fica pronto; cada uso gera um aviso no log da API. Com `Authorization: Bearer` no pedido, vale o token (a chave é ignorada). [Lucas, 02/12]
+- O header continua aceito fora de produção **até o painel do staff ter login** [Lucas, 06/12, Q1 da 005], para o painel não quebrar enquanto o login do front fica pronto; cada uso gera um aviso no log da API. Com `Authorization: Bearer` no pedido, vale o token (a chave é ignorada). [Lucas, 02/12]
 
 ### 2.2 Front de login na homologação (Staging) **[Lucas, 02/12; Spec 003, FR-011a]**
 
