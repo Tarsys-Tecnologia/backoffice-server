@@ -41,11 +41,13 @@ public sealed class AcessosHandlerTests
         _parametros.ObterAsync<int>("auth.senhaProvisoria.validadeHoras", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(72);
     }
 
-    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, _relogio);
+    private ResolvedorAtor Resolvedor => new(_acessos, _gestao);
+
+    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, Resolvedor, _relogio);
 
     private static CriarAcessoCommand Comando(string cargo = "Colaborador", string? email = null, Guid[]? unidades = null,
         string[]? produtos = null, Guid? empresa = null) =>
-        new(empresa ?? _empresa.Id, "Carlos Lima", "carlos", email, cargo, unidades ?? [_loja], produtos ?? ["CRM"], false);
+        new(empresa ?? _empresa.Id, "Carlos Lima", "carlos", email, cargo, unidades ?? [_loja], produtos ?? ["CRM"], false, Solicitante.Staff);
 
     [Fact]
     public async Task Criar_EmpresaDesativada_RegraNegocioSemGravar()
@@ -136,17 +138,17 @@ public sealed class AcessosHandlerTests
         return (acesso, pessoa);
     }
 
-    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, _relogio);
+    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, Resolvedor, _relogio);
 
-    private MudarSituacaoAcessoHandler Mudar => new(_acessos, _revogacao, _relogio);
+    private MudarSituacaoAcessoHandler Mudar => new(_acessos, _revogacao, Resolvedor, _relogio);
 
     [Fact]
     public async Task Editar_MudaCargoEUnidades_RevogaAsSessoesEConfereAVersao()
     {
         var (acesso, _) = Existente(Cargo.Colaborador);
 
-        var resultado = await Editar.Handle(new EditarAcessoCommand(_empresa.Id, acesso.Id, "Ana Souza", "ana@exemplo.test", "Gerente",
-            [_loja], ["CRM"], false, "7"), CancellationToken.None);
+        var resultado = await Editar.Handle(new EditarAcessoCommand(_empresa.Id, acesso.Id, new DadosPessoaAcesso("Ana Souza", "ana@exemplo.test", false), "Gerente",
+            [_loja], ["CRM"], "7", Solicitante.Staff), CancellationToken.None);
 
         resultado.IsSuccess.Should().BeTrue();
         acesso.Cargo.Should().Be(Cargo.Gerente);
@@ -159,7 +161,7 @@ public sealed class AcessosHandlerTests
     {
         var (acesso, _) = Existente(Cargo.Colaborador);
 
-        (await Editar.Handle(new EditarAcessoCommand(Guid.CreateVersion7(), acesso.Id, "Ana", null, "Colaborador", [_loja], ["CRM"], false, "1"),
+        (await Editar.Handle(new EditarAcessoCommand(Guid.CreateVersion7(), acesso.Id, new DadosPessoaAcesso("Ana", null, false), "Colaborador", [_loja], ["CRM"], "1", Solicitante.Staff),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
     }
 
@@ -169,9 +171,9 @@ public sealed class AcessosHandlerTests
         var (admin, _) = Existente(Cargo.Administrador);
         _acessos.ContarAdministradoresAtivosAsync(_empresa.Id, Arg.Any<CancellationToken>()).Returns(1);
 
-        (await Editar.Handle(new EditarAcessoCommand(_empresa.Id, admin.Id, "Ana", "ana@exemplo.test", "Gerente", [_loja], ["CRM"], false, "1"),
+        (await Editar.Handle(new EditarAcessoCommand(_empresa.Id, admin.Id, new DadosPessoaAcesso("Ana", "ana@exemplo.test", false), "Gerente", [_loja], ["CRM"], "1", Solicitante.Staff),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.CargoNaoPermitido);
-        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, admin.Id, "desativar"), CancellationToken.None))
+        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, admin.Id, "desativar", Solicitante.Staff), CancellationToken.None))
             .Error!.Code.Should().Be(Error.Codigos.CargoNaoPermitido);
         await _acessos.Received().TravarEmpresaAsync(_empresa.Id, Arg.Any<CancellationToken>());
     }
@@ -181,11 +183,11 @@ public sealed class AcessosHandlerTests
     {
         var (acesso, _) = Existente(Cargo.Colaborador);
 
-        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "desativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "desativar", Solicitante.Staff), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Desativado);
         await _revogacao.Received(1).RevogarAsync(Arg.Is<Revogacao>(r => r.AcessoId == acesso.Id && r.Exceto == null && r.Motivo == MotivoRevogacao.AcessoDesativado && r.ProdutosAvisar.SequenceEqual(_soCrm)), Arg.Any<CancellationToken>());
 
-        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "reativar"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        (await Mudar.Handle(new MudarSituacaoAcessoCommand(_empresa.Id, acesso.Id, "reativar", Solicitante.Staff), CancellationToken.None)).IsSuccess.Should().BeTrue();
         acesso.Situacao.Should().Be(SituacaoAcesso.Ativo);
     }
 
@@ -194,8 +196,8 @@ public sealed class AcessosHandlerTests
     {
         var (acesso, pessoa) = Existente(Cargo.Colaborador);
 
-        var resultado = await new GerarSenhaProvisoriaHandler(_acessos, _gerador, _hash, _parametros, _revogacao, _relogio)
-            .Handle(new GerarSenhaProvisoriaCommand(_empresa.Id, acesso.Id), CancellationToken.None);
+        var resultado = await new GerarSenhaProvisoriaHandler(_acessos, _gerador, _hash, _parametros, _revogacao, Resolvedor, _relogio)
+            .Handle(new GerarSenhaProvisoriaCommand(_empresa.Id, acesso.Id, Solicitante.Staff), CancellationToken.None);
 
         resultado.Value.Should().Be(new SenhaProvisoriaGerada("k7mq3vxa9ret", _agora.AddHours(72)));
         pessoa.HashSenha.Should().Be("hash:k7mq3vxa9ret");
@@ -209,8 +211,8 @@ public sealed class AcessosHandlerTests
         var (acesso, _) = Existente(Cargo.Colaborador);
         acesso.Desativar(_agora);
 
-        (await new GerarSenhaProvisoriaHandler(_acessos, _gerador, _hash, _parametros, _revogacao, _relogio)
-            .Handle(new GerarSenhaProvisoriaCommand(_empresa.Id, acesso.Id), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Conflito);
+        (await new GerarSenhaProvisoriaHandler(_acessos, _gerador, _hash, _parametros, _revogacao, Resolvedor, _relogio)
+            .Handle(new GerarSenhaProvisoriaCommand(_empresa.Id, acesso.Id, Solicitante.Staff), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Conflito);
     }
 
     [Fact]

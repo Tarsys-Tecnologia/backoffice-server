@@ -8,7 +8,10 @@ using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 
 namespace Tarsys.Backoffice.Application.Identidade.Features.Acessos;
 
-/// <summary>Cria um acesso numa empresa (staff, spec FR-030 e FR-031a; contrato staff-acessos-api).</summary>
+/// <summary>
+/// Cria um acesso numa empresa: pelo staff (spec 003, FR-030 e FR-031a) ou pela área "Minha empresa" (spec 005), com as
+/// regras do <see cref="Solicitante"/> (<see cref="PoliticaAcessos"/>).
+/// </summary>
 public sealed record CriarAcessoCommand(
     Guid EmpresaId,
     string Nome,
@@ -17,26 +20,30 @@ public sealed record CriarAcessoCommand(
     string Cargo,
     IReadOnlyList<Guid> Unidades,
     IReadOnlyList<string> Produtos,
-    bool DoisFatores) : ICommand<AcessoCriado>;
+    bool DoisFatores,
+    Solicitante Solicitante) : ICommand<AcessoCriado>;
 
 /// <summary><see cref="Situacao"/> em texto, para a API não depender do domínio.</summary>
 public sealed record AcessoCriado(Guid Id, string Situacao);
 
+/// <summary>Nome, e-mail e código do e-mail: só o staff altera (spec 005, research R5).</summary>
+public sealed record DadosPessoaAcesso(string Nome, string? Email, bool DoisFatores);
+
+/// <summary><paramref name="Pessoa"/> nulo mantém nome, e-mail e código do e-mail como estão (área "Minha empresa").</summary>
 public sealed record EditarAcessoCommand(
     Guid EmpresaId,
     Guid AcessoId,
-    string Nome,
-    string? Email,
+    DadosPessoaAcesso? Pessoa,
     string Cargo,
     IReadOnlyList<Guid> Unidades,
     IReadOnlyList<string> Produtos,
-    bool DoisFatores,
-    string Versao) : ICommand<Unit>;
+    string Versao,
+    Solicitante Solicitante) : ICommand<Unit>;
 
 /// <summary>Ações: <c>desativar</c>, <c>reativar</c>, <c>reenviar-convite</c>.</summary>
-public sealed record MudarSituacaoAcessoCommand(Guid EmpresaId, Guid AcessoId, string Acao) : ICommand<Unit>;
+public sealed record MudarSituacaoAcessoCommand(Guid EmpresaId, Guid AcessoId, string Acao, Solicitante Solicitante) : ICommand<Unit>;
 
-public sealed record GerarSenhaProvisoriaCommand(Guid EmpresaId, Guid AcessoId) : ICommand<SenhaProvisoriaGerada>;
+public sealed record GerarSenhaProvisoriaCommand(Guid EmpresaId, Guid AcessoId, Solicitante Solicitante) : ICommand<SenhaProvisoriaGerada>;
 
 public sealed record SenhaProvisoriaGerada(string SenhaProvisoria, DateTimeOffset ValidaAte);
 
@@ -51,6 +58,34 @@ internal static class RegrasAcesso
         new(Error.Codigos.CargoNaoPermitido, "A empresa precisa de ao menos um Administrador ativo.");
 
     internal static bool CargoValido(string? cargo) => Enum.TryParse<Cargo>(cargo, ignoreCase: false, out _);
+
+    /// <summary>Acesso alvo de uma operação, com o ator de quem pede (spec 005, research R1, R6).</summary>
+    internal sealed record Alvo(Acesso Acesso, Pessoa Pessoa, AtorAcessos Ator);
+
+    /// <summary>
+    /// Ator de quem pede e o acesso alvo, na ordem da research R6: ator (403 <c>PROIBIDO</c>) → próprio acesso
+    /// (403 <c>CARGO_NAO_PERMITIDO</c>) → outra empresa ou fora do alcance (404).
+    /// </summary>
+    internal static async Task<Result<Alvo>> AlvoAsync(ResolvedorAtor resolvedor, IAcessoRepositorio acessos, Guid empresaId, Guid acessoId,
+        Solicitante solicitante, CancellationToken ct)
+    {
+        var ator = await resolvedor.ResolverAsync(empresaId, solicitante, ct).ConfigureAwait(false);
+        if (!ator.IsSuccess)
+        {
+            return ator.Error!;
+        }
+
+        if (PoliticaAcessos.EhOProprio(ator.Value, acessoId))
+        {
+            return PoliticaAcessos.ProprioAcesso();
+        }
+
+        return await acessos.ObterAsync(acessoId, ct).ConfigureAwait(false) is var (acesso, pessoa)
+               && acesso.EmpresaId == empresaId
+               && PoliticaAcessos.PodeVer(ator.Value, acesso.Cargo, acesso.Unidades)
+            ? Result<Alvo>.Success(new Alvo(acesso, pessoa, ator.Value))
+            : NaoEncontrado();
+    }
 
     /// <summary>Confere empresa, unidades e produtos contra a Gestao; completa os produtos do Administrador sem lista.</summary>
     internal static async Task<Result<IReadOnlyList<string>>> ValidarAsync(IGestaoConsulta gestao, Guid empresaId, Cargo cargo,
@@ -145,8 +180,9 @@ public sealed class EditarAcessoValidator : AbstractValidator<EditarAcessoComman
 {
     public EditarAcessoValidator()
     {
-        RuleFor(x => x.Nome).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Email).EmailAddress().MaximumLength(254).When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Pessoa!.Nome).NotEmpty().MaximumLength(120).OverridePropertyName("Nome").When(x => x.Pessoa is not null);
+        RuleFor(x => x.Pessoa!.Email).EmailAddress().MaximumLength(254).OverridePropertyName("Email")
+            .When(x => !string.IsNullOrWhiteSpace(x.Pessoa?.Email));
         RuleFor(x => x.Cargo).Must(RegrasAcesso.CargoValido).WithMessage("Cargo: StaffTarsys, Administrador, Gerente ou Colaborador.");
         RuleFor(x => x.Versao).Must(v => uint.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out _))
             .WithMessage("Envie a versao que veio no detalhe do acesso.");
@@ -170,12 +206,22 @@ public sealed class CriarStaffValidator : AbstractValidator<CriarStaffCommand>
     }
 }
 
-public sealed class CriarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsulta gestao, IConvites convites, TimeProvider relogio)
-    : ICommandHandler<CriarAcessoCommand, AcessoCriado>
+public sealed class CriarAcessoHandler(
+    IAcessoRepositorio acessos,
+    IGestaoConsulta gestao,
+    IConvites convites,
+    ResolvedorAtor resolvedor,
+    TimeProvider relogio) : ICommandHandler<CriarAcessoCommand, AcessoCriado>
 {
     public async Task<Result<AcessoCriado>> Handle(CriarAcessoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var ator = await resolvedor.ResolverAsync(command.EmpresaId, command.Solicitante, ct).ConfigureAwait(false);
+        if (!ator.IsSuccess)
+        {
+            return ator.Error!;
+        }
+
         if (await gestao.ObterEmpresaAsync(command.EmpresaId, ct).ConfigureAwait(false) is not { } empresa)
         {
             return new Error(Error.Codigos.NaoEncontrado, "Empresa não encontrada.");
@@ -187,6 +233,11 @@ public sealed class CriarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsul
         }
 
         var cargo = Enum.Parse<Cargo>(command.Cargo);
+        if (PoliticaAcessos.ConferirCriacao(ator.Value, cargo, command.Unidades) is { } proibido)
+        {
+            return proibido;
+        }
+
         var produtos = await RegrasAcesso.ValidarAsync(gestao, command.EmpresaId, cargo, command.Unidades, command.Produtos, ct).ConfigureAwait(false);
         return produtos.IsSuccess
             ? await RegrasAcesso.CriarAsync(acessos, convites, command.EmpresaId, command.Nome, command.Usuario, command.Email, cargo,
@@ -195,24 +246,41 @@ public sealed class CriarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsul
     }
 }
 
-public sealed class EditarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsulta gestao, IRevogacaoSessoes revogacao, TimeProvider relogio)
-    : ICommandHandler<EditarAcessoCommand, Unit>
+public sealed class EditarAcessoHandler(
+    IAcessoRepositorio acessos,
+    IGestaoConsulta gestao,
+    IRevogacaoSessoes revogacao,
+    ResolvedorAtor resolvedor,
+    TimeProvider relogio) : ICommandHandler<EditarAcessoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarAcessoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is not var (acesso, pessoa) || acesso.EmpresaId != command.EmpresaId)
+        var alvo = await RegrasAcesso.AlvoAsync(resolvedor, acessos, command.EmpresaId, command.AcessoId, command.Solicitante, ct).ConfigureAwait(false);
+        if (!alvo.IsSuccess)
         {
-            return RegrasAcesso.NaoEncontrado();
+            return alvo.Error!;
         }
 
+        var (acesso, pessoa, ator) = alvo.Value;
         var cargo = Enum.Parse<Cargo>(command.Cargo);
+        if (PoliticaAcessos.ConferirAlteracao(ator, acesso.Cargo, cargo) is { } proibido)
+        {
+            return proibido;
+        }
+
+        var unidades = await UnidadesAsync(ator, acesso, command.Unidades, ct).ConfigureAwait(false);
+        if (!unidades.IsSuccess)
+        {
+            return unidades.Error!;
+        }
+
         if (cargo != Cargo.Administrador && await RegrasAcesso.ProtegerUltimoAdministradorAsync(acessos, acesso, ct).ConfigureAwait(false) is { } ultimo)
         {
             return ultimo;
         }
 
-        var produtos = await RegrasAcesso.ValidarAsync(gestao, acesso.EmpresaId, cargo, command.Unidades, command.Produtos, ct).ConfigureAwait(false);
+        var produtos = await RegrasAcesso.ValidarAsync(gestao, acesso.EmpresaId, cargo, unidades.Value, command.Produtos, ct).ConfigureAwait(false);
         if (!produtos.IsSuccess)
         {
             return produtos.Error!;
@@ -220,12 +288,13 @@ public sealed class EditarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsu
 
         var produtosAntes = acesso.Produtos;
         acessos.DefinirVersaoEsperada(acesso, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
-        if (pessoa.Editar(command.Nome, command.Email, command.DoisFatores) is { } erroPessoa)
+        var dados = command.Pessoa ?? new DadosPessoaAcesso(pessoa.Nome, pessoa.Email, pessoa.DoisFatoresLigado);
+        if (pessoa.Editar(dados.Nome, dados.Email, dados.DoisFatores) is { } erroPessoa)
         {
             return erroPessoa;
         }
 
-        if (acesso.Alterar(pessoa, cargo, command.Unidades, produtos.Value, relogio.GetUtcNow()) is { IsSuccess: false } falha)
+        if (acesso.Alterar(pessoa, cargo, unidades.Value, produtos.Value, relogio.GetUtcNow()) is { IsSuccess: false } falha)
         {
             return falha.Error!;
         }
@@ -237,19 +306,37 @@ public sealed class EditarAcessoHandler(IAcessoRepositorio acessos, IGestaoConsu
 
         return Result<Unit>.Success(Unit.Value);
     }
+
+    /// <summary>
+    /// Unidades depois da alteração (research R4). As que o Gerente mantém sem poder mexer só ficam se ainda estiverem
+    /// ativas, para uma unidade desativada em outro lugar não travar a alteração.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<Guid>>> UnidadesAsync(AtorAcessos ator, Acesso acesso, IReadOnlyList<Guid> pedidas, CancellationToken ct)
+    {
+        var mescladas = PoliticaAcessos.MesclarUnidades(ator, acesso.Unidades, pedidas);
+        if (!mescladas.IsSuccess || ator is not AtorAcessos.Gerente)
+        {
+            return mescladas;
+        }
+
+        var ativas = await gestao.UnidadesAtivasAsync(acesso.EmpresaId, ct).ConfigureAwait(false);
+        return Result<IReadOnlyList<Guid>>.Success(mescladas.Value.Where(ativas.Contains).ToList());
+    }
 }
 
-public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevogacaoSessoes revogacao, TimeProvider relogio)
+public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevogacaoSessoes revogacao, ResolvedorAtor resolvedor, TimeProvider relogio)
     : ICommandHandler<MudarSituacaoAcessoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(MudarSituacaoAcessoCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is not var (acesso, pessoa) || acesso.EmpresaId != command.EmpresaId)
+        var alvo = await RegrasAcesso.AlvoAsync(resolvedor, acessos, command.EmpresaId, command.AcessoId, command.Solicitante, ct).ConfigureAwait(false);
+        if (!alvo.IsSuccess)
         {
-            return RegrasAcesso.NaoEncontrado();
+            return alvo.Error!;
         }
 
+        var (acesso, pessoa, _) = alvo.Value;
         var agora = relogio.GetUtcNow();
         if (command.Acao == "reativar")
         {
@@ -272,16 +359,18 @@ public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevo
 }
 
 /// <summary>Reenvia o convite de um acesso da empresa (o link anterior deixa de valer).</summary>
-public sealed record ReenviarConviteCommand(Guid EmpresaId, Guid AcessoId) : ICommand<Unit>;
+public sealed record ReenviarConviteCommand(Guid EmpresaId, Guid AcessoId, Solicitante Solicitante) : ICommand<Unit>;
 
-public sealed class ReenviarConviteHandler(IAcessoRepositorio acessos, IConvites convites) : ICommandHandler<ReenviarConviteCommand, Unit>
+public sealed class ReenviarConviteHandler(IAcessoRepositorio acessos, IConvites convites, ResolvedorAtor resolvedor)
+    : ICommandHandler<ReenviarConviteCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(ReenviarConviteCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is var (acesso, pessoa) && acesso.EmpresaId == command.EmpresaId
-            ? await convites.EnviarAsync(acesso, pessoa, ct).ConfigureAwait(false)
-            : RegrasAcesso.NaoEncontrado();
+        var alvo = await RegrasAcesso.AlvoAsync(resolvedor, acessos, command.EmpresaId, command.AcessoId, command.Solicitante, ct).ConfigureAwait(false);
+        return alvo.IsSuccess
+            ? await convites.EnviarAsync(alvo.Value.Acesso, alvo.Value.Pessoa, ct).ConfigureAwait(false)
+            : alvo.Error!;
     }
 }
 
@@ -291,16 +380,19 @@ public sealed class GerarSenhaProvisoriaHandler(
     IHashSenha hash,
     IParametros parametros,
     IRevogacaoSessoes revogacao,
+    ResolvedorAtor resolvedor,
     TimeProvider relogio) : ICommandHandler<GerarSenhaProvisoriaCommand, SenhaProvisoriaGerada>
 {
     public async Task<Result<SenhaProvisoriaGerada>> Handle(GerarSenhaProvisoriaCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (await acessos.ObterAsync(command.AcessoId, ct).ConfigureAwait(false) is not var (acesso, pessoa) || acesso.EmpresaId != command.EmpresaId)
+        var alvo = await RegrasAcesso.AlvoAsync(resolvedor, acessos, command.EmpresaId, command.AcessoId, command.Solicitante, ct).ConfigureAwait(false);
+        if (!alvo.IsSuccess)
         {
-            return RegrasAcesso.NaoEncontrado();
+            return alvo.Error!;
         }
 
+        var (acesso, pessoa, _) = alvo.Value;
         if (acesso.Situacao == SituacaoAcesso.Desativado)
         {
             return new Error(Error.Codigos.Conflito, "Reative o acesso antes de gerar a senha provisória.");

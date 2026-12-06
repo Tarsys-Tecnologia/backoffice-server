@@ -16,6 +16,9 @@ public interface IGestaoConsulta
 
     Task<IReadOnlyList<Guid>> UnidadesAtivasAsync(Guid empresaId, CancellationToken ct);
 
+    /// <summary>Todas as unidades da empresa, ativas ou não, na ordem de criação e de nome (spec 005, FR-016).</summary>
+    Task<IReadOnlyList<UnidadeConsulta>> UnidadesAsync(Guid empresaId, CancellationToken ct);
+
     Task<IReadOnlyList<LicencaConsulta>> LicencasNaoCanceladasAsync(Guid empresaId, CancellationToken ct);
 
     Task<LicencaConsulta?> LicencaNaoCanceladaAsync(Guid empresaId, string produto, CancellationToken ct);
@@ -25,3 +28,5 @@ public sealed record EmpresaConsulta(Guid Id, string Codigo, string Nome, bool A
 
 /// <summary>Licença vigente (não cancelada) de um produto. <c>Status</c>: Trial, Ativa ou Suspensa.</summary>
 public sealed record LicencaConsulta(string Produto, string Status, DateTimeOffset? ValidaAte);
+
+public sealed record UnidadeConsulta(Guid Id, string Nome, bool Ativa);

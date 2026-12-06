@@ -18,14 +18,14 @@ public sealed class StaffAcessosController(IDispatcher dispatcher) : ControllerB
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Obter(Guid empresaId, Guid id, CancellationToken ct) =>
-        this.ToHttp(await dispatcher.Query(new ObterAcessoQuery(empresaId, id), ct));
+        this.ToHttp(await dispatcher.Query(new ObterAcessoQuery(empresaId, id, Solicitante.Staff), ct));
 
     [HttpPost]
     public async Task<IActionResult> Criar(Guid empresaId, CriarAcessoRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var resultado = await dispatcher.Send(new CriarAcessoCommand(empresaId, request.Nome ?? string.Empty, request.Usuario ?? string.Empty,
-            request.Email, request.Cargo ?? string.Empty, request.Unidades ?? [], request.Produtos ?? [], request.DoisFatores), ct);
+            request.Email, request.Cargo ?? string.Empty, request.Unidades ?? [], request.Produtos ?? [], request.DoisFatores, Solicitante.Staff), ct);
         return resultado.IsSuccess
             ? Created($"/api/v1/empresas/{empresaId}/acessos/{resultado.Value.Id}", resultado.Value)
             : this.ToHttp(resultado);
@@ -35,24 +35,25 @@ public sealed class StaffAcessosController(IDispatcher dispatcher) : ControllerB
     public async Task<IActionResult> Editar(Guid empresaId, Guid id, EditarAcessoRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return this.ToNoContent(await dispatcher.Send(new EditarAcessoCommand(empresaId, id, request.Nome ?? string.Empty, request.Email,
-            request.Cargo ?? string.Empty, request.Unidades ?? [], request.Produtos ?? [], request.DoisFatores, request.Versao ?? string.Empty), ct));
+        return this.ToNoContent(await dispatcher.Send(new EditarAcessoCommand(empresaId, id,
+            new DadosPessoaAcesso(request.Nome ?? string.Empty, request.Email, request.DoisFatores), request.Cargo ?? string.Empty,
+            request.Unidades ?? [], request.Produtos ?? [], request.Versao ?? string.Empty, Solicitante.Staff), ct));
     }
 
     [HttpPost("{id:guid}/{acao:regex(^(desativar|reativar)$)}")]
     public async Task<IActionResult> MudarSituacao(Guid empresaId, Guid id, string acao, CancellationToken ct) =>
-        this.ToNoContent(await dispatcher.Send(new MudarSituacaoAcessoCommand(empresaId, id, acao), ct));
+        this.ToNoContent(await dispatcher.Send(new MudarSituacaoAcessoCommand(empresaId, id, acao, Solicitante.Staff), ct));
 
     [HttpPost("{id:guid}/reenviar-convite")]
     public async Task<IActionResult> ReenviarConvite(Guid empresaId, Guid id, CancellationToken ct) =>
-        this.ToNoContent(await dispatcher.Send(new ReenviarConviteCommand(empresaId, id), ct));
+        this.ToNoContent(await dispatcher.Send(new ReenviarConviteCommand(empresaId, id, Solicitante.Staff), ct));
 
     [HttpPost("{id:guid}/senha-provisoria")]
     public async Task<IActionResult> SenhaProvisoria(Guid empresaId, Guid id, CancellationToken ct)
     {
         // A senha aparece uma vez: nada de cache (fluxo 05).
         Response.Headers.CacheControl = "no-store";
-        return this.ToHttp(await dispatcher.Send(new GerarSenhaProvisoriaCommand(empresaId, id), ct));
+        return this.ToHttp(await dispatcher.Send(new GerarSenhaProvisoriaCommand(empresaId, id, Solicitante.Staff), ct));
     }
 }
 

@@ -28,7 +28,7 @@ public sealed class ContratoLoginUnicoTests(BackofficeFactory factory)
     public async Task StaffAcessos_OpenApiGeradoTemExatamenteAsOperacoesDoContrato()
     {
         var contrato = OperacoesOpenApi.DoContrato(_spec, "staff-acessos-api.openapi.yaml");
-        var geradas = await OperacoesOpenApi.GeradasAsync(factory, c => c.Contains("/acessos", StringComparison.Ordinal));
+        var geradas = await OperacoesOpenApi.GeradasAsync(factory, c => c.StartsWith("/api/v1/empresas/", StringComparison.Ordinal) && c.Contains("/acessos", StringComparison.Ordinal));
 
         contrato.Should().HaveCount(8);
         geradas.Should().BeEquivalentTo(contrato);

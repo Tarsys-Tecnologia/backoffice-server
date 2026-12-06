@@ -70,8 +70,8 @@ public sealed class ServicoConfiguracaoHandler : AuthorizationHandler<ServicoCon
 }
 
 /// <summary>
-/// 401 e 403 da política de serviço em ProblemDetails com o <c>code</c> do catálogo (contracts/configuracao-api);
-/// as outras políticas seguem o tratamento padrão.
+/// 401 e 403 das políticas de serviço (contracts/configuracao-api) e da área "Minha empresa" (spec 005) em ProblemDetails
+/// com o <c>code</c> do catálogo; as outras políticas seguem o tratamento padrão.
 /// </summary>
 public sealed class RespostaDeAutorizacao : IAuthorizationMiddlewareResultHandler
 {
@@ -82,15 +82,17 @@ public sealed class RespostaDeAutorizacao : IAuthorizationMiddlewareResultHandle
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(authorizeResult);
-        if (!policy.Requirements.OfType<ServicoConfiguracaoRequisito>().Any() || authorizeResult.Succeeded)
+        var servico = policy.Requirements.OfType<ServicoConfiguracaoRequisito>().Any();
+        if ((!servico && !policy.Requirements.OfType<MinhaEmpresaRequisito>().Any()) || authorizeResult.Succeeded)
         {
             await _padrao.HandleAsync(next, context, policy, authorizeResult).ConfigureAwait(false);
             return;
         }
 
         var (status, erro) = authorizeResult.Challenged
-            ? (StatusCodes.Status401Unauthorized, new Error(Error.Codigos.NaoAutorizado, "Token de serviço ausente, vencido ou inválido."))
-            : (StatusCodes.Status403Forbidden, new Error(Error.Codigos.Proibido, "Este token não lê a configuração."));
+            ? (StatusCodes.Status401Unauthorized, new Error(Error.Codigos.NaoAutorizado, servico ? "Token de serviço ausente, vencido ou inválido." : "Token ausente, vencido ou inválido."))
+            : (StatusCodes.Status403Forbidden, new Error(Error.Codigos.Proibido,
+                servico ? "Este token não lê a configuração." : "Este token não serve para a área Minha empresa."));
         if (authorizeResult.Challenged)
         {
             context.Response.Headers.WWWAuthenticate = "Bearer";

@@ -78,7 +78,9 @@ builder.Services.AddAuthorizationBuilder()
         && (c.User.Identities.Any(i => i.AuthenticationType == AcessoStaff.Esquema)
             || (c.User.HasClaim("aud", AcessoStaff.AudienciaBackoffice) && c.User.HasClaim("client_id", AcessoStaff.ClienteStaff)))))
     // Serviço do produto lendo a configuração (spec 004, research R4).
-    .AddServicoConfiguracao();
+    .AddServicoConfiguracao()
+    // Área "Minha empresa": Administrador e Gerente pelo conta-web (spec 005, research R2).
+    .AddMinhaEmpresa();
 builder.Services.AddScoped<IUsuarioAtual, UsuarioDoRequest>();
 
 builder.Services.AddApplication();

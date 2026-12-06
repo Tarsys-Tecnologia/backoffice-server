@@ -30,6 +30,14 @@ public sealed class GestaoConsulta(GestaoDbContext contexto) : IGestaoConsulta
             .Select(u => u.Id)
             .ToListAsync(ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<UnidadeConsulta>> UnidadesAsync(Guid empresaId, CancellationToken ct) =>
+        await contexto.Set<Unidade>().AsNoTracking()
+            .Where(u => u.EmpresaId == empresaId)
+            .OrderBy(u => u.CriadaEm)
+            .ThenBy(u => u.Nome)
+            .Select(u => new UnidadeConsulta(u.Id, u.Nome, u.Ativa))
+            .ToListAsync(ct).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<LicencaConsulta>> LicencasNaoCanceladasAsync(Guid empresaId, CancellationToken ct)
     {
         var licencas = await contexto.Set<Licenca>().AsNoTracking()
