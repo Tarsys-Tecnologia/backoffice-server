@@ -29,6 +29,7 @@ Definidos no CRM; aqui só o que muda de sentido no Backoffice.
 | `USUARIO_DUPLICADO` | 409 | Nome de usuário já existe na empresa |
 | `CARGO_NAO_PERMITIDO` | 403 | Gerente tentando criar gerente ou dar uma unidade que não tem; rebaixar ou desativar o último administrador ativo |
 | `PARAMETRO_FORA_DA_FAIXA` | 422 | Valor de parâmetro fora do mínimo e máximo da definição |
+| `ENVIO_EMAIL_FALHOU` | 422 | O servidor de e-mail recusou ou não respondeu ao enviar o código do 2FA (`entrar`, `codigo/reenviar`). O código vai na hora, sem fila; os outros e-mails (convite, redefinição, avisos) vão pela fila e não geram este erro |
 
 Regras que valem para a tela de login:
 - **"Esqueci a senha" responde sempre 202**, exista ou não o acesso, e em tempo mínimo fixo (300 ms) para o tempo não denunciar. Não há código de erro para "usuário não encontrado".

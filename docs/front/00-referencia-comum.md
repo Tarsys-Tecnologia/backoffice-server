@@ -18,7 +18,7 @@ Marcação: **[Definido]** decidido; **[Proposta]** proposta do back, pode mudar
 | `/api/v1/acessos*` | API da área "Minha empresa" | Front de login (área "Minha empresa"), com Bearer token |
 | `/connect/*` | Endpoints OIDC | Navegador (redirecionamento) e fronts dos produtos |
 | `/.well-known/openid-configuration`, `/.well-known/jwks` | Descoberta e chaves públicas | Biblioteca OIDC dos fronts, APIs dos produtos |
-| `/openapi/v1.json`, `/scalar/v1` | Contrato OpenAPI e tela do Scalar para explorar e chamar a API (a do staff com o header `X-Chave-Staff`). Só fora de Production | Quem desenvolve o front |
+| `/openapi/v1.json`, `/scalar/v1` | Contrato OpenAPI e tela do Scalar para explorar e chamar a API (a do staff com o header `X-Chave-Staff`; a de autenticação com o `X-CSRF-TOKEN`, seção 3). Só fora de Production | Quem desenvolve o front |
 
 ## 2. Cookies do login (só em `login.tarsys.com.br`)
 
@@ -26,8 +26,10 @@ O front **nunca lê nem grava** esses cookies; só manda as chamadas com `creden
 
 | Cookie | Para quê | Flags |
 |---|---|---|
-| `tarsys.sessao` **[Proposta]** | Sessão do login (parcial enquanto falta etapa, completa depois) | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sem `Domain` (só o host `login.tarsys.com.br`) **[Definido: HttpOnly, Secure, Lax]** |
-| `tarsys.csrf` **[Proposta]** | Par do token antiforgery | `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/` |
+| `tarsys.sessao` | Sessão do login (parcial enquanto falta etapa, completa depois) | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sem `Domain` (só o host `login.tarsys.com.br`), sem prazo (some ao fechar o navegador) |
+| `tarsys.csrf` | Par do token antiforgery | `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/` |
+
+Os dois **[Definido na 003]**. Só em Staging (homologação) saem com `SameSite=None` (seção 2.2).
 
 `SameSite=Lax` é necessário porque a sessão precisa sobreviver ao redirecionamento de volta do produto para `/connect/authorize`.
 
@@ -77,12 +79,13 @@ Em **Production** nada disso existe: front e API no mesmo host, `SameSite=Lax` e
 
 ## 3. CSRF (antiforgery)
 
-**[Proposta, Spec 003]**
+**[Definido na 003]**
 
 1. O front de login chama `GET /api/v1/autenticacao/sessao` ao abrir qualquer tela.
 2. A resposta traz `csrf` (string opaca). O Backoffice grava o cookie `tarsys.csrf`.
 3. Todo `POST` em `/api/v1/autenticacao/*` manda o header `X-CSRF-TOKEN: <csrf>`.
 4. Sem o header, ou com valor errado: **400** com `code = "VALIDACAO"` e `errors.csrf`. A tela recarrega o `csrf` e tenta **uma** vez de novo.
+5. O mesmo `csrf` vale para todas as chamadas da tela, antes e depois do `entrar`: não precisa buscar um novo a cada `POST`. Ele só é aceito junto com o cookie `tarsys.csrf` do mesmo navegador. Numa ferramenta (Scalar, PowerShell), o `GET /sessao` e os `POST` precisam usar a mesma sessão de cookies e os mesmos headers de autenticação: pegar o `csrf` com o `X-Chave-Staff` ligado e mandar o `POST` sem ele (ou o contrário) dá 400 `errors.csrf`.
 
 A API da "Minha empresa" (`/api/v1/acessos*`) usa Bearer token e **não** precisa de CSRF.
 
@@ -151,7 +154,7 @@ Os números ficam na configuração da API (seção `LimiteTentativas`) e podem 
 
 **Biblioteca:** usar uma biblioteca OIDC certificada para SPA (ex.: `oidc-client-ts`) em vez de implementar à mão. **[Proposta]** A configuração vem de `/.well-known/openid-configuration`.
 
-**Clientes** **[Proposta, Spec 003]**:
+**Clientes** **[Definido na 003]**. A tabela traz os valores de produção; em cada ambiente, os endereços de cada cliente são configuração da API (`Oidc__Clientes__<client_id>__RedirectUris__0`, `__PostLogoutRedirectUris__0`, `__Origens__0`). Na homologação: [homologacao-render.md, seção 6](../processo/homologacao-render.md#6-testar-o-login-sem-front).
 
 | `client_id` | Front | `scope` | `redirect_uri` (produção) | `post_logout_redirect_uri` |
 |---|---|---|---|---|

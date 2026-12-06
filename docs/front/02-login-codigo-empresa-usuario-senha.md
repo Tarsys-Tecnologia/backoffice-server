@@ -40,6 +40,7 @@ sequenceDiagram
 | `enviando` | Botão desabilitado com indicador; campos travados |
 | `erro-credenciais` | Mensagem genérica acima do formulário; senha limpa; foco na senha; código e usuário mantidos |
 | `bloqueado-tempo` | Botão desabilitado com contagem do `Retry-After` |
+| `entrou` | Sem `retorno`: "Você entrou como <nome>." com links para os produtos, "Minha empresa" e **Sair** (passo a passo) |
 | `erro` | Mensagem de 500 / rede com **Tentar de novo** |
 
 Sugestão: lembrar o **código da empresa** neste navegador (em `localStorage`, só o código, nunca usuário ou senha) para não digitar toda vez. **[Proposta]**
@@ -53,6 +54,9 @@ Sugestão: lembrar o **código da empresa** neste navegador (em `localStorage`, 
 2. Validar os campos na tela (formatos abaixo) antes de enviar.
 3. `POST /api/v1/autenticacao/entrar`. Conforme `etapa`: `Concluido` → navegar para `retorno`; `CodigoEmail` → fluxo 03; `TrocarSenha` → fluxo 05.
 4. Recarregar a página em qualquer etapa repete o passo 1.
+
+**Sem `retorno`** (a pessoa abriu `/entrar` direto, ou veio do **Entrar** depois de ativar o convite ou redefinir a senha): ao chegar em `Concluido`, ou no passo 1 com `autenticado: true`, o front mostra o estado `entrou`: "Você entrou como <nome> (<codigoEmpresa>)." com links fixos para os produtos (CRM, Bot), para a área "Minha empresa" e o botão **Sair** (fluxo 08). Cada link abre o front do produto, que faz o fluxo 01 e passa direto, sem tela, porque a sessão já existe. Se o produto não estiver liberado para a pessoa, o produto recebe `access_denied` (fluxo 01). O front de login **não** sabe quais produtos a pessoa tem (o `GET /sessao` não diz). **[Lucas, 06/12]**
+- O `retorno` só é usado se começar com `/connect/authorize?` (fluxo 01, passo 3); qualquer outro valor é tratado como "sem `retorno`".
 
 ## Endpoints
 
@@ -70,11 +74,14 @@ Resposta 200:
 | `usuario` | string \| null | sim | Usuário do acesso, com sessão |
 | `codigoEmpresa` | string \| null | sim | Código da empresa (maiúsculas), com sessão |
 | `emailMascarado` | string \| null | sim | Ex.: `j•••@exemplo.com.br`, só na etapa `CodigoEmail` |
+| `regrasSenha` | `{ tamanhoMinimo: int, tamanhoMaximo: int }` \| null | sim | Regras de senha da empresa, com sessão (usado na troca de senha, fluxo 05). Sem sessão, `null` |
 | `csrf` | string | sim | Token para o header `X-CSRF-TOKEN` |
 
 ```json
-{ "autenticado": false, "etapa": null, "nome": null, "usuario": null, "codigoEmpresa": null, "emailMascarado": null, "csrf": "CfDJ8Jx2..." }
+{ "autenticado": false, "etapa": null, "nome": null, "usuario": null, "codigoEmpresa": null, "emailMascarado": null, "regrasSenha": null, "csrf": "CfDJ8Jx2..." }
 ```
+
+**CSRF:** o mesmo `csrf` serve para todas as chamadas da tela, inclusive depois do `entrar`; não precisa buscar de novo a cada `POST`. Ele vale junto com o cookie `tarsys.csrf` do mesmo navegador. Se algum `POST` responder 400 com `errors.csrf` (cookie apagado, outra aba, outro navegador), chamar `GET /sessao` de novo e repetir **uma** vez.
 
 ### `POST https://login.tarsys.com.br/api/v1/autenticacao/entrar` **[Definido]**
 
@@ -101,9 +108,15 @@ Resposta 200 + `Set-Cookie: tarsys.sessao=...; HttpOnly; Secure; SameSite=Lax; P
 | Campo | Tipo | Valores |
 |---|---|---|
 | `etapa` | string | `"Concluido"`, `"CodigoEmail"`, `"TrocarSenha"` |
+| `emailMascarado` | string \| null | Só na etapa `CodigoEmail`: para onde foi o código (ex.: `j•••@exemplo.com.br`) |
+| `reenvioEmSegundos` | int \| null | Só na etapa `CodigoEmail`: segundos até liberar o **Reenviar** (60) |
 
 ```json
-{ "etapa": "CodigoEmail" }
+{ "etapa": "CodigoEmail", "emailMascarado": "j•••@exemplo.com.br", "reenvioEmSegundos": 60 }
+```
+
+```json
+{ "etapa": "Concluido", "emailMascarado": null, "reenvioEmSegundos": null }
 ```
 
 ## Erros e o que a tela faz
@@ -113,6 +126,7 @@ Resposta 200 + `Set-Cookie: tarsys.sessao=...; HttpOnly; Secure; SameSite=Lax; P
 | `CREDENCIAIS_INVALIDAS` | 401 | Empresa inexistente, usuário inexistente, senha errada, acesso desativado ou bloqueado | Estado `erro-credenciais`: "Código da empresa, usuário ou senha incorretos." **Sempre esta mensagem**; nunca dizer qual campo errou |
 | `VALIDACAO` | 400 | Campo vazio ou fora do formato; CSRF ausente (`errors.csrf`) | Mensagem por campo; se for `csrf`, recarregar `GET /sessao` e reenviar uma vez |
 | `MUITAS_TENTATIVAS` | 429 | Limite por IP ([00 §6](00-referencia-comum.md#6-limite-de-tentativas-429)) | Estado `bloqueado-tempo` com `Retry-After` |
+| `ENVIO_EMAIL_FALHOU` | 422 | Senha certa, mas o e-mail com o código (fluxo 03) não saiu: o servidor de e-mail recusou ou não respondeu | "Não conseguimos enviar o código agora. Tente de novo em instantes." Manter o formulário preenchido (menos a senha) |
 | `ERRO_INTERNO` | 500 | — | "Não foi possível entrar agora. Código: <correlationId>" |
 
 ```json

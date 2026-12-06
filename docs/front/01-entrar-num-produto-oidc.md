@@ -131,7 +131,7 @@ Resposta 200 (`application/json`):
 
 | Erro | Onde | Quando | Tela |
 |---|---|---|---|
-| `access_denied` | callback | Produto não liberado para o acesso; licença `Cancelada`; cargo que não pode usar o cliente (Colaborador em `conta-web`, não staff em `backoffice-web`); empresa desativada **[Proposta]** | Estado `acesso-negado`: "Você não tem acesso a este produto. Fale com o administrador da sua empresa." + **Sair** (fluxo 08) para entrar com outro usuário. **Não** reiniciar o login sozinho (vira laço) |
+| `access_denied` | callback | Produto não liberado para o acesso; licença `Cancelada`; cargo que não pode usar o cliente (Colaborador em `conta-web`, não staff em `backoffice-web`). Empresa desativada **não** cai aqui: a sessão dela já foi encerrada, o authorize manda para o front de login e o `entrar` responde `CREDENCIAIS_INVALIDAS` (fluxo 02) **[Definido na 004]** | Estado `acesso-negado`: "Você não tem acesso a este produto. Fale com o administrador da sua empresa." + **Sair** (fluxo 08) para entrar com outro usuário. **Não** reiniciar o login sozinho (vira laço) |
 | `login_required` | callback | Só com `prompt=none` | Reiniciar sem `prompt=none` |
 | `state` diferente | callback | Aba antiga ou resposta adulterada | Descartar, voltar ao passo 1 sem mensagem |
 | `nonce` diferente | depois do token | Resposta adulterada | Descartar os tokens, estado `erro` |
