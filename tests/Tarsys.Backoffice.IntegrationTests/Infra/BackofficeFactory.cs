@@ -34,6 +34,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public const string EmissorTeste = "https://login.teste/";
 
+    public const string UrlEntradaSuporteBot = "https://bot.teste/suporte?sessao={id}";
+
     public const string UrlFrontLogin = "https://login.teste/entrar";
 
     public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
@@ -113,6 +115,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Oidc:Clientes:conta-web:PostLogoutRedirectUris:0", "https://conta.teste/");
         builder.UseSetting("Oidc:Clientes:conta-web:Origens:0", "https://conta.teste");
         builder.UseSetting("Oidc:Clientes:conta-web:Escopos:0", "backoffice.acessos");
+        // Spec 006 (research R3): rota de entrada de suporte só do Bot; o CRM fica sem, para o caso urlEntrada = null.
+        builder.UseSetting("Suporte:UrlEntrada:TARSYSBOT", UrlEntradaSuporteBot);
         builder.UseSetting("Oidc:Clientes:crm-api:Tipo", "confidencial");
         builder.UseSetting("Oidc:Clientes:crm-api:Segredo", SegredoCrmApiTeste);
         builder.UseSetting("Oidc:Clientes:crm-api:Escopos:0", "backoffice.configuracao");

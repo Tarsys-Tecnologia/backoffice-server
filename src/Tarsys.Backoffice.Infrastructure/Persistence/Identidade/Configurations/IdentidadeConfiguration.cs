@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+using Tarsys.Backoffice.Domain.Identidade.Suporte;
 using Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Configurations;
@@ -138,5 +139,27 @@ public sealed class RegistroAutenticacaoConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.CorrelationId).HasMaxLength(64);
         builder.HasIndex(x => x.OcorreuEm);
         builder.HasIndex(x => x.AcessoId);
+        builder.HasIndex(x => x.SessaoSuporteId);
+    }
+}
+
+/// <summary>Sessão de suporte do staff (spec 006, data-model): empresa sem FK (schema gestao, Art. III).</summary>
+public sealed class SessaoSuporteConfiguration : IEntityTypeConfiguration<SessaoSuporte>
+{
+    public void Configure(EntityTypeBuilder<SessaoSuporte> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("SessaoSuporte");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.StaffNome).HasMaxLength(SessaoSuporte.NomeMaximo).IsRequired();
+        builder.Property(x => x.Produto).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Motivo).HasMaxLength(SessaoSuporte.MotivoMaximo).IsRequired();
+        builder.Property(x => x.EncerradaPorNome).HasMaxLength(SessaoSuporte.NomeMaximo);
+        builder.Property(x => x.MotivoEncerramento).HasMaxLength(30).HasConversion<string>();
+        builder.Property(x => x.Versao).IsRowVersion();
+        builder.HasOne<Acesso>().WithMany().HasForeignKey(x => x.StaffAcessoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.EmpresaId, x.IniciadaEm }).IsDescending(false, true);
+        builder.HasIndex(x => new { x.StaffAcessoId, x.EmpresaId, x.Produto });
     }
 }

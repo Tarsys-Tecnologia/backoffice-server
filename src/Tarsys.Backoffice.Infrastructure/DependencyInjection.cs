@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IGestaoConsulta, GestaoConsulta>();
         services.AddScoped<IAcessoRepositorio, AcessoRepositorio>();
         services.AddScoped<ISessaoRepositorio, SessaoRepositorio>();
+        services.AddScoped<ISessaoSuporteRepositorio, SessaoSuporteRepositorio>();
         services.AddScoped<IRevogacaoSessoes, RevogacaoSessoes>();
         services.AddScoped<ISessoesDaEmpresa, SessoesDaEmpresa>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Produtos.IProdutosDaEmpresa, ProdutosDaEmpresa>();

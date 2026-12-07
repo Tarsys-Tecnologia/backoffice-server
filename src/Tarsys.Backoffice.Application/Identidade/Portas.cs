@@ -1,6 +1,7 @@
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+using Tarsys.Backoffice.Domain.Identidade.Suporte;
 
 namespace Tarsys.Backoffice.Application.Identidade;
 
@@ -136,4 +137,25 @@ public interface IEnderecosLogin
     string Ativar(string token);
 
     string RedefinirSenha(string token);
+}
+
+/// <summary>Sessões de suporte do staff (spec 006, research R1 e R2; porta, implementação na Infrastructure).</summary>
+public interface ISessaoSuporteRepositorio
+{
+    Task<SessaoSuporte?> ObterAsync(Guid sessaoId, CancellationToken ct);
+
+    /// <summary>Sessão ativa do staff para a mesma empresa e produto (Q3), ou nula.</summary>
+    Task<SessaoSuporte?> ObterAtivaAsync(Guid staffAcessoId, Guid empresaId, string produto, DateTimeOffset agora, CancellationToken ct);
+
+    /// <summary>Sessões ativas do staff em qualquer empresa (encerramento pela revogação do acesso, FR-015).</summary>
+    Task<IReadOnlyList<SessaoSuporte>> AtivasDoStaffAsync(Guid staffAcessoId, DateTimeOffset agora, CancellationToken ct);
+
+    void Adicionar(SessaoSuporte sessao);
+}
+
+/// <summary>Rota de entrada de suporte do front de cada produto (spec 006, Q5, research R3): <c>Suporte:UrlEntrada:&lt;PRODUTO&gt;</c>.</summary>
+public interface IEnderecosSuporte
+{
+    /// <summary>Endereço com o id da sessão, ou nulo se o produto não tem rota configurada.</summary>
+    string? UrlEntrada(string produto, Guid sessaoId);
 }

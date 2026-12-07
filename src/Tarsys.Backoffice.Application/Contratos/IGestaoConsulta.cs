@@ -14,6 +14,9 @@ public interface IGestaoConsulta
 
     Task<EmpresaConsulta?> ObterEmpresaAsync(Guid empresaId, CancellationToken ct);
 
+    /// <summary>Várias empresas de uma vez, para as listas (spec 006, research R8). Ids sem empresa não aparecem.</summary>
+    Task<IReadOnlyList<EmpresaConsulta>> EmpresasAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     Task<IReadOnlyList<Guid>> UnidadesAtivasAsync(Guid empresaId, CancellationToken ct);
 
     /// <summary>Todas as unidades da empresa, ativas ou não, na ordem de criação e de nome (spec 005, FR-016).</summary>

@@ -15,6 +15,10 @@ public enum EventoAutenticacao
     Saida,
     Bloqueio,
     TokenRenovacaoRecusada,
+    SuporteAberto,
+    SuporteEncerrado,
+    SuporteEntrada,
+    SuporteRecusado,
 }
 
 /// <summary>
@@ -36,8 +40,11 @@ public sealed class RegistroAutenticacao : Entity
     public string? Navegador { get; private set; }
     public string? CorrelationId { get; private set; }
 
+    /// <summary>Sessão de suporte do evento (spec 006, research R7); nulo fora do modo suporte.</summary>
+    public Guid? SessaoSuporteId { get; private set; }
+
     public static RegistroAutenticacao Registrar(EventoAutenticacao evento, string? motivo, Guid? empresaId, Guid? acessoId,
-        string? ip, string? navegador, string? correlationId, DateTimeOffset agora) => new()
+        string? ip, string? navegador, string? correlationId, DateTimeOffset agora, Guid? sessaoSuporteId = null) => new()
         {
             OcorreuEm = agora,
             Evento = evento,
@@ -47,5 +54,6 @@ public sealed class RegistroAutenticacao : Entity
             Ip = Texto.Cortar(ip, 45),
             Navegador = Texto.Cortar(navegador, 300),
             CorrelationId = Texto.Cortar(correlationId, 64),
+            SessaoSuporteId = sessaoSuporteId,
         };
 }

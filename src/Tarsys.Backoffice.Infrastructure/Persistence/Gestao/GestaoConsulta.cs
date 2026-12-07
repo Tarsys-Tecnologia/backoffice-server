@@ -23,6 +23,12 @@ public sealed class GestaoConsulta(GestaoDbContext contexto) : IGestaoConsulta
             .Select(e => new EmpresaConsulta(e.Id, e.Codigo, e.Nome, e.Status == StatusEmpresa.Ativa))
             .SingleOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<EmpresaConsulta>> EmpresasAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await contexto.Set<Empresa>().AsNoTracking()
+            .Where(e => ids.Contains(e.Id))
+            .Select(e => new EmpresaConsulta(e.Id, e.Codigo, e.Nome, e.Status == StatusEmpresa.Ativa))
+            .ToListAsync(ct).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<Guid>> UnidadesAtivasAsync(Guid empresaId, CancellationToken ct) =>
         await contexto.Set<Unidade>().AsNoTracking()
             .Where(u => u.EmpresaId == empresaId && u.Ativa)

@@ -23,6 +23,7 @@ using Tarsys.Backoffice.Infrastructure.Outbox;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
+using Tarsys.Backoffice.Infrastructure.Seguranca;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -105,6 +106,15 @@ builder.Services.AddSingleton<ISenhasComuns>(SenhasComunsEmbutidas.Instancia);
 builder.Services.AddHostedService<CadastroClientesOidc>();
 builder.Services.AddHostedService<LimpezaOidc>();
 builder.Services.AddSingleton<IEnderecosLogin, EnderecosLogin>();
+
+// Modo suporte (spec 006, research R3): rota de entrada de suporte de cada produto; configuração errada não sobe.
+var rotasSuporte = EnderecosSuporte.Ler(builder.Configuration);
+if (EnderecosSuporte.Validar(rotasSuporte, builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testes")) is { Count: > 0 } problemasSuporte)
+{
+    throw new InvalidOperationException(string.Join(" ", problemasSuporte));
+}
+
+builder.Services.AddSingleton<IEnderecosSuporte>(new EnderecosSuporte(rotasSuporte));
 builder.Services.AddScoped<IOrigemRequest, OrigemDoRequest>();
 
 // Segurança da tela (spec 003, FR-026, FR-028): limite por IP, IP real só de proxy confiável e hosts aceitos.

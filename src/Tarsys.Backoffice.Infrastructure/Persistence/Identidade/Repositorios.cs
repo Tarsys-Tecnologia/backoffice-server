@@ -3,6 +3,7 @@ using Tarsys.Backoffice.Application.Identidade;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+using Tarsys.Backoffice.Domain.Identidade.Suporte;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
 
@@ -76,4 +77,25 @@ public sealed class SessaoRepositorio(IdentidadeDbContext contexto) : ISessaoRep
     public void Adicionar(TokenUsoUnico token) => contexto.Set<TokenUsoUnico>().Add(token);
 
     public void Registrar(RegistroAutenticacao registro) => contexto.Set<RegistroAutenticacao>().Add(registro);
+}
+
+/// <summary>Sessões de suporte pelo contexto do Identidade (spec 006).</summary>
+public sealed class SessaoSuporteRepositorio(IdentidadeDbContext contexto) : ISessaoSuporteRepositorio
+{
+    public Task<SessaoSuporte?> ObterAsync(Guid sessaoId, CancellationToken ct) =>
+        contexto.Set<SessaoSuporte>().SingleOrDefaultAsync(s => s.Id == sessaoId, ct);
+
+    public Task<SessaoSuporte?> ObterAtivaAsync(Guid staffAcessoId, Guid empresaId, string produto, DateTimeOffset agora, CancellationToken ct) =>
+        contexto.Set<SessaoSuporte>()
+            .Where(s => s.StaffAcessoId == staffAcessoId && s.EmpresaId == empresaId && s.Produto == produto
+                        && s.EncerradaEm == null && s.FimPrevisto > agora)
+            .OrderByDescending(s => s.IniciadaEm)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<SessaoSuporte>> AtivasDoStaffAsync(Guid staffAcessoId, DateTimeOffset agora, CancellationToken ct) =>
+        await contexto.Set<SessaoSuporte>()
+            .Where(s => s.StaffAcessoId == staffAcessoId && s.EncerradaEm == null && s.FimPrevisto > agora)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+    public void Adicionar(SessaoSuporte sessao) => contexto.Set<SessaoSuporte>().Add(sessao);
 }

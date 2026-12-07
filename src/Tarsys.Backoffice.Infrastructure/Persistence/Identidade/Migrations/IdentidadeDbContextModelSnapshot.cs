@@ -424,11 +424,16 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Migrations
                     b.Property<DateTimeOffset>("OcorreuEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SessaoSuporteId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AcessoId");
 
                     b.HasIndex("OcorreuEm");
+
+                    b.HasIndex("SessaoSuporteId");
 
                     b.ToTable("RegistroAutenticacao", "identidade");
 
@@ -515,6 +520,68 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Migrations
                     b.ToTable("TokenUsoUnico", "identidade");
 
                     b.HasAnnotation("Tarsys:SemAuditoria", true);
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Identidade.Suporte.SessaoSuporte", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EncerradaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EncerradaPorAcessoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EncerradaPorNome")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("FimPrevisto")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IniciadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MotivoEncerramento")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("StaffAcessoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StaffNome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "IniciadaEm")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("StaffAcessoId", "EmpresaId", "Produto");
+
+                    b.ToTable("SessaoSuporte", "identidade");
                 });
 
             modelBuilder.Entity("Tarsys.Backoffice.Infrastructure.Persistence.Comum.OutboxMensagem", b =>
@@ -731,6 +798,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Migrations
                     b.HasOne("Tarsys.Backoffice.Domain.Identidade.Acessos.Acesso", null)
                         .WithMany()
                         .HasForeignKey("AcessoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Identidade.Suporte.SessaoSuporte", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Identidade.Acessos.Acesso", null)
+                        .WithMany()
+                        .HasForeignKey("StaffAcessoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

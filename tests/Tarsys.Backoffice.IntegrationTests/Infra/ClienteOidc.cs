@@ -54,15 +54,18 @@ public sealed class ClienteOidc(Microsoft.AspNetCore.Mvc.Testing.WebApplicationF
         return new Pkce(verificador, Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verificador))));
     }
 
-    public Task<HttpResponseMessage> AutorizarAsync(string cliente, Pkce pkce, string? redirectUri = null) =>
-        Http.GetAsync("/connect/authorize?" + string.Join('&',
+    /// <summary>Authorize do front do produto; <paramref name="extras"/> vão na query (ex.: <c>suporte_sessao_id</c>, spec 006).</summary>
+    public Task<HttpResponseMessage> AutorizarAsync(string cliente, Pkce pkce, string? redirectUri = null,
+        IReadOnlyDictionary<string, string>? extras = null) =>
+        Http.GetAsync("/connect/authorize?" + string.Join('&', [
             $"client_id={cliente}",
             "response_type=code",
             $"scope={Uri.EscapeDataString($"openid {Escopo(cliente)} offline_access")}",
             $"redirect_uri={Uri.EscapeDataString(redirectUri ?? RedirectUri(cliente))}",
             $"code_challenge={pkce.Desafio}",
             "code_challenge_method=S256",
-            "state=estado-teste"), Ct);
+            "state=estado-teste",
+            .. (extras ?? new Dictionary<string, string>()).Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")]), Ct);
 
     public async Task<string> CsrfAsync()
     {

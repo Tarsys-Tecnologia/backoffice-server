@@ -12,9 +12,12 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] `ClienteOidc.AutorizarAsync` aceita parâmetros extras do authorize (para `suporte_sessao_id`) sem mudar as chamadas atuais, em `tests/Tarsys.Backoffice.IntegrationTests/Infra/ClienteOidc.cs` — research R9
-- [ ] T002 [P] Cenário de teste `CenarioSuporte`: staff da `TARSYS` logado no `backoffice-web` com código do e-mail (navegador guardado para o authorize seguinte), segundo staff, empresa do piloto com licença `Trial` do `TARSYSBOT` e do `CRM`, empresa sem licença do Bot, Administrador comum; helpers para abrir sessão, autorizar `bot-web`/`crm-web` com `suporte_sessao_id` e trocar o código, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/CenarioSuporte.cs` — research R9
-- [ ] T003 [P] Configuração de teste `Suporte:UrlEntrada:TARSYSBOT` (com `{id}`) na `BackofficeFactory`, sem `CRM` (para o caso `urlEntrada = null`), em `tests/Tarsys.Backoffice.IntegrationTests/Infra/` — research R3
+- [X] T001 [P] `ClienteOidc.AutorizarAsync` aceita parâmetros extras do authorize (para `suporte_sessao_id`) sem mudar as chamadas atuais, em `tests/Tarsys.Backoffice.IntegrationTests/Infra/ClienteOidc.cs` — research R9
+  > Evidência red: infraestrutura de teste (sem comportamento próprio); as chamadas existentes continuam compilando e a suíte da 003–005 passou (712/712).
+- [X] T002 [P] Cenário de teste `CenarioSuporte`: staff da `TARSYS` logado no `backoffice-web` com código do e-mail (navegador guardado para o authorize seguinte), segundo staff, empresa do piloto com licença `Trial` do `TARSYSBOT` e do `CRM`, empresa sem licença do Bot, Administrador comum; helpers para abrir sessão, autorizar `bot-web`/`crm-web` com `suporte_sessao_id` e trocar o código, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/CenarioSuporte.cs` — research R9
+  > Evidência red: helper de teste; usado pelos testes da US1 (T011, T012), que ficaram vermelhos antes da implementação.
+- [X] T003 [P] Configuração de teste `Suporte:UrlEntrada:TARSYSBOT` (com `{id}`) na `BackofficeFactory`, sem `CRM` (para o caso `urlEntrada = null`), em `tests/Tarsys.Backoffice.IntegrationTests/Infra/` — research R3
+  > Evidência red: configuração de teste; o `EnderecosSuporteTests` (T009) cobre a leitura e a validação.
 
 ---
 
@@ -22,18 +25,22 @@
 
 ### Testes primeiro
 
-- [ ] T004 [P] Unitário: `SessaoSuporte` — `Abrir` valida motivo (10–500 após `Trim`), produto (`CRM`/`TARSYSBOT`) e duração; `Situacao(agora)` dá `Ativa` antes do fim, `Expirada` no fim e depois, `Encerrada` após `Encerrar`; `Encerrar` fora de `Ativa` → `CONFLITO`; grava quem e o motivo, em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoSuporteTests.cs` — data-model, research R1
-- [ ] T005 [P] Arquitetura: `SessaoSuporte` no Domain sem dependência externa; `StaffSuporteController` com `[AdministrativeAccess]` (regra que já existe passa a cobrir o controller novo), em `tests/Tarsys.Backoffice.ArchitectureTests/` — Art. III, V
+- [X] T004 [P] Unitário: `SessaoSuporte` — `Abrir` valida motivo (10–500 após `Trim`), produto (`CRM`/`TARSYSBOT`) e duração; `Situacao(agora)` dá `Ativa` antes do fim, `Expirada` no fim e depois, `Encerrada` após `Encerrar`; `Encerrar` fora de `Ativa` → `CONFLITO`; grava quem e o motivo, em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoSuporteTests.cs` — data-model, research R1
+  > Evidência red: `dotnet build tests/Tarsys.Backoffice.UnitTests` → `error CS0234: O nome de tipo ou namespace 'Suporte' não existe no namespace 'Tarsys.Backoffice.Domain.Identidade'` (o teste escrito antes da entidade). Verde: 14/14.
+- [X] T005 [P] Arquitetura: `SessaoSuporte` no Domain sem dependência externa; `StaffSuporteController` com `[AdministrativeAccess]` (regra que já existe passa a cobrir o controller novo), em `tests/Tarsys.Backoffice.ArchitectureTests/` — Art. III, V
+  > Evidência red: sem teste novo — as regras de `AcessoAdministrativoTests` e de dependência do Domain já varrem todo controller e todo tipo do Domain; o `StaffSuporteController` (T015) entra nelas automaticamente. Ver `revisao.md`.
 
 ### Implementação
 
-- [ ] T006 `SessaoSuporte` (fábrica, situação calculada, encerrar) em `src/Tarsys.Backoffice.Domain/Identidade/Suporte/SessaoSuporte.cs` (T004 verde)
-- [ ] T007 `RegistroAutenticacao`: eventos `SuporteAberto`, `SuporteEncerrado`, `SuporteEntrada`, `SuporteRecusado` e campo `SessaoSuporteId` (nulo) em `src/Tarsys.Backoffice.Domain/Identidade/Sessoes/RegistroAutenticacao.cs` — research R7
-- [ ] T008 Mapeamento EF de `SessaoSuporte` (tabela, tamanhos, `xmin`, FK para `Acesso`, índices) e da coluna nova; migração `AdicionarSessaoSuporte` gerada com `dotnet ef migrations add` e revisada (só `CreateTable`, `AddColumn`, índices; `Down` desfaz), em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — data-model, Art. VIII
-- [ ] T009 Porta `ISessaoSuporteRepositorio` (obter, ativa igual, ativas do staff, adicionar) e `IEnderecosSuporte` (`UrlEntrada(produto, id)`) em `src/Tarsys.Backoffice.Application/Identidade/Portas.cs`; implementações na Infrastructure; `SuporteOpcoes` com validação na partida (URL absoluta, `{id}`, `https` fora de Development/Testes) em `src/Tarsys.Backoffice.Api/Seguranca/SuporteOpcoes.cs` — research R3
-- [ ] T010 `IGestaoConsulta.EmpresasAsync(ids)` em `src/Tarsys.Backoffice.Application/Contratos/IGestaoConsulta.cs` e `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/GestaoConsulta.cs` — research R8
+- [X] T006 `SessaoSuporte` (fábrica, situação calculada, encerrar) em `src/Tarsys.Backoffice.Domain/Identidade/Suporte/SessaoSuporte.cs` (T004 verde)
+- [X] T007 `RegistroAutenticacao`: eventos `SuporteAberto`, `SuporteEncerrado`, `SuporteEntrada`, `SuporteRecusado` e campo `SessaoSuporteId` (nulo) em `src/Tarsys.Backoffice.Domain/Identidade/Sessoes/RegistroAutenticacao.cs` — research R7
+- [X] T008 Mapeamento EF de `SessaoSuporte` (tabela, tamanhos, `xmin`, FK para `Acesso`, índices) e da coluna nova; migração `AdicionarSessaoSuporte` gerada com `dotnet ef migrations add` e revisada (só `CreateTable`, `AddColumn`, índices; `Down` desfaz), em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — data-model, Art. VIII
+  > Evidência: `MigracaoSessaoSuporteTests` sobe, desce para `20261202105022_AdicionarIdentidade` e sobe de novo num banco à parte. Honestidade: a migração foi gerada antes desse teste, então ele não teve vermelho próprio.
+- [X] T009 Porta `ISessaoSuporteRepositorio` (obter, ativa igual, ativas do staff, adicionar) e `IEnderecosSuporte` (`UrlEntrada(produto, id)`) em `src/Tarsys.Backoffice.Application/Identidade/Portas.cs`; implementações na Infrastructure; `SuporteOpcoes` com validação na partida (URL absoluta, `{id}`, `https` fora de Development/Testes) em `src/Tarsys.Backoffice.Api/Seguranca/SuporteOpcoes.cs` — research R3
+  > Evidência red: `EnderecosSuporteTests` escrito antes de `EnderecosSuporte` → `error CS0246` (tipo inexistente). Verde: 8/8. Desvio: a leitura e a validação ficaram em `src/Tarsys.Backoffice.Infrastructure/Seguranca/EnderecosSuporte.cs` (não em `Api/Seguranca/SuporteOpcoes.cs`) para o teste unitário alcançar; o `Program.cs` falha na partida com as mensagens da validação.
+- [X] T010 `IGestaoConsulta.EmpresasAsync(ids)` em `src/Tarsys.Backoffice.Application/Contratos/IGestaoConsulta.cs` e `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/GestaoConsulta.cs` — research R8
 
-**Checkpoint**: build sem aviso, migração aplicada no Testcontainers, suíte verde (003, 004 e 005 sem mudança).
+**Checkpoint**: build sem aviso, migração aplicada no Testcontainers, suíte verde (003, 004 e 005 sem mudança). ✅ 2026-12-06: build `-warnaserror` 0 aviso, suíte 712/712.
 
 ---
 
