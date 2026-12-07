@@ -16,7 +16,7 @@ public sealed class ContratoProdutosTests(BackofficeFactory factory)
 
     private static bool DaApiDoStaff004(string caminho) =>
         caminho is "/api/v1/empresas/{id}/desativar" or "/api/v1/empresas/{id}/reativar"
-        || caminho.Contains("/produtos/", StringComparison.Ordinal)
+        || (caminho.Contains("/produtos/", StringComparison.Ordinal) && !caminho.StartsWith("/api/v1/produtos/", StringComparison.Ordinal)) // /produtos/{produto}/modulos é da 007
         || caminho.StartsWith("/api/v1/outbox", StringComparison.Ordinal);
 
     [Fact]

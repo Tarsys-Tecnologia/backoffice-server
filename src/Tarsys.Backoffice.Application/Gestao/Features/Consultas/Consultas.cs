@@ -11,7 +11,12 @@ public sealed record PaginaDto<T>(IReadOnlyList<T> Itens, int Total, int Pagina,
 
 public sealed record UnidadeDto(Guid Id, string Nome, bool Ativa);
 
-public sealed record LicencaDto(Guid Id, string Produto, string Plano, string Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte, string Versao);
+/// <summary>
+/// Licença lida pelo staff (spec 007, R3): <c>Plano</c> é o código; <c>Limites</c> é só a sobrescrita e <c>LimitesEfetivos</c> o
+/// que vale (sobrescrita, senão o plano). <c>PlanoId</c> é nulo só em banco sem a migração de dados da 007.
+/// </summary>
+public sealed record LicencaDto(Guid Id, string Produto, string Plano, string Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte, string Versao,
+    Guid? PlanoId, string? PlanoNome, IReadOnlyDictionary<string, int> Limites, IReadOnlyDictionary<string, int> LimitesEfetivos);
 
 public sealed record EmpresaDetalheDto(
     Guid Id,

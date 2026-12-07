@@ -4,16 +4,17 @@ using Tarsys.Backoffice.Application.Gestao.Features.Configuracao;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Parametros;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
 /// <summary>
-/// Monta a configuração da empresa para um produto (spec 004, research R3, R5, R12) por projeções sem rastreamento.
-/// A ordem é feita em memória, ordinal, para o ETag não depender da collation do banco.
+/// Monta a configuração da empresa para um produto (spec 004, research R3, R5, R12; spec 007, R11) por projeções sem
+/// rastreamento: módulos e limites efetivos do plano da licença escolhida. A ordem é feita em memória, ordinal, para o ETag
+/// não depender da collation do banco.
 /// </summary>
 public sealed class ConsultaConfiguracao(GestaoDbContext contexto) : IConsultaConfiguracao
 {
-    private static readonly IReadOnlyDictionary<string, int> _semLimites = new Dictionary<string, int>();
 
     public async Task<ConteudoConfiguracao?> ObterAsync(Guid tenantId, string produto, CancellationToken ct)
     {
@@ -37,30 +38,28 @@ public sealed class ConsultaConfiguracao(GestaoDbContext contexto) : IConsultaCo
         var licenca = await contexto.Set<Licenca>().AsNoTracking()
             .Where(l => l.EmpresaId == tenantId && l.Produto == produto)
             .OrderBy(l => l.Status == StatusLicenca.Cancelada).ThenByDescending(l => l.CriadaEm).ThenByDescending(l => l.Id)
-            .Select(l => new LicencaConfiguracaoDto(l.Status.ToString(), l.Plano, l.ValidaDe, l.ValidaAte))
+            .Select(l => new { Dto = new LicencaConfiguracaoDto(l.Status.ToString(), l.Plano, l.ValidaDe, l.ValidaAte), l.PlanoId, l.LimitesSobrescritos })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         if (licenca is null)
         {
             return null;
         }
 
-        var modulos = await contexto.Set<Modulo>().AsNoTracking()
-            .Where(m => m.Produto == produto).Select(m => m.Codigo)
-            .ToListAsync(ct).ConfigureAwait(false);
+        var efetivo = new EfetivoDaEmpresa(contexto);
 
         return new ConteudoConfiguracao(
             tenantId,
             produto,
             new EmpresaConfiguracaoDto(empresa.Codigo, empresa.Nome, empresa.FusoHorario, empresa.Status == StatusEmpresa.Ativa),
-            licenca,
-            [.. modulos.Order(StringComparer.Ordinal)],
-            _semLimites,
+            licenca.Dto,
+            await efetivo.ModulosAsync(tenantId, licenca.PlanoId, produto, ct).ConfigureAwait(false),
+            await efetivo.LimitesAsync(licenca.PlanoId, licenca.LimitesSobrescritos, ct).ConfigureAwait(false),
             await ParametrosAsync(tenantId, produto, ct).ConfigureAwait(false),
             [.. empresa.Unidades.OrderBy(u => u.Nome, StringComparer.Ordinal).ThenBy(u => u.Id)]);
     }
 
     /// <summary>Prefixo dos módulos do produto (catálogo da research R5).</summary>
-    public static string PrefixoModulo(string produto) => produto == ProdutoTarsys.Crm ? "CRM." : "BOT.";
+    public static string PrefixoModulo(string produto) => Plano.PrefixoModulo(produto);
 
     /// <summary>Definições de módulo do produto com o valor resolvido: Empresa → Sistema (research R12).</summary>
     private async Task<IReadOnlyList<ParametroConfiguracaoDto>> ParametrosAsync(Guid tenantId, string produto, CancellationToken ct)

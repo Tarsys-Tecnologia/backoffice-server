@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Planos;
+using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Planos;
@@ -143,7 +144,9 @@ public sealed class CriarPlanoHandler(IPlanoRepositorio repositorio, TimeProvide
     }
 }
 
-public sealed class EditarPlanoHandler(IPlanoRepositorio repositorio, TimeProvider relogio) : ICommandHandler<EditarPlanoCommand, Unit>
+/// <summary>Módulos ou limites mudaram: avisa as empresas do plano (R10); só nome ou descrição não avisa ninguém.</summary>
+public sealed class EditarPlanoHandler(IPlanoRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
+    : ICommandHandler<EditarPlanoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarPlanoCommand command, CancellationToken ct)
     {
@@ -156,7 +159,17 @@ public sealed class EditarPlanoHandler(IPlanoRepositorio repositorio, TimeProvid
         repositorio.DefinirVersaoEsperada(plano, uint.Parse(command.Versao, CultureInfo.InvariantCulture));
         var modulosDoProduto = await repositorio.ModulosDoProdutoAsync(plano.Produto, ct).ConfigureAwait(false);
         var editado = plano.Editar(command.Nome, command.Descricao, command.Modulos, modulosDoProduto, command.Limites, relogio.GetUtcNow());
-        return editado.IsSuccess ? Result<Unit>.Success(Unit.Value) : editado.Error!;
+        if (!editado.IsSuccess)
+        {
+            return editado.Error!;
+        }
+
+        if (editado.Value)
+        {
+            await avisos.PlanoAlteradoAsync(plano.Id, plano.Produto, ct).ConfigureAwait(false);
+        }
+
+        return Result<Unit>.Success(Unit.Value);
     }
 }
 

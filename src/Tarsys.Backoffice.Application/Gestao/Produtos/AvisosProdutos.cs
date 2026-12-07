@@ -13,6 +13,12 @@ public interface IProdutosDaEmpresa
 
     /// <summary>Códigos dos módulos do produto, na ordem do catálogo.</summary>
     Task<IReadOnlyList<string>> ModulosAsync(string produto, CancellationToken ct);
+
+    /// <summary>Módulos efetivos da empresa no produto: plano da licença mais as exceções (spec 007, R5, R11), em ordem ordinal.</summary>
+    Task<IReadOnlyList<string>> ModulosEfetivosAsync(Guid empresaId, Guid? planoId, string produto, CancellationToken ct);
+
+    /// <summary>Empresas com licença não cancelada no plano (spec 007, R10).</summary>
+    Task<IReadOnlyList<Guid>> EmpresasDoPlanoAsync(Guid planoId, CancellationToken ct);
 }
 
 public sealed record EmpresaEvento(string Codigo, string Nome, string FusoHorario);
@@ -59,6 +65,15 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
         }
     }
 
+    /// <summary>Módulos ou limites do plano mudaram (spec 007, R10): cada empresa com licença não cancelada nele, no produto do plano.</summary>
+    public async Task PlanoAlteradoAsync(Guid planoId, string produto, CancellationToken ct)
+    {
+        foreach (var empresaId in await produtos.EmpresasDoPlanoAsync(planoId, ct).ConfigureAwait(false))
+        {
+            ConfiguracaoAlterada(empresaId, produto);
+        }
+    }
+
     /// <summary>Configuração mudou só para um produto (licença dele, inclusive cancelada).</summary>
     public void ConfiguracaoAlterada(Guid empresaId, string produto) =>
         outbox.Gravar(new EventoIntegracao(EventosProdutos.ConfiguracaoTenantAlterada, EventosProdutos.VersaoConfiguracaoTenantAlterada,
@@ -69,7 +84,7 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
     {
         ArgumentNullException.ThrowIfNull(empresa);
         ArgumentNullException.ThrowIfNull(licenca);
-        var modulos = await produtos.ModulosAsync(licenca.Produto, ct).ConfigureAwait(false);
+        var modulos = await produtos.ModulosEfetivosAsync(licenca.EmpresaId, licenca.PlanoId, licenca.Produto, ct).ConfigureAwait(false);
         var dados = new DadosTenantProvisionado(
             new EmpresaEvento(empresa.Codigo, empresa.Nome, empresa.FusoHorario),
             new LicencaEvento(licenca.Produto, licenca.Plano, licenca.Status.ToString(), licenca.ValidaDe, licenca.ValidaAte),

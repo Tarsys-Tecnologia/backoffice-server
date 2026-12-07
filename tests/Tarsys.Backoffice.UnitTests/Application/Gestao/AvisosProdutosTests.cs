@@ -81,7 +81,7 @@ public sealed class AvisosProdutosTests
         empresa.DesativarUnidade(empresa.Unidades[1].Id);
         var licenca = Licenca.Registrar(empresa.Id, _crm, PlanosDeTeste.Piloto(_crm, _agora),
             StatusLicenca.Trial, _agora, _agora.AddDays(60), null, _agora).Value;
-        _produtos.ModulosAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>()).Returns(["CRM.CORE", "CRM.FUNIL"]);
+        _produtos.ModulosEfetivosAsync(empresa.Id, licenca.PlanoId, ProdutoTarsys.Crm, Arg.Any<CancellationToken>()).Returns(["CRM.CORE", "CRM.FUNIL"]);
 
         var eventId = await Avisos.ProvisionarAsync(empresa, licenca, CancellationToken.None);
 

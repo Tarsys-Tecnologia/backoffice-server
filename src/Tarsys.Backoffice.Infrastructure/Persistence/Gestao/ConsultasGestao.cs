@@ -4,6 +4,7 @@ using Tarsys.Backoffice.Application.Gestao.Features.Consultas;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
@@ -74,17 +75,27 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
             return null;
         }
 
-        var licencas = await contexto.Set<Licenca>().AsNoTracking()
-            .Where(l => l.EmpresaId == id)
-            .OrderBy(l => l.Produto).ThenByDescending(l => l.CriadaEm)
-            .Select(l => new { l.Id, l.Produto, l.Plano, l.Status, l.ValidaDe, l.ValidaAte, l.Versao })
+        var licencas = await (
+                from l in contexto.Set<Licenca>().AsNoTracking()
+                where l.EmpresaId == id
+                join p in contexto.Set<Plano>().AsNoTracking() on l.PlanoId equals p.Id into planos
+                from p in planos.DefaultIfEmpty()
+                orderby l.Produto, l.CriadaEm descending
+                select new
+                {
+                    l.Id, l.Produto, l.Plano, l.Status, l.ValidaDe, l.ValidaAte, l.Versao, l.PlanoId, l.LimitesSobrescritos,
+                    PlanoNome = p == null ? null : p.Nome,
+                    LimitesDoPlano = p == null ? null : p.Limites,
+                })
             .ToListAsync(ct).ConfigureAwait(false);
 
         return new EmpresaDetalheDto(
             empresa.Id, empresa.Codigo, empresa.Nome, empresa.NomeFantasia, empresa.Documento,
             new ContatoDto(empresa.ContatoNome, empresa.ContatoEmail, empresa.ContatoTelefone),
             empresa.FusoHorario, empresa.Segmento, empresa.Status.ToString(), empresa.CriadaEm, empresa.Unidades,
-            licencas.ConvertAll(l => new LicencaDto(l.Id, l.Produto, l.Plano, l.Status.ToString(), l.ValidaDe, l.ValidaAte, Texto(l.Versao))),
+            licencas.ConvertAll(l => new LicencaDto(l.Id, l.Produto, l.Plano, l.Status.ToString(), l.ValidaDe, l.ValidaAte, Texto(l.Versao),
+                l.PlanoId, l.PlanoNome, l.LimitesSobrescritos,
+                CatalogoLimites.Efetivos(l.LimitesDoPlano ?? new SortedDictionary<string, int>(StringComparer.Ordinal), l.LimitesSobrescritos))),
             Texto(empresa.Versao));
     }
 

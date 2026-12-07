@@ -54,12 +54,14 @@
 
 ### Testes primeiro
 
-- [ ] T012 [P] [US1] Integração: criar plano (201, `Location`), listar por produto e situação (com `licencas`), detalhe (módulos, limites, valores de parâmetro do plano, `versao`), 409 código repetido no produto (mesmo código em outro produto passa), 400 para módulo de outro produto, sem `*.CORE`, limite fora do catálogo e negativo; editar com `versao` (409 com versão velha); arquivar/reativar (409 na mesma situação); módulos do produto (`GET /produtos/{produto}/modulos`); 403 com token que não é do staff; auditoria gravada, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/PlanosTests.cs` — FR-001–FR-006, FR-027
+- [X] T012 [P] [US1] Integração: criar plano (201, `Location`), listar por produto e situação (com `licencas`), detalhe (módulos, limites, valores de parâmetro do plano, `versao`), 409 código repetido no produto (mesmo código em outro produto passa), 400 para módulo de outro produto, sem `*.CORE`, limite fora do catálogo e negativo; editar com `versao` (409 com versão velha); arquivar/reativar (409 na mesma situação); módulos do produto (`GET /produtos/{produto}/modulos`); 403 com token que não é do staff; auditoria gravada, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/PlanosTests.cs` — FR-001–FR-006, FR-027
+  > Evidência red: `dotnet test ... --filter-class "*Planos.PlanosTests"` → 12 de 12 falhando com `404 NotFound` (sem rotas). Verde: 12/12. Os limites vão como objeto com chaves em PascalCase (contrato); objeto anônimo do C# sai em camelCase e é recusado (VALIDACAO `limites.maxUsuarios`). Commit `9d2ade3`.
 
 ### Implementação
 
-- [ ] T013 [US1] `CriarPlanoCommand`, `EditarPlanoCommand`, `MudarSituacaoPlanoCommand` com validators; `ListarPlanosQuery`, `ObterPlanoQuery`, `ListarModulosQuery` por projeção `AsNoTracking`, em `src/Tarsys.Backoffice.Application/Gestao/Features/Planos/` — R1, R6
-- [ ] T014 [US1] `StaffPlanosController` (`/api/v1/planos*`, `/api/v1/produtos/{produto}/modulos`) com `[AdministrativeAccess]` (T012 verde) em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffPlanosController.cs`
+- [X] T013 [US1] `CriarPlanoCommand`, `EditarPlanoCommand`, `MudarSituacaoPlanoCommand` com validators; `ListarPlanosQuery`, `ObterPlanoQuery`, `ListarModulosQuery` por projeção `AsNoTracking`, em `src/Tarsys.Backoffice.Application/Gestao/Features/Planos/` — R1, R6
+  > `Gestao/Features/Planos/Planos.cs` (commands, queries, validators) e porta `IPlanoRepositorio` em `Gestao/Planos/Portas.cs`; `PlanoRepositorio` e `ConsultasPlanos` em `Infrastructure/Persistence/Gestao/Planos.cs`; índice `IX_Plano_Produto_Codigo` traduzido para `CONFLITO`. O `EditarPlanoHandler` ainda não grava eventos (entra no T017).
+- [X] T014 [US1] `StaffPlanosController` (`/api/v1/planos*`, `/api/v1/produtos/{produto}/modulos`) com `[AdministrativeAccess]` (T012 verde) em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffPlanosController.cs`
 
 ---
 
@@ -67,12 +69,15 @@
 
 ### Testes primeiro
 
-- [ ] T015 [P] [US2] Integração: registrar e editar licença com `plano` = código do catálogo; 400 plano inexistente ou de outro produto; 422 plano arquivado (manter o mesmo arquivado passa); sobrescrita `limites` (aceita, remove, 400 fora do catálogo); leitura da licença em `GET /empresas/{id}` com `planoId`, `planoNome`, `limites`, `limitesEfetivos`; configuração do produto com `licenca.plano` = código, `modulos` do plano, `limites` efetivos (plano + sobrescrita) e válida no schema `configuracao.v1`; `TenantProvisionado` v2 com os módulos do plano; editar o plano (módulos ou limites) → `ConfiguracaoTenantAlterada` para as empresas com licença não cancelada no plano e nenhuma para a empresa com licença cancelada nele nem para empresa de outro plano; renomear o plano → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LicencaComPlanoTests.cs` — FR-003, FR-007, FR-008, FR-010, FR-025, FR-026, R10, R11
+- [X] T015 [P] [US2] Integração: registrar e editar licença com `plano` = código do catálogo; 400 plano inexistente ou de outro produto; 422 plano arquivado (manter o mesmo arquivado passa); sobrescrita `limites` (aceita, remove, 400 fora do catálogo); leitura da licença em `GET /empresas/{id}` com `planoId`, `planoNome`, `limites`, `limitesEfetivos`; configuração do produto com `licenca.plano` = código, `modulos` do plano, `limites` efetivos (plano + sobrescrita) e válida no schema `configuracao.v1`; `TenantProvisionado` v2 com os módulos do plano; editar o plano (módulos ou limites) → `ConfiguracaoTenantAlterada` para as empresas com licença não cancelada no plano e nenhuma para a empresa com licença cancelada nele nem para empresa de outro plano; renomear o plano → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LicencaComPlanoTests.cs` — FR-003, FR-007, FR-008, FR-010, FR-025, FR-026, R10, R11
+  > Evidência red: `dotnet test ... --filter-class "*LicencaComPlanoTests"` → 3 de 4 falhando (`KeyNotFoundException` em `planoId` na leitura da licença; `EventosAsync` esperado 1, achado 0 ao editar o plano). O caso de plano inexistente/arquivado já passava pela parte do T016 adiantada na fundação. Verde: 4/4. Suíte inteira depois do US2: 826/827; a falha era o filtro do `ContratoProdutosTests` (004), que pegava `GET /api/v1/produtos/{produto}/modulos` por conter `/produtos/`; o filtro passou a excluir as rotas que começam com `/api/v1/produtos/` (são da 007, conferidas no T029).
 
 ### Implementação
 
-- [ ] T016 [US2] `RegistrarLicencaCommand`/`EditarLicencaCommand` com plano do catálogo e `limites`; `LicencaDto` com os campos novos; `StaffLicencasController` com os campos novos (aplicar o T002 junto) — R3
-- [ ] T017 [US2] `ConsultaConfiguracao` com plano, módulos efetivos (sem exceções ainda: lista vazia) e limites efetivos; `AvisosProdutos.ProvisionarAsync` com os módulos efetivos; `EditarPlanoHandler` grava os eventos do R10 (T015 verde) — R10, R11
+- [X] T016 [US2] `RegistrarLicencaCommand`/`EditarLicencaCommand` com plano do catálogo e `limites`; `LicencaDto` com os campos novos; `StaffLicencasController` com os campos novos (aplicar o T002 junto) — R3
+  > `LicencaDto` ganhou `PlanoId`, `PlanoNome`, `Limites` (sobrescrita) e `LimitesEfetivos` (projeção com `left join` no plano).
+- [X] T017 [US2] `ConsultaConfiguracao` com plano, módulos efetivos (sem exceções ainda: lista vazia) e limites efetivos; `AvisosProdutos.ProvisionarAsync` com os módulos efetivos; `EditarPlanoHandler` grava os eventos do R10 (T015 verde) — R10, R11
+  > `EfetivoDaEmpresa` (Infrastructure) calcula módulos e limites efetivos para a configuração e para o `TenantProvisionado` (porta `IProdutosDaEmpresa.ModulosEfetivosAsync`). **Desvio**: as exceções de módulo já entram no cálculo aqui (a tabela fica vazia até o US4), para a configuração e o provisionamento usarem uma só regra; o T023 prova o efeito. `EditarPlanoHandler` grava os eventos do R10 por `AvisosProdutos.PlanoAlteradoAsync` (porta `EmpresasDoPlanoAsync`).
 
 ---
 
