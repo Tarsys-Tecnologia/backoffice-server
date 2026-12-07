@@ -186,6 +186,29 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("DataProtection:Certificado:Senha", "senha-teste");
     }
 
+    /// <summary>
+    /// T002 (spec 007): plano do catálogo com todos os módulos do produto e sem limites, criado uma vez por produto e código
+    /// (idempotente) e reaproveitado pelos preparos que registram licença. Devolve o código.
+    /// </summary>
+    public async Task<string> PlanoPadraoAsync(string produto, string codigo = "TESTE")
+    {
+        await using var conexao = new NpgsqlConnection(ConnectionString);
+        await conexao.OpenAsync();
+        await using var comando = new NpgsqlCommand("""
+            insert into gestao."Plano" ("Id", "Produto", "Codigo", "Nome", "Situacao", "Limites", "CriadoEm", "AlteradoEm")
+            values (gen_random_uuid(), @produto, @codigo, @codigo, 'Ativo', '{}'::jsonb, now(), now())
+            on conflict ("Produto", "Codigo") do nothing;
+            insert into gestao."PlanoModulo" ("PlanoId", "Modulo")
+            select p."Id", m."Codigo" from gestao."Plano" p join gestao."Modulo" m on m."Produto" = p."Produto"
+            where p."Produto" = @produto and p."Codigo" = @codigo
+            on conflict do nothing;
+            """, conexao);
+        comando.Parameters.AddWithValue("produto", produto);
+        comando.Parameters.AddWithValue("codigo", codigo);
+        await comando.ExecuteNonQueryAsync();
+        return codigo;
+    }
+
     public async Task<T> ConsultarAsync<T>(string sql)
     {
         await using var conexao = new NpgsqlConnection(ConnectionString);

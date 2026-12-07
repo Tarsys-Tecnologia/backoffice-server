@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
@@ -20,6 +21,9 @@ public sealed class LicencaRepositorio(GestaoDbContext contexto) : ILicencaRepos
 
     public Task<Licenca?> ObterAsync(Guid id, CancellationToken ct) =>
         contexto.Set<Licenca>().SingleOrDefaultAsync(l => l.Id == id, ct);
+
+    public Task<Plano?> ObterPlanoAsync(string produto, string codigo, CancellationToken ct) =>
+        contexto.Set<Plano>().AsNoTracking().SingleOrDefaultAsync(p => p.Produto == produto && p.Codigo == codigo, ct);
 
     public void Adicionar(Licenca licenca) => contexto.Set<Licenca>().Add(licenca);
 

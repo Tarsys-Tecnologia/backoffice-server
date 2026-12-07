@@ -17,7 +17,7 @@ public sealed class StaffLicencasController(IDispatcher dispatcher) : Controller
     {
         ArgumentNullException.ThrowIfNull(request);
         var resultado = await dispatcher.Send(new RegistrarLicencaCommand(id, request.Produto ?? string.Empty,
-            request.Plano ?? string.Empty, request.Status ?? string.Empty, request.ValidaDe, request.ValidaAte), ct);
+            request.Plano ?? string.Empty, request.Status ?? string.Empty, request.ValidaDe, request.ValidaAte, request.Limites), ct);
         return resultado.IsSuccess
             ? Created($"/api/v1/licencas/{resultado.Value}", new IdCriado(resultado.Value))
             : this.ToHttp(resultado);
@@ -36,7 +36,7 @@ public sealed class StaffLicencasController(IDispatcher dispatcher) : Controller
     {
         ArgumentNullException.ThrowIfNull(request);
         return this.ToNoContent(await dispatcher.Send(
-            new EditarLicencaCommand(id, request.Plano ?? string.Empty, request.ValidaAte, request.Versao ?? string.Empty), ct));
+            new EditarLicencaCommand(id, request.Plano ?? string.Empty, request.ValidaAte, request.Versao ?? string.Empty, request.Limites), ct));
     }
 
     [HttpPost("licencas/{id:guid}/{acao}")]
@@ -44,9 +44,10 @@ public sealed class StaffLicencasController(IDispatcher dispatcher) : Controller
         this.ToNoContent(await dispatcher.Send(new MudarStatusLicencaCommand(id, acao), ct));
 }
 
-public sealed record RegistrarLicencaRequest(string? Produto, string? Plano, string? Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte);
+public sealed record RegistrarLicencaRequest(string? Produto, string? Plano, string? Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte,
+    IReadOnlyDictionary<string, int>? Limites = null);
 
 /// <summary>Resposta 202 do reenvio: o evento gravado na outbox.</summary>
 public sealed record EventoGravado(Guid EventId);
 
-public sealed record EditarLicencaRequest(string? Plano, DateTimeOffset? ValidaAte, string? Versao);
+public sealed record EditarLicencaRequest(string? Plano, DateTimeOffset? ValidaAte, string? Versao, IReadOnlyDictionary<string, int>? Limites = null);

@@ -35,7 +35,7 @@ public sealed class Identidades(BackofficeFactory factory)
         foreach (var produto in licencas)
         {
             (await cliente.PostAsJsonAsync($"/api/v1/empresas/{id}/licencas",
-                new { produto, plano = "Teste", status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
+                new { produto, plano = await factory.PlanoPadraoAsync(produto), status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
                 .EnsureSuccessStatusCode();
         }
 

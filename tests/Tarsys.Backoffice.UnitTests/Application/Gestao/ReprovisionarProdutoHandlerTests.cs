@@ -26,7 +26,7 @@ public sealed class ReprovisionarProdutoHandlerTests
         new(_repositorio, new AvisosProdutos(_outbox, Substitute.For<IProdutosDaEmpresa>(), new FakeTimeProvider(_agora)), _auditoria);
 
     private Licenca Licenca(StatusLicenca status = StatusLicenca.Trial) =>
-        global::Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca.Registrar(_empresa.Id, _bot, "Piloto", status, _agora, null, _agora).Value;
+        global::Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca.Registrar(_empresa.Id, _bot, PlanosDeTeste.Piloto(_bot, _agora), status, _agora, null, null, _agora).Value;
 
     private Task<Result<Guid>> ReprovisionarAsync() =>
         Handler.Handle(new ReprovisionarProdutoCommand(_empresa.Id, ProdutoTarsys.TarsysBot), CancellationToken.None);

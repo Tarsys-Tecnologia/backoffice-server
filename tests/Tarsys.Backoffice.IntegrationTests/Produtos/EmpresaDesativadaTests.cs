@@ -122,7 +122,7 @@ public sealed class EmpresaDesativadaTests(BackofficeFactory factory)
         var licenca = await _staff.PostAsJsonAsync($"/api/v1/empresas/{empresa.Id}/licencas", new
         {
             produto = "TARSYSBOT",
-            plano = "Teste",
+            plano = await factory.PlanoPadraoAsync("TARSYSBOT"),
             status = "Trial",
             validaDe = DateTimeOffset.UtcNow,
             validaAte = (DateTimeOffset?)null,

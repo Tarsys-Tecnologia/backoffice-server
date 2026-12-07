@@ -29,6 +29,7 @@ public sealed record Error(string Code, string Message)
         public const string UsuarioDuplicado = "USUARIO_DUPLICADO";
         public const string CargoNaoPermitido = "CARGO_NAO_PERMITIDO";
         public const string ParametroForaDaFaixa = "PARAMETRO_FORA_DA_FAIXA";
+        public const string LimiteLicencaAtingido = "LIMITE_LICENCA_ATINGIDO";
         public const string ErroInterno = "ERRO_INTERNO";
     }
 }

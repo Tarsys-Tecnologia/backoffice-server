@@ -26,10 +26,10 @@ public sealed class GestaoConsultaTests(BackofficeFactory factory)
         var lojaB = await factory.ConsultarAsync<Guid>($"select \"Id\" from gestao.\"Unidade\" where \"EmpresaId\" = '{empresaId}' and \"Nome\" = 'Loja B'");
         (await cliente.PostAsync($"/api/v1/empresas/{empresaId}/unidades/{lojaB}/desativar", null, Ct)).EnsureSuccessStatusCode();
         var licencaCrm = await cliente.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
-            new { produto = "CRM", plano = "Piloto", status = "Trial", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
+            new { produto = "CRM", plano = await factory.PlanoPadraoAsync("CRM", "PILOTO"), status = "Trial", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
         using var jsonLicenca = JsonDocument.Parse(await licencaCrm.Content.ReadAsStringAsync(Ct));
         var licencaBot = await cliente.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
-            new { produto = "TARSYSBOT", plano = "Piloto", status = "Ativa", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
+            new { produto = "TARSYSBOT", plano = await factory.PlanoPadraoAsync("TARSYSBOT", "PILOTO"), status = "Ativa", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
         using var jsonBot = JsonDocument.Parse(await licencaBot.Content.ReadAsStringAsync(Ct));
         (await cliente.PostAsync($"/api/v1/licencas/{jsonBot.RootElement.GetProperty("id").GetGuid()}/cancelar", null, Ct)).EnsureSuccessStatusCode();
 

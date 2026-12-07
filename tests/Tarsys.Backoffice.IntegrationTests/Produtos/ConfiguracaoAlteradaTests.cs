@@ -90,7 +90,7 @@ public sealed class ConfiguracaoAlteradaTests(BackofficeFactory factory)
         var empresa = await _identidades.EmpresaAsync("CRM", "TARSYSBOT");
         var (licenca, versao) = await LicencaAsync(empresa.Id, "TARSYSBOT");
 
-        (await _staff.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = "Plano Novo", validaAte = (DateTimeOffset?)null, versao }, Ct))
+        (await _staff.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = await factory.PlanoPadraoAsync("TARSYSBOT", "PLANO_NOVO"), validaAte = (DateTimeOffset?)null, versao }, Ct))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await ContagemAsync(empresa.Id)).Should().Be((0, 1));
 

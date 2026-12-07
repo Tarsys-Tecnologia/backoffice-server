@@ -159,10 +159,19 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("LimitesSobrescritos")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("Plano")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("PlanoId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Produto")
                         .IsRequired()
@@ -187,6 +196,8 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlanoId");
 
                     b.HasIndex("Produto");
 
@@ -298,6 +309,35 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                             Ordem = 5,
                             Produto = "TARSYSBOT"
                         });
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ModuloEmpresa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AlteradoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ligado")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Modulo");
+
+                    b.HasIndex("EmpresaId", "Modulo")
+                        .IsUnique();
+
+                    b.ToTable("ModuloEmpresa", "gestao");
                 });
 
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", b =>
@@ -581,6 +621,79 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.ToTable("ParametroValor", "gestao");
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Planos.Plano", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AlteradoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Limites")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Produto", "Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("Produto", "Situacao");
+
+                    b.ToTable("Plano", "gestao");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Planos.PlanoModulo", b =>
+                {
+                    b.Property<Guid>("PlanoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Modulo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("PlanoId", "Modulo");
+
+                    b.HasIndex("Modulo");
+
+                    b.ToTable("PlanoModulo", "gestao");
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Infrastructure.Persistence.Comum.OutboxMensagem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -738,6 +851,11 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Planos.Plano", null)
+                        .WithMany()
+                        .HasForeignKey("PlanoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
                         .WithMany()
                         .HasForeignKey("Produto")
@@ -754,6 +872,21 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.ModuloEmpresa", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.Modulo", null)
+                        .WithMany()
+                        .HasForeignKey("Modulo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroValor", b =>
                 {
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Parametros.ParametroDefinicao", null)
@@ -763,9 +896,38 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Planos.Plano", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
+                        .WithMany()
+                        .HasForeignKey("Produto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Planos.PlanoModulo", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.Modulo", null)
+                        .WithMany()
+                        .HasForeignKey("Modulo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Planos.Plano", null)
+                        .WithMany("_modulos")
+                        .HasForeignKey("PlanoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", b =>
                 {
                     b.Navigation("Unidades");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Planos.Plano", b =>
+                {
+                    b.Navigation("_modulos");
                 });
 #pragma warning restore 612, 618
         }

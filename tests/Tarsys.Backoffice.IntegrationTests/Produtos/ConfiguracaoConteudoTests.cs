@@ -34,7 +34,7 @@ public sealed class ConfiguracaoConteudoTests(BackofficeFactory factory)
     private async Task<Guid> RegistrarLicencaAsync(Guid empresaId, string plano)
     {
         var resposta = await _staff.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
-            new { produto = "CRM", plano, status = "Trial", validaDe = _inicio, validaAte = _inicio.AddDays(60) }, Ct);
+            new { produto = "CRM", plano = await factory.PlanoPadraoAsync("CRM", plano), status = "Trial", validaDe = _inicio, validaAte = _inicio.AddDays(60) }, Ct);
         resposta.StatusCode.Should().Be(HttpStatusCode.Created);
         using var json = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(Ct));
         return json.RootElement.GetProperty("id").GetGuid();
@@ -44,7 +44,7 @@ public sealed class ConfiguracaoConteudoTests(BackofficeFactory factory)
     public async Task SoLicencaCancelada_StatusCanceladaDaMaisRecente()
     {
         var empresa = await _identidades.EmpresaAsync();
-        foreach (var plano in new[] { "Antigo", "Recente" })
+        foreach (var plano in new[] { "ANTIGO", "RECENTE" })
         {
             var licenca = await RegistrarLicencaAsync(empresa.Id, plano);
             (await _staff.PostAsync($"/api/v1/licencas/{licenca}/cancelar", null, Ct)).EnsureSuccessStatusCode();
@@ -54,7 +54,7 @@ public sealed class ConfiguracaoConteudoTests(BackofficeFactory factory)
 
         var licencaJson = json.RootElement.GetProperty("licenca");
         licencaJson.GetProperty("status").GetString().Should().Be("Cancelada");
-        licencaJson.GetProperty("plano").GetString().Should().Be("Recente");
+        licencaJson.GetProperty("plano").GetString().Should().Be("RECENTE");
         licencaJson.GetProperty("validaDe").GetDateTimeOffset().Should().Be(_inicio);
         licencaJson.GetProperty("validaAte").GetDateTimeOffset().Should().Be(_inicio.AddDays(60));
     }
@@ -63,13 +63,13 @@ public sealed class ConfiguracaoConteudoTests(BackofficeFactory factory)
     public async Task LicencaVigente_VenceACancelada()
     {
         var empresa = await _identidades.EmpresaAsync();
-        var cancelada = await RegistrarLicencaAsync(empresa.Id, "Antigo");
+        var cancelada = await RegistrarLicencaAsync(empresa.Id, "ANTIGO");
         (await _staff.PostAsync($"/api/v1/licencas/{cancelada}/cancelar", null, Ct)).EnsureSuccessStatusCode();
-        await RegistrarLicencaAsync(empresa.Id, "Atual");
+        await RegistrarLicencaAsync(empresa.Id, "ATUAL");
 
         using var json = await LerCrmAsync(empresa.Id);
 
-        json.RootElement.GetProperty("licenca").GetProperty("plano").GetString().Should().Be("Atual");
+        json.RootElement.GetProperty("licenca").GetProperty("plano").GetString().Should().Be("ATUAL");
         json.RootElement.GetProperty("licenca").GetProperty("status").GetString().Should().Be("Trial");
     }
 

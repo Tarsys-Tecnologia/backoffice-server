@@ -34,11 +34,11 @@ public sealed class ProvisionamentoTests(BackofficeFactory factory)
         return json.RootElement.GetProperty("id").GetGuid();
     }
 
-    private Task<HttpResponseMessage> RegistrarAsync(Guid empresaId, string produto) =>
-        _staff.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas", new
+    private async Task<HttpResponseMessage> RegistrarAsync(Guid empresaId, string produto) =>
+        await _staff.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas", new
         {
             produto,
-            plano = "Piloto",
+            plano = await factory.PlanoPadraoAsync(produto, "PILOTO"),
             status = "Trial",
             validaDe = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
             validaAte = new DateTimeOffset(2027, 1, 31, 0, 0, 0, TimeSpan.Zero),

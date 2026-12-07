@@ -1,5 +1,6 @@
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Licencas;
 
@@ -43,7 +44,14 @@ public sealed class Licenca : Entity
 
     public Guid EmpresaId { get; private set; }
     public string Produto { get; private set; } = string.Empty;
+    /// <summary>Código do plano (sempre igual a <see cref="Planos.Plano.Codigo"/>; expand/contract da spec 007, research R3).</summary>
     public string Plano { get; private set; } = string.Empty;
+
+    /// <summary>Plano do catálogo. Nulo só no banco, para licenças anteriores à migração da 007 (expand/contract).</summary>
+    public Guid? PlanoId { get; private set; }
+
+    /// <summary>Limites que sobrescrevem os do plano (catálogo fixo), em ordem ordinal.</summary>
+    public SortedDictionary<string, int> LimitesSobrescritos { get; private set; } = new(StringComparer.Ordinal);
     public StatusLicenca Status { get; private set; }
     /// <summary>Sempre em UTC (o front manda com o fuso; o Postgres guarda <c>timestamptz</c> só com offset 0).</summary>
     public DateTimeOffset ValidaDe { get; private set; }
@@ -54,8 +62,8 @@ public sealed class Licenca : Entity
     /// <summary>Token de concorrência otimista (no Postgres, a coluna de sistema <c>xmin</c>).</summary>
     public uint Versao { get; private set; }
 
-    public static Result<Licenca> Registrar(Guid empresaId, ProdutoTarsys produto, string plano, StatusLicenca status,
-        DateTimeOffset validaDe, DateTimeOffset? validaAte, DateTimeOffset agora)
+    public static Result<Licenca> Registrar(Guid empresaId, ProdutoTarsys produto, Planos.Plano plano, StatusLicenca status,
+        DateTimeOffset validaDe, DateTimeOffset? validaAte, IReadOnlyDictionary<string, int>? limites, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(produto);
         ArgumentNullException.ThrowIfNull(plano);
@@ -69,7 +77,7 @@ public sealed class Licenca : Entity
             return Erros.Campo("status", "A licença nasce Trial ou Ativa.");
         }
 
-        if (ValidarPeriodo(validaDe, validaAte) is { } erro)
+        if ((ValidarPeriodo(validaDe, validaAte) ?? ValidarPlano(produto.Codigo, plano, null, limites)) is { } erro)
         {
             return erro;
         }
@@ -78,7 +86,9 @@ public sealed class Licenca : Entity
         {
             EmpresaId = empresaId,
             Produto = produto.Codigo,
-            Plano = plano.Trim(),
+            Plano = plano.Codigo,
+            PlanoId = plano.Id,
+            LimitesSobrescritos = CatalogoLimites.Normalizar(limites),
             Status = status,
             ValidaDe = validaDe.ToUniversalTime(),
             ValidaAte = validaAte?.ToUniversalTime(),
@@ -87,8 +97,11 @@ public sealed class Licenca : Entity
         });
     }
 
-    /// <summary>Muda o plano e o fim da validade (ex.: prorrogar o trial). Cancelada não muda mais.</summary>
-    public Result<Unit> Editar(string plano, DateTimeOffset? validaAte, DateTimeOffset agora)
+    /// <summary>
+    /// Muda o plano, o fim da validade (ex.: prorrogar o trial) e a sobrescrita de limites. Cancelada não muda mais.
+    /// Plano arquivado só se for o atual.
+    /// </summary>
+    public Result<Unit> Editar(Planos.Plano plano, DateTimeOffset? validaAte, IReadOnlyDictionary<string, int>? limites, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(plano);
         if (Status == StatusLicenca.Cancelada)
@@ -96,12 +109,13 @@ public sealed class Licenca : Entity
             return new Error(Error.Codigos.Conflito, "Licença cancelada não pode ser alterada.");
         }
 
-        if (ValidarPeriodo(ValidaDe, validaAte) is { } erro)
+        if ((ValidarPeriodo(ValidaDe, validaAte) ?? ValidarPlano(Produto, plano, PlanoId, limites)) is { } erro)
         {
             return erro;
         }
 
-        (Plano, ValidaAte, AlteradaEm) = (plano.Trim(), validaAte?.ToUniversalTime(), agora);
+        (Plano, PlanoId, LimitesSobrescritos, ValidaAte, AlteradaEm) =
+            (plano.Codigo, plano.Id, CatalogoLimites.Normalizar(limites), validaAte?.ToUniversalTime(), agora);
         return Result<Unit>.Success(Unit.Value);
     }
 
@@ -114,6 +128,28 @@ public sealed class Licenca : Entity
 
         (Status, AlteradaEm) = (novo, agora);
         return Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Limites efetivos: a sobrescrita, senão o plano (research R2).</summary>
+    public IReadOnlyDictionary<string, int> LimitesEfetivos(Planos.Plano plano)
+    {
+        ArgumentNullException.ThrowIfNull(plano);
+        return CatalogoLimites.Efetivos(plano.Limites, LimitesSobrescritos);
+    }
+
+    private static Error? ValidarPlano(string produto, Planos.Plano plano, Guid? atual, IReadOnlyDictionary<string, int>? limites)
+    {
+        if (plano.Produto != produto)
+        {
+            return Erros.Campo("plano", $"O plano {plano.Codigo} é do {plano.Produto}, não do {produto}.");
+        }
+
+        if (plano.Situacao == SituacaoPlano.Arquivado && plano.Id != atual)
+        {
+            return new Error(Error.Codigos.RegraNegocio, $"O plano {plano.Codigo} está arquivado e não pode ser escolhido.");
+        }
+
+        return CatalogoLimites.Validar(limites, "limites");
     }
 
     private static Error? ValidarPeriodo(DateTimeOffset validaDe, DateTimeOffset? validaAte) =>

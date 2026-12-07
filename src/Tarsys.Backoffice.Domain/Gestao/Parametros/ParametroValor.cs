@@ -2,7 +2,7 @@ using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Parametros;
 
-/// <summary>Valor de um parâmetro num escopo (na 001, só Empresa). Sempre dentro da faixa da definição.</summary>
+/// <summary>Valor de um parâmetro num escopo Plano ou Empresa (o Sistema é o padrão; a Unidade fica no CRM). Sempre dentro da faixa da definição.</summary>
 public sealed class ParametroValor : Entity
 {
     private ParametroValor()
@@ -19,7 +19,7 @@ public sealed class ParametroValor : Entity
         ParametroDefinicao definicao, EscopoParametro escopo, Guid escopoId, string valor, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(definicao);
-        if (!definicao.PermiteEscopo(escopo) || escopo == EscopoParametro.Sistema)
+        if (!definicao.PermiteEscopo(escopo) || escopo is EscopoParametro.Sistema or EscopoParametro.Unidade)
         {
             return new Error(Error.Codigos.RegraNegocio, $"{definicao.Chave} não aceita valor no escopo {escopo}.");
         }

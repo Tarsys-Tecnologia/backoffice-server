@@ -1,5 +1,6 @@
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Application.Gestao.Licencas;
 
@@ -16,6 +17,9 @@ public interface ILicencaRepositorio
 
     /// <summary>Carrega a licença rastreada para alteração.</summary>
     Task<Licenca?> ObterAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Plano do produto pelo código, só para leitura (spec 007, research R3).</summary>
+    Task<Plano?> ObterPlanoAsync(string produto, string codigo, CancellationToken ct);
 
     void Adicionar(Licenca licenca);
 

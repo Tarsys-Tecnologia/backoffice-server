@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Parametros;
@@ -26,7 +27,7 @@ public enum EscopoParametro
 /// Definição de um parâmetro configurável (data-model.md). O <see cref="ValorPadrao"/> é o nível Sistema e
 /// preserva o comportamento atual (Art. IV). Valores são JSON (coluna jsonb).
 /// </summary>
-public sealed class ParametroDefinicao : Entity
+public sealed partial class ParametroDefinicao : Entity
 {
     private List<EscopoParametro> _escoposPermitidos = [];
 
@@ -91,6 +92,136 @@ public sealed class ParametroDefinicao : Entity
     private ParametroDefinicao(Guid id) : base(id)
     {
     }
+
+    /// <summary>
+    /// Definição de módulo de produto (<c>CRM.*</c>, <c>BOT.*</c>) criada pelo staff (spec 007, FR-013, research R7). A chave
+    /// começa com <c>crm.</c> ou <c>bot.</c> conforme o módulo; <c>Sistema</c> está sempre nos escopos; só o staff altera.
+    /// </summary>
+    public static Result<ParametroDefinicao> CriarDeProduto(string chave, TipoParametro tipo, string valorPadrao, string modulo,
+        IReadOnlyList<EscopoParametro> escoposPermitidos, string descricao, decimal? minimo, decimal? maximo, string? valoresPermitidos)
+    {
+        ArgumentNullException.ThrowIfNull(escoposPermitidos);
+        var prefixo = modulo?.StartsWith("CRM.", StringComparison.Ordinal) == true ? "crm."
+            : modulo?.StartsWith("BOT.", StringComparison.Ordinal) == true ? "bot."
+            : null;
+        if (prefixo is null)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "Só os módulos dos produtos (CRM.*, BOT.*) recebem definição pela API.");
+        }
+
+        var erros = new Dictionary<string, string[]>();
+        if (chave is null || chave.Length > 150 || !PadraoChave().IsMatch(chave) || !chave.StartsWith(prefixo, StringComparison.Ordinal))
+        {
+            erros["chave"] = [$"A chave começa com {prefixo} e segue o padrão modulo.nome (letras e dígitos separados por ponto)."];
+        }
+
+        AcrescentarErros(erros, descricao, minimo, maximo, escoposPermitidos);
+        if (erros.Count > 0)
+        {
+            return Error.Validacao(erros);
+        }
+
+        var definicao = new ParametroDefinicao(Guid.CreateVersion7())
+        {
+            Chave = chave!,
+            Tipo = tipo,
+            ValorPadrao = valorPadrao,
+            Modulo = modulo!,
+            EscoposPermitidos = escoposPermitidos,
+            Descricao = descricao.Trim(),
+            Minimo = minimo,
+            Maximo = maximo,
+            SomenteStaff = true,
+            ValoresPermitidos = valoresPermitidos,
+        };
+        return definicao.ValidarValor(valorPadrao) is { } erro ? erro : Result<ParametroDefinicao>.Success(definicao);
+    }
+
+    /// <summary>
+    /// Edita descrição, padrão, faixa, enum e escopos (chave, tipo e módulo são imutáveis). Com algum valor gravado fora da
+    /// faixa ou do enum novos, ou num escopo retirado → <c>CONFLITO</c> com os escopos, sem mudar nada (FR-017).
+    /// </summary>
+    public Result<MudancaDefinicao> Editar(string descricao, string valorPadrao, decimal? minimo, decimal? maximo, string? valoresPermitidos,
+        IReadOnlyList<EscopoParametro> escoposPermitidos, IReadOnlyCollection<ValorGravado> valores)
+    {
+        ArgumentNullException.ThrowIfNull(escoposPermitidos);
+        ArgumentNullException.ThrowIfNull(valores);
+        if (!Modulo.StartsWith("CRM.", StringComparison.Ordinal) && !Modulo.StartsWith("BOT.", StringComparison.Ordinal))
+        {
+            return new Error(Error.Codigos.RegraNegocio, $"{Chave} é do Backoffice e não muda pela API.");
+        }
+
+        var erros = new Dictionary<string, string[]>();
+        AcrescentarErros(erros, descricao, minimo, maximo, escoposPermitidos);
+        if (erros.Count > 0)
+        {
+            return Error.Validacao(erros);
+        }
+
+        var nova = new ParametroDefinicao(Id)
+        {
+            Chave = Chave,
+            Tipo = Tipo,
+            ValorPadrao = valorPadrao,
+            Modulo = Modulo,
+            EscoposPermitidos = escoposPermitidos,
+            Descricao = descricao.Trim(),
+            Minimo = minimo,
+            Maximo = maximo,
+            SomenteStaff = SomenteStaff,
+            ValoresPermitidos = valoresPermitidos,
+        };
+        if (nova.ValidarValor(valorPadrao) is { } erroPadrao)
+        {
+            return erroPadrao;
+        }
+
+        var fora = valores
+            .Where(v => !nova.PermiteEscopo(v.Escopo) || nova.ValidarValor(v.Valor) is not null)
+            .Select(v => $"{v.Escopo} {v.Nome}")
+            .ToList();
+        if (fora.Count > 0)
+        {
+            return new Error(Error.Codigos.Conflito,
+                $"Valores gravados ficariam fora da definição nova: {string.Join(", ", fora)}. Ajuste ou remova esses valores antes.");
+        }
+
+        var mudanca = new MudancaDefinicao(
+            PadraoMudou: !JsonIgual(ValorPadrao, valorPadrao),
+            EscoposMudaram: !EscoposPermitidos.Order().SequenceEqual(escoposPermitidos.Order()));
+        (Descricao, ValorPadrao, Minimo, Maximo, ValoresPermitidos, EscoposPermitidos) =
+            (nova.Descricao, valorPadrao, minimo, maximo, valoresPermitidos, escoposPermitidos);
+        return Result<MudancaDefinicao>.Success(mudanca);
+    }
+
+    private static void AcrescentarErros(Dictionary<string, string[]> erros, string descricao, decimal? minimo, decimal? maximo,
+        IReadOnlyList<EscopoParametro> escopos)
+    {
+        if (string.IsNullOrWhiteSpace(descricao) || descricao.Trim().Length > 500)
+        {
+            erros["descricao"] = ["Informe a descrição (até 500 caracteres)."];
+        }
+
+        if (minimo is { } min && maximo is { } max && min > max)
+        {
+            erros["minimo"] = ["O mínimo não pode passar do máximo."];
+        }
+
+        if (!escopos.Contains(EscopoParametro.Sistema) || escopos.Distinct().Count() != escopos.Count)
+        {
+            erros["escoposPermitidos"] = ["Inclua Sistema (o valor padrão) e não repita escopos."];
+        }
+    }
+
+    private static bool JsonIgual(string a, string b)
+    {
+        using var x = JsonDocument.Parse(a);
+        using var y = JsonDocument.Parse(b);
+        return JsonElement.DeepEquals(x.RootElement, y.RootElement);
+    }
+
+    [GeneratedRegex(@"^[a-z]+(\.[A-Za-z0-9]+)+$", RegexOptions.CultureInvariant)]
+    private static partial Regex PadraoChave();
 
     public bool PermiteEscopo(EscopoParametro escopo) => _escoposPermitidos.Contains(escopo);
 

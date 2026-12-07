@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Configurations;
 
@@ -19,6 +20,8 @@ public sealed class LicencaConfiguration : IEntityTypeConfiguration<Licenca>
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Produto).HasMaxLength(20).IsRequired();
         builder.Property(x => x.Plano).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.LimitesSobrescritos).ComoJsonb();
+        builder.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Status).HasMaxLength(20).IsRequired().HasConversion<string>();
         builder.Property(x => x.ValidaDe).IsRequired();
         builder.Property(x => x.CriadaEm).IsRequired();

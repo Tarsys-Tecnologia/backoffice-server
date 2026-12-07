@@ -19,10 +19,12 @@ public sealed record RegistrarLicencaCommand(
     string Plano,
     string Status,
     DateTimeOffset ValidaDe,
-    DateTimeOffset? ValidaAte) : ICommand<Guid>;
+    DateTimeOffset? ValidaAte,
+    IReadOnlyDictionary<string, int>? Limites = null) : ICommand<Guid>;
 
-/// <summary>Muda plano e fim da validade, conferindo a versão lida (research R4).</summary>
-public sealed record EditarLicencaCommand(Guid Id, string Plano, DateTimeOffset? ValidaAte, string Versao) : ICommand<Unit>;
+/// <summary>Muda plano, fim da validade e sobrescrita de limites, conferindo a versão lida (research R4; spec 007, FR-007, FR-008).</summary>
+public sealed record EditarLicencaCommand(Guid Id, string Plano, DateTimeOffset? ValidaAte, string Versao,
+    IReadOnlyDictionary<string, int>? Limites = null) : ICommand<Unit>;
 
 /// <summary>Ativar, suspender, reativar ou cancelar (research R3).</summary>
 public sealed record MudarStatusLicencaCommand(Guid Id, string Acao) : ICommand<Unit>;
@@ -43,6 +45,9 @@ internal static class RegrasLicenca
         uint.TryParse(versao, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     internal static Error NaoEncontrada(Guid id) => new(Error.Codigos.NaoEncontrado, $"Licença {id} não encontrada.");
+
+    internal static Error PlanoInexistente(string produto, string codigo) =>
+        Error.Validacao(new Dictionary<string, string[]> { ["plano"] = [$"Plano {codigo} não existe no {produto}."] });
 
     /// <summary>Mudança aceita avisa o produto da licença; recusada não grava evento.</summary>
     internal static Result<Unit> Avisar(Result<Unit> resultado, Licenca licenca, AvisosProdutos avisos)
@@ -107,8 +112,19 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Avi
             return Error.Validacao(new Dictionary<string, string[]> { ["produto"] = ["Produto desconhecido. Use CRM ou TARSYSBOT."] });
         }
 
-        var licenca = Licenca.Registrar(command.EmpresaId, produto, command.Plano, Enum.Parse<StatusLicenca>(command.Status),
-            command.ValidaDe, command.ValidaAte, relogio.GetUtcNow());
+        // Produto não vendido não tem plano: a recusa vem antes de procurar o plano.
+        if (!produto.Licenciavel)
+        {
+            return new Error(Error.Codigos.RegraNegocio, $"O produto {produto.Codigo} não é vendido; não recebe licença.");
+        }
+
+        if (await repositorio.ObterPlanoAsync(produto.Codigo, command.Plano.Trim(), ct).ConfigureAwait(false) is not { } plano)
+        {
+            return RegrasLicenca.PlanoInexistente(produto.Codigo, command.Plano.Trim());
+        }
+
+        var licenca = Licenca.Registrar(command.EmpresaId, produto, plano, Enum.Parse<StatusLicenca>(command.Status),
+            command.ValidaDe, command.ValidaAte, command.Limites, relogio.GetUtcNow());
         if (!licenca.IsSuccess)
         {
             return licenca.Error!;
@@ -134,8 +150,13 @@ public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, Avisos
             return RegrasLicenca.NaoEncontrada(command.Id);
         }
 
+        if (await repositorio.ObterPlanoAsync(licenca.Produto, command.Plano.Trim(), ct).ConfigureAwait(false) is not { } plano)
+        {
+            return RegrasLicenca.PlanoInexistente(licenca.Produto, command.Plano.Trim());
+        }
+
         repositorio.DefinirVersaoEsperada(licenca, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
-        return RegrasLicenca.Avisar(licenca.Editar(command.Plano, command.ValidaAte, relogio.GetUtcNow()), licenca, avisos);
+        return RegrasLicenca.Avisar(licenca.Editar(plano, command.ValidaAte, command.Limites, relogio.GetUtcNow()), licenca, avisos);
     }
 }
 

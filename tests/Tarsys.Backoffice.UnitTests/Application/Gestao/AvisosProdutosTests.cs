@@ -16,6 +16,7 @@ namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 public sealed class AvisosProdutosTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "CRM", licenciavel: true);
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
     private readonly List<EventoIntegracao> _gravados = [];
@@ -78,8 +79,8 @@ public sealed class AvisosProdutosTests
             Unidades = ["Loja Centro", "Loja Norte"],
         }, _agora).Value;
         empresa.DesativarUnidade(empresa.Unidades[1].Id);
-        var licenca = Licenca.Registrar(empresa.Id, new ProdutoTarsys(ProdutoTarsys.Crm, "CRM", licenciavel: true), "Piloto",
-            StatusLicenca.Trial, _agora, _agora.AddDays(60), _agora).Value;
+        var licenca = Licenca.Registrar(empresa.Id, _crm, PlanosDeTeste.Piloto(_crm, _agora),
+            StatusLicenca.Trial, _agora, _agora.AddDays(60), null, _agora).Value;
         _produtos.ModulosAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>()).Returns(["CRM.CORE", "CRM.FUNIL"]);
 
         var eventId = await Avisos.ProvisionarAsync(empresa, licenca, CancellationToken.None);
@@ -92,7 +93,7 @@ public sealed class AvisosProdutosTests
         evento.EmpresaId.Should().Be(empresa.Id);
         evento.Dados.Should().BeEquivalentTo(new DadosTenantProvisionado(
             new EmpresaEvento("TROPIGAS", "Tropigás", "America/Araguaina"),
-            new LicencaEvento(ProdutoTarsys.Crm, "Piloto", "Trial", _agora, _agora.AddDays(60)),
+            new LicencaEvento(ProdutoTarsys.Crm, "PILOTO", "Trial", _agora, _agora.AddDays(60)),
             ["CRM.CORE", "CRM.FUNIL"],
             [new UnidadeEvento(empresa.Unidades[0].Id, "Loja Centro", true), new UnidadeEvento(empresa.Unidades[1].Id, "Loja Norte", false)]));
     }

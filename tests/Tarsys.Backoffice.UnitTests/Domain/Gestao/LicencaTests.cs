@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.UnitTests.Domain.Gestao;
 
@@ -10,20 +11,25 @@ public sealed class LicencaTests
     private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true);
     private static readonly ProdutoTarsys _backoffice = new(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false);
+    private static readonly Plano _piloto = PlanoCrm("PILOTO");
+    private static readonly Plano _estendido = PlanoCrm("PILOTO_ESTENDIDO");
+
+    private static Plano PlanoCrm(string codigo) => Plano.Criar(_crm, codigo, codigo, null, ["CRM.CORE"], ["CRM.CORE"], null, _agora).Value;
 
     private static Licenca Nova(StatusLicenca status) =>
-        Licenca.Registrar(Guid.CreateVersion7(), _crm, "Piloto", status, _agora, _agora.AddDays(60), _agora).Value;
+        Licenca.Registrar(Guid.CreateVersion7(), _crm, _piloto, status, _agora, _agora.AddDays(60), null, _agora).Value;
 
     [Fact]
     public void Registrar_Trial_GravaOsDados()
     {
         var empresaId = Guid.CreateVersion7();
 
-        var licenca = Licenca.Registrar(empresaId, _crm, " Piloto ", StatusLicenca.Trial, _agora, null, _agora).Value;
+        var licenca = Licenca.Registrar(empresaId, _crm, _piloto, StatusLicenca.Trial, _agora, null, null, _agora).Value;
 
         licenca.EmpresaId.Should().Be(empresaId);
         licenca.Produto.Should().Be(ProdutoTarsys.Crm);
-        licenca.Plano.Should().Be("Piloto");
+        licenca.Plano.Should().Be("PILOTO");
+        licenca.PlanoId.Should().Be(_piloto.Id);
         licenca.Status.Should().Be(StatusLicenca.Trial);
         licenca.ValidaAte.Should().BeNull();
         licenca.CriadaEm.Should().Be(_agora);
@@ -35,8 +41,8 @@ public sealed class LicencaTests
     {
         var inicio = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(-3));
 
-        var licenca = Licenca.Registrar(Guid.CreateVersion7(), _crm, "X", StatusLicenca.Trial, inicio, inicio.AddDays(1), _agora).Value;
-        licenca.Editar("X", inicio.AddDays(2), _agora);
+        var licenca = Licenca.Registrar(Guid.CreateVersion7(), _crm, _piloto, StatusLicenca.Trial, inicio, inicio.AddDays(1), null, _agora).Value;
+        licenca.Editar(_piloto, inicio.AddDays(2), null, _agora);
 
         licenca.ValidaDe.Offset.Should().Be(TimeSpan.Zero);
         licenca.ValidaDe.Should().Be(inicio);
@@ -47,7 +53,7 @@ public sealed class LicencaTests
     [Fact]
     public void Registrar_ProdutoNaoLicenciavel_RegraNegocio()
     {
-        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _backoffice, "X", StatusLicenca.Trial, _agora, null, _agora);
+        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _backoffice, _piloto, StatusLicenca.Trial, _agora, null, null, _agora);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
     }
@@ -57,7 +63,7 @@ public sealed class LicencaTests
     [InlineData(StatusLicenca.Cancelada)]
     public void Registrar_SituacaoInicialQueNaoETrialNemAtiva_Validacao(StatusLicenca status)
     {
-        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _crm, "X", status, _agora, null, _agora);
+        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _crm, _piloto, status, _agora, null, null, _agora);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.Validacao);
     }
@@ -67,7 +73,7 @@ public sealed class LicencaTests
     [InlineData(-1)]
     public void Registrar_ValidaAteNaoPosteriorAValidaDe_Validacao(int dias)
     {
-        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _crm, "X", StatusLicenca.Trial, _agora, _agora.AddDays(dias), _agora);
+        var resultado = Licenca.Registrar(Guid.CreateVersion7(), _crm, _piloto, StatusLicenca.Trial, _agora, _agora.AddDays(dias), null, _agora);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.Validacao);
         resultado.Error.Campos.Should().ContainKey("validaAte");
@@ -135,10 +141,10 @@ public sealed class LicencaTests
     {
         var licenca = Nova(StatusLicenca.Trial);
 
-        var resultado = licenca.Editar("Piloto estendido", _agora.AddDays(90), _agora.AddDays(1));
+        var resultado = licenca.Editar(_estendido, _agora.AddDays(90), null, _agora.AddDays(1));
 
         resultado.IsSuccess.Should().BeTrue();
-        licenca.Plano.Should().Be("Piloto estendido");
+        licenca.Plano.Should().Be("PILOTO_ESTENDIDO");
         licenca.ValidaAte.Should().Be(_agora.AddDays(90));
         licenca.AlteradaEm.Should().Be(_agora.AddDays(1));
     }
@@ -148,7 +154,7 @@ public sealed class LicencaTests
     {
         var licenca = Nova(StatusLicenca.Trial);
 
-        licenca.Editar("Piloto", _agora.AddDays(-1), _agora).Error!.Code.Should().Be(Error.Codigos.Validacao);
+        licenca.Editar(_piloto, _agora.AddDays(-1), null, _agora).Error!.Code.Should().Be(Error.Codigos.Validacao);
         licenca.ValidaAte.Should().Be(_agora.AddDays(60));
     }
 
@@ -158,6 +164,6 @@ public sealed class LicencaTests
         var licenca = Nova(StatusLicenca.Trial);
         licenca.Aplicar(AcaoLicenca.Cancelar, _agora);
 
-        licenca.Editar("Outro", null, _agora).Error!.Code.Should().Be(Error.Codigos.Conflito);
+        licenca.Editar(_estendido, null, null, _agora).Error!.Code.Should().Be(Error.Codigos.Conflito);
     }
 }

@@ -45,7 +45,7 @@ public sealed class ProntoQuandoTests(BackofficeFactory factory)
         }
 
         (await _staff.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
-            new { produto = "CRM", plano = "Piloto", status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
+            new { produto = "CRM", plano = await factory.PlanoPadraoAsync("CRM", "PILOTO"), status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
             .StatusCode.Should().Be(HttpStatusCode.Created);
         var provisionado = await NoCrmAsync("TenantProvisionado", c => c["tenantId"]?.GetValue<string>() == empresaId.ToString());
         provisionado.AssinaturaValida(BackofficeFactory.SegredoCrmTeste).Should().BeTrue();

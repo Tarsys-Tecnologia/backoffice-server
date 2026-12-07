@@ -29,9 +29,9 @@ public sealed class LicencasTests(BackofficeFactory factory)
         return json.RootElement.GetProperty("id").GetGuid();
     }
 
-    private Task<HttpResponseMessage> RegistrarAsync(Guid empresaId, string produto, string status = "Trial", DateTimeOffset? validaAte = null) =>
-        _cliente.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
-            new { produto, plano = "Piloto", status, validaDe = _inicio, validaAte = validaAte ?? _inicio.AddDays(61) }, Ct);
+    private async Task<HttpResponseMessage> RegistrarAsync(Guid empresaId, string produto, string status = "Trial", DateTimeOffset? validaAte = null) =>
+        await _cliente.PostAsJsonAsync($"/api/v1/empresas/{empresaId}/licencas",
+            new { produto, plano = await factory.PlanoPadraoAsync(produto, "PILOTO"), status, validaDe = _inicio, validaAte = validaAte ?? _inicio.AddDays(61) }, Ct);
 
     private async Task<Guid> RegistrarIdAsync(Guid empresaId, string produto, string status = "Trial")
     {
@@ -71,7 +71,7 @@ public sealed class LicencasTests(BackofficeFactory factory)
         var inicio = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(-3));
 
         var resposta = await _cliente.PostAsJsonAsync($"/api/v1/empresas/{empresa}/licencas",
-            new { produto = "CRM", plano = "Piloto", status = "Trial", validaDe = inicio, validaAte = inicio.AddDays(61) }, Ct);
+            new { produto = "CRM", plano = await factory.PlanoPadraoAsync("CRM", "PILOTO"), status = "Trial", validaDe = inicio, validaAte = inicio.AddDays(61) }, Ct);
 
         resposta.StatusCode.Should().Be(HttpStatusCode.Created);
         using var json = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(Ct));
@@ -80,7 +80,7 @@ public sealed class LicencasTests(BackofficeFactory factory)
             .Should().Be(new DateTime(2026, 12, 1, 3, 0, 0));
 
         var versao = await VersaoAsync(id);
-        (await _cliente.PutAsJsonAsync($"/api/v1/licencas/{id}", new { plano = "Piloto", validaAte = inicio.AddDays(90), versao }, Ct))
+        (await _cliente.PutAsJsonAsync($"/api/v1/licencas/{id}", new { plano = "PILOTO", validaAte = inicio.AddDays(90), versao }, Ct))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
@@ -161,14 +161,14 @@ public sealed class LicencasTests(BackofficeFactory factory)
         var versao = await VersaoAsync(licenca);
         var novoFim = _inicio.AddDays(120);
 
-        var editada = await _cliente.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = "Piloto estendido", validaAte = novoFim, versao }, Ct);
+        var editada = await _cliente.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = await factory.PlanoPadraoAsync("CRM", "PILOTO_ESTENDIDO"), validaAte = novoFim, versao }, Ct);
 
         editada.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await factory.ConsultarAsync<string>($"select \"Plano\" from gestao.\"Licenca\" where \"Id\" = '{licenca}'")).Should().Be("Piloto estendido");
+        (await factory.ConsultarAsync<string>($"select \"Plano\" from gestao.\"Licenca\" where \"Id\" = '{licenca}'")).Should().Be("PILOTO_ESTENDIDO");
 
-        var desatualizada = await _cliente.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = "Outro", validaAte = novoFim, versao }, Ct);
+        var desatualizada = await _cliente.PutAsJsonAsync($"/api/v1/licencas/{licenca}", new { plano = await factory.PlanoPadraoAsync("CRM", "OUTRO"), validaAte = novoFim, versao }, Ct);
         desatualizada.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await CodigoAsync(desatualizada)).Should().Be("CONFLITO");
-        (await factory.ConsultarAsync<string>($"select \"Plano\" from gestao.\"Licenca\" where \"Id\" = '{licenca}'")).Should().Be("Piloto estendido");
+        (await factory.ConsultarAsync<string>($"select \"Plano\" from gestao.\"Licenca\" where \"Id\" = '{licenca}'")).Should().Be("PILOTO_ESTENDIDO");
     }
 }

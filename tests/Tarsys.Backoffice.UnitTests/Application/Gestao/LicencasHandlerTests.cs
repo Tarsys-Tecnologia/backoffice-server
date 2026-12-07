@@ -16,6 +16,8 @@ namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 public sealed class LicencasHandlerTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true);
+    private static readonly ProdutoTarsys _bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true);
     private readonly ILicencaRepositorio _repositorio = Substitute.For<ILicencaRepositorio>();
     private readonly FakeTimeProvider _relogio = new(_agora);
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
@@ -86,7 +88,8 @@ public sealed class LicencasHandlerTests
         var comando = Comando();
         _repositorio.ObterEmpresaAsync(comando.EmpresaId, Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
         _repositorio.ObterProdutoAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>())
-            .Returns(new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true));
+            .Returns(_crm);
+        _repositorio.ObterPlanoAsync(ProdutoTarsys.Crm, "Piloto", Arg.Any<CancellationToken>()).Returns(PlanosDeTeste.Piloto(_crm, _agora));
 
         var resultado = await Registrar.Handle(comando, CancellationToken.None);
 
@@ -95,6 +98,21 @@ public sealed class LicencasHandlerTests
             l.Id == resultado.Value && l.EmpresaId == comando.EmpresaId && l.Status == StatusLicenca.Trial));
         _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
             e.EventType == EventosProdutos.TenantProvisionado && e.Versao == 2 && e.Destino == ProdutoTarsys.Crm));
+    }
+
+    [Fact]
+    public async Task Registrar_PlanoInexistenteNoProduto_ValidacaoNoPlanoSemEvento()
+    {
+        var comando = Comando();
+        _repositorio.ObterEmpresaAsync(comando.EmpresaId, Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
+        _repositorio.ObterProdutoAsync(ProdutoTarsys.Crm, Arg.Any<CancellationToken>()).Returns(_crm);
+
+        var resultado = await Registrar.Handle(comando, CancellationToken.None);
+
+        resultado.Error!.Code.Should().Be(Error.Codigos.Validacao);
+        resultado.Error.Campos.Should().ContainKey("plano");
+        _repositorio.DidNotReceive().Adicionar(Arg.Any<Licenca>());
+        _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());
     }
 
     [Fact]
@@ -110,15 +128,18 @@ public sealed class LicencasHandlerTests
     public async Task Editar_ConfereAVersaoLidaPeloCliente()
     {
         var licenca = Licenca.Registrar(Guid.CreateVersion7(),
-            new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true), "Piloto", StatusLicenca.Trial, _agora, null, _agora).Value;
+            _crm, PlanosDeTeste.Piloto(_crm, _agora), StatusLicenca.Trial, _agora, null, null, _agora).Value;
         _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
+        _repositorio.ObterPlanoAsync(ProdutoTarsys.Crm, "PILOTO_2", Arg.Any<CancellationToken>())
+            .Returns(PlanosDeTeste.Piloto(_crm, _agora, "PILOTO_2"));
 
         var resultado = await new EditarLicencaHandler(_repositorio, Avisos, _relogio)
-            .Handle(new EditarLicencaCommand(licenca.Id, "Piloto 2", _agora.AddDays(30), "4242"), CancellationToken.None);
+            .Handle(new EditarLicencaCommand(licenca.Id, "PILOTO_2", _agora.AddDays(30), "4242"), CancellationToken.None);
 
         resultado.IsSuccess.Should().BeTrue();
         _repositorio.Received(1).DefinirVersaoEsperada(licenca, 4242u);
-        licenca.Plano.Should().Be("Piloto 2");
+        licenca.Plano.Should().Be("PILOTO_2");
+        licenca.PlanoId.Should().NotBeNull();
         _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
             e.EventType == EventosProdutos.ConfiguracaoTenantAlterada && e.Destino == ProdutoTarsys.Crm && e.EmpresaId == licenca.EmpresaId));
     }
@@ -137,7 +158,7 @@ public sealed class LicencasHandlerTests
     public async Task MudarStatus_Cancelar_AvisaSoOProdutoDaLicenca_TransicaoRecusadaNaoAvisa()
     {
         var licenca = Licenca.Registrar(Guid.CreateVersion7(),
-            new ProdutoTarsys(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true), "Piloto", StatusLicenca.Trial, _agora, null, _agora).Value;
+            _bot, PlanosDeTeste.Piloto(_bot, _agora), StatusLicenca.Trial, _agora, null, null, _agora).Value;
         _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
         var handler = new MudarStatusLicencaHandler(_repositorio, Avisos, _relogio);
 

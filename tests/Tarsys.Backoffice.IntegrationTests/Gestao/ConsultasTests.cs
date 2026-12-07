@@ -91,7 +91,7 @@ public sealed class ConsultasTests(BackofficeFactory factory)
         var codigo = EmpresasTests.CodigoNovo();
         var id = await CriarAsync(codigo, "Detalhe Exemplo", "Loja Centro", "Loja Norte");
         var registro = await _cliente.PostAsJsonAsync($"/api/v1/empresas/{id}/licencas",
-            new { produto = "CRM", plano = "Piloto", status = "Trial", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
+            new { produto = "CRM", plano = await factory.PlanoPadraoAsync("CRM", "PILOTO"), status = "Trial", validaDe = DateTimeOffset.UtcNow, validaAte = (DateTimeOffset?)null }, Ct);
         registro.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var resposta = await _cliente.GetAsync($"/api/v1/empresas/{id}", Ct);
@@ -115,7 +115,7 @@ public sealed class ConsultasTests(BackofficeFactory factory)
         licenca.GetProperty("validaAte").ValueKind.Should().Be(JsonValueKind.Null);
 
         var editar = await _cliente.PutAsJsonAsync($"/api/v1/licencas/{licenca.GetProperty("id").GetGuid()}",
-            new { plano = "Piloto 2", validaAte = (DateTimeOffset?)null, versao = licenca.GetProperty("versao").GetString() }, Ct);
+            new { plano = await factory.PlanoPadraoAsync("CRM", "PILOTO_2"), validaAte = (DateTimeOffset?)null, versao = licenca.GetProperty("versao").GetString() }, Ct);
         editar.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 

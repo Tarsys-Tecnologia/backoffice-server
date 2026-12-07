@@ -20,7 +20,7 @@ public sealed class EmpresaDoAtorTests(BackofficeFactory factory)
         var b = await _cenario.MontarAsync();
         var staff = EmpresasTests.ClienteStaff(factory);
         (await staff.PostAsJsonAsync($"/api/v1/empresas/{b.A.Id}/licencas",
-            new { produto = "TARSYSBOT", plano = "Teste", status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
+            new { produto = "TARSYSBOT", plano = await factory.PlanoPadraoAsync("TARSYSBOT"), status = "Trial", validaDe = DateTimeOffset.UtcNow.AddDays(-1), validaAte = (DateTimeOffset?)null }, Ct))
             .EnsureSuccessStatusCode();
         var desativado = await _cenario.Identidades.AcessoAsync(b.A, unidades: [b.A.Loja1]);
         (await staff.PostAsync($"/api/v1/empresas/{b.A.Id}/acessos/{desativado.Id}/desativar", null, Ct)).EnsureSuccessStatusCode();
