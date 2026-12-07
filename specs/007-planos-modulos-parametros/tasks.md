@@ -106,11 +106,13 @@
 
 ### Testes primeiro
 
-- [ ] T023 [P] [US4] Integração: ligar `BOT.CAMPANHAS` fora do plano → aparece na configuração só do piloto (outra empresa no mesmo plano não) e evento para o piloto/Bot; desligar módulo do plano → some; trocar ligado ↔ desligado substitui; remover → volta ao plano e evento; remover sem exceção → 204 sem evento; ligar um módulo que o plano já tem → 204 sem evento (efetivo não mudou); 422 desligar `BOT.CORE`; 422 empresa sem licença do produto; 404 módulo ou empresa inexistente; `GET /empresas/{id}/modulos?produto=` com `ligado` e `origem`, auditoria da exceção (FR-027), em `tests/Tarsys.Backoffice.IntegrationTests/Planos/ExcecoesModuloTests.cs` — FR-011, FR-012, R5, R10
+- [X] T023 [P] [US4] Integração: ligar `BOT.CAMPANHAS` fora do plano → aparece na configuração só do piloto (outra empresa no mesmo plano não) e evento para o piloto/Bot; desligar módulo do plano → some; trocar ligado ↔ desligado substitui; remover → volta ao plano e evento; remover sem exceção → 204 sem evento; ligar um módulo que o plano já tem → 204 sem evento (efetivo não mudou); 422 desligar `BOT.CORE`; 422 empresa sem licença do produto; 404 módulo ou empresa inexistente; `GET /empresas/{id}/modulos?produto=` com `ligado` e `origem`, auditoria da exceção (FR-027), em `tests/Tarsys.Backoffice.IntegrationTests/Planos/ExcecoesModuloTests.cs` — FR-011, FR-012, R5, R10
+  > Evidência red: `dotnet test ... --filter-class "*ExcecoesModuloTests"` → 3 de 3 falhando (404 nas rotas novas). Verde: 3/3. Suíte inteira: 837/838; a falha era o `ContratoStaffTests` (002), que pegava `/api/v1/empresas/{id}/modulos*` por começar com `/api/v1/empresas`; o filtro passou a excluir as rotas com `/modulos` e `/parametros` (são da 007, conferidas no T029). Depois: 838/838.
 
 ### Implementação
 
-- [ ] T024 [US4] `DefinirExcecaoModuloCommand`, `RemoverExcecaoModuloCommand` (auditados pelo interceptor da 001) (evento só se o efetivo mudou), `ListarModulosEmpresaQuery`; rotas no `StaffEmpresasController`; `ConsultaConfiguracao` com as exceções (T023 verde), em `src/Tarsys.Backoffice.Application/Gestao/Features/Modulos/ExcecoesModulo.cs` — R5, R11
+- [X] T024 [US4] `DefinirExcecaoModuloCommand`, `RemoverExcecaoModuloCommand` (auditados pelo interceptor da 001) (evento só se o efetivo mudou), `ListarModulosEmpresaQuery`; rotas no `StaffEmpresasController`; `ConsultaConfiguracao` com as exceções (T023 verde), em `src/Tarsys.Backoffice.Application/Gestao/Features/Modulos/ExcecoesModulo.cs` — R5, R11
+  > `ExcecoesModulo.cs` com a porta `IExcecaoModuloRepositorio` (no próprio arquivo da feature), os dois commands, a query e o `ExcecaoModuloRepositorio` na Infrastructure; rotas no `StaffEmpresasController`. Evento só quando a situação efetiva do módulo muda (antes = exceção atual, senão o plano; depois = o pedido, ou o plano ao remover). Sem licença não cancelada: PUT e GET 422; DELETE remove sem avisar. Índice único `(EmpresaId, Modulo)` traduzido para CONFLITO. A `ConsultaConfiguracao` já lia as exceções desde o T017 (sem mudança aqui).
 
 ---
 

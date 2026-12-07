@@ -7,6 +7,7 @@ using Tarsys.Backoffice.Application.Gestao.Features.Empresas.CriarEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.EditarEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.MudarSituacaoEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.Unidades;
+using Tarsys.Backoffice.Application.Gestao.Features.Modulos;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
 
@@ -88,7 +89,27 @@ public sealed class StaffEmpresasController(IDispatcher dispatcher) : Controller
     [HttpPost("{id:guid}/reativar")]
     public async Task<IActionResult> Reativar(Guid id, CancellationToken ct) =>
         this.ToNoContent(await dispatcher.Send(new MudarSituacaoEmpresaCommand(id, AcaoEmpresa.Reativar), ct));
+
+    /// <summary>Módulos do produto na empresa, com a situação efetiva e a origem (spec 007, FR-012).</summary>
+    [HttpGet("{id:guid}/modulos")]
+    public async Task<IActionResult> Modulos(Guid id, [FromQuery] string? produto, CancellationToken ct) =>
+        this.ToHttp(await dispatcher.Query(new ListarModulosEmpresaQuery(id, produto ?? string.Empty), ct));
+
+    /// <summary>Cria ou substitui a exceção de módulo (spec 007, FR-011).</summary>
+    [HttpPut("{id:guid}/modulos/{modulo}")]
+    public async Task<IActionResult> DefinirExcecaoModulo(Guid id, string modulo, ExcecaoModuloRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new DefinirExcecaoModuloCommand(id, modulo, request.Ligado), ct));
+    }
+
+    /// <summary>Remove a exceção; vale de novo o plano (idempotente).</summary>
+    [HttpDelete("{id:guid}/modulos/{modulo}")]
+    public async Task<IActionResult> RemoverExcecaoModulo(Guid id, string modulo, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new RemoverExcecaoModuloCommand(id, modulo), ct));
 }
+
+public sealed record ExcecaoModuloRequest(bool? Ligado);
 
 public sealed record NomeUnidadeRequest(string? Nome);
 
