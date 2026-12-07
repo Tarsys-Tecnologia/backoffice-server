@@ -62,7 +62,7 @@ public sealed class ParametrosTests(BackofficeFactory factory)
     [Fact]
     public async Task Leitura_EmpresaComValor_UsaODaEmpresa_EGravacaoEhAuditada()
     {
-        var empresa = Guid.NewGuid();
+        var empresa = (await new Identidades(factory).EmpresaAsync()).Id; // a gravação confere a empresa (007)
         var resultado = await DefinirAsync("auth.sessao.privilegiada.ociosoMinutos", empresa, "45");
         resultado.IsSuccess.Should().BeTrue();
 
@@ -78,7 +78,7 @@ public sealed class ParametrosTests(BackofficeFactory factory)
     [Fact]
     public async Task Gravacao_ForaDaFaixa_RetornaParametroForaDaFaixaENaoGrava()
     {
-        var empresa = Guid.NewGuid();
+        var empresa = (await new Identidades(factory).EmpresaAsync()).Id; // a gravação confere a empresa (007)
 
         var resultado = await DefinirAsync("auth.sessao.privilegiada.ociosoMinutos", empresa, "61");
 
@@ -100,7 +100,7 @@ public sealed class ParametrosTests(BackofficeFactory factory)
     [Fact]
     public async Task Migracao_RodandoDeNovo_NaoDuplicaNemAlteraValoresDasEmpresas()
     {
-        var empresa = Guid.NewGuid();
+        var empresa = (await new Identidades(factory).EmpresaAsync()).Id; // a gravação confere a empresa (007)
         (await DefinirAsync("auth.bloqueio.tentativas", empresa, "7")).IsSuccess.Should().BeTrue();
 
         await using (var escopo = factory.Services.CreateAsyncScope())

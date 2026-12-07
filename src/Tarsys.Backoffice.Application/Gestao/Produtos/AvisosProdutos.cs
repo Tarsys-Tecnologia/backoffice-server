@@ -19,6 +19,18 @@ public interface IProdutosDaEmpresa
 
     /// <summary>Empresas com licença não cancelada no plano (spec 007, R10).</summary>
     Task<IReadOnlyList<Guid>> EmpresasDoPlanoAsync(Guid planoId, CancellationToken ct);
+
+    /// <summary>Empresas com licença não cancelada do produto (spec 007, R10).</summary>
+    Task<IReadOnlyList<Guid>> EmpresasDoProdutoAsync(string produto, CancellationToken ct);
+
+    /// <summary>Empresas com licença não cancelada no plano e sem valor próprio da definição (spec 007, R10).</summary>
+    Task<IReadOnlyList<Guid>> EmpresasDoPlanoSemValorAsync(Guid planoId, Guid definicaoId, CancellationToken ct);
+
+    /// <summary>
+    /// Empresas com licença não cancelada do produto cujo valor da definição vem do Sistema: sem valor próprio e sem valor no
+    /// plano da licença (spec 007, R10).
+    /// </summary>
+    Task<IReadOnlyList<Guid>> EmpresasNoPadraoAsync(string produto, Guid definicaoId, CancellationToken ct);
 }
 
 public sealed record EmpresaEvento(string Codigo, string Nome, string FusoHorario);
@@ -55,11 +67,50 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
     /// </summary>
     public async Task ParametroAlteradoAsync(Guid empresaId, string modulo, CancellationToken ct)
     {
+        if (ProdutoDoModulo(modulo) is { } produto && (await produtos.LicenciadosAsync(empresaId, ct).ConfigureAwait(false)).Contains(produto, StringComparer.Ordinal))
+        {
+            ConfiguracaoAlterada(empresaId, produto);
+        }
+    }
+
+    /// <summary><c>CRM.</c> → CRM, <c>BOT.</c> → TARSYSBOT; outro módulo (ex.: <c>BACKOFFICE.AUTH</c>) → nulo.</summary>
+    public static string? ProdutoDoModulo(string modulo)
+    {
         ArgumentNullException.ThrowIfNull(modulo);
-        string? produto = modulo.StartsWith("CRM.", StringComparison.Ordinal) ? ProdutoTarsys.Crm
+        return modulo.StartsWith("CRM.", StringComparison.Ordinal) ? ProdutoTarsys.Crm
             : modulo.StartsWith("BOT.", StringComparison.Ordinal) ? ProdutoTarsys.TarsysBot
             : null;
-        if (produto is not null && (await produtos.LicenciadosAsync(empresaId, ct).ConfigureAwait(false)).Contains(produto, StringComparer.Ordinal))
+    }
+
+    /// <summary>
+    /// Definição criada ou com escopos mudados (spec 007, R10): cada empresa com licença não cancelada do produto do módulo.
+    /// Padrão mudado: só as empresas cujo valor vem do Sistema. Descrição, faixa ou enum: ninguém.
+    /// </summary>
+    public async Task DefinicaoAlteradaAsync(Guid definicaoId, string modulo, bool criadaOuEscopos, bool padraoMudou, CancellationToken ct)
+    {
+        if (ProdutoDoModulo(modulo) is not { } produto || (!criadaOuEscopos && !padraoMudou))
+        {
+            return;
+        }
+
+        var empresas = criadaOuEscopos
+            ? await produtos.EmpresasDoProdutoAsync(produto, ct).ConfigureAwait(false)
+            : await produtos.EmpresasNoPadraoAsync(produto, definicaoId, ct).ConfigureAwait(false);
+        foreach (var empresaId in empresas)
+        {
+            ConfiguracaoAlterada(empresaId, produto);
+        }
+    }
+
+    /// <summary>Valor no plano gravado ou removido (spec 007, R10): as empresas do plano sem valor próprio.</summary>
+    public async Task ValorDoPlanoAlteradoAsync(Guid planoId, Guid definicaoId, string modulo, CancellationToken ct)
+    {
+        if (ProdutoDoModulo(modulo) is not { } produto)
+        {
+            return;
+        }
+
+        foreach (var empresaId in await produtos.EmpresasDoPlanoSemValorAsync(planoId, definicaoId, ct).ConfigureAwait(false))
         {
             ConfiguracaoAlterada(empresaId, produto);
         }

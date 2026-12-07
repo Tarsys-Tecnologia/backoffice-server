@@ -8,6 +8,7 @@ using Tarsys.Backoffice.Application.Gestao.Features.Empresas.EditarEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.MudarSituacaoEmpresa;
 using Tarsys.Backoffice.Application.Gestao.Features.Empresas.Unidades;
 using Tarsys.Backoffice.Application.Gestao.Features.Modulos;
+using Tarsys.Backoffice.Application.Gestao.Features.Parametros;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
 
@@ -94,6 +95,11 @@ public sealed class StaffEmpresasController(IDispatcher dispatcher) : Controller
     [HttpGet("{id:guid}/modulos")]
     public async Task<IActionResult> Modulos(Guid id, [FromQuery] string? produto, CancellationToken ct) =>
         this.ToHttp(await dispatcher.Query(new ListarModulosEmpresaQuery(id, produto ?? string.Empty), ct));
+
+    /// <summary>Parâmetros do produto com o valor resolvido para a empresa e a origem (spec 007, FR-016).</summary>
+    [HttpGet("{id:guid}/parametros")]
+    public async Task<IActionResult> Parametros(Guid id, [FromQuery] string? produto, CancellationToken ct) =>
+        this.ToHttp(await dispatcher.Query(new ParametrosDaEmpresaQuery(id, produto ?? string.Empty), ct));
 
     /// <summary>Cria ou substitui a exceção de módulo (spec 007, FR-011).</summary>
     [HttpPut("{id:guid}/modulos/{modulo}")]

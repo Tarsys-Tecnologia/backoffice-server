@@ -9,7 +9,7 @@ namespace Tarsys.Backoffice.Application.Gestao.Features.Parametros.DefinirValorP
 
 /// <summary>
 /// Define o valor de um parâmetro para uma empresa (FR-019, FR-020). <see cref="Valor"/> é JSON (ex.: <c>"45"</c>, <c>"true"</c>).
-/// Sem endpoint na 001: o endpoint do staff entra na 002 ou na 007, exigindo cargo StaffTarsys para os <c>auth.*</c> (Art. IV).
+/// É o caso Empresa de <c>PUT /api/v1/parametros/{chave}/valores/empresas/{empresaId}</c> (spec 007, R7), só do staff.
 /// </summary>
 public sealed record DefinirValorParametroCommand(string Chave, Guid EmpresaId, string Valor) : ICommand<Unit>;
 
@@ -34,6 +34,11 @@ public sealed class DefinirValorParametroHandler(IParametroRepositorio repositor
         if (definicao is null)
         {
             return new Error(Error.Codigos.NaoEncontrado, $"Parâmetro {command.Chave} não existe.");
+        }
+
+        if (!await repositorio.EmpresaExisteAsync(command.EmpresaId, ct).ConfigureAwait(false))
+        {
+            return new Error(Error.Codigos.NaoEncontrado, $"Empresa {command.EmpresaId} não encontrada.");
         }
 
         var agora = relogio.GetUtcNow();

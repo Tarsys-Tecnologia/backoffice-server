@@ -11,6 +11,9 @@ public sealed class ParametroDefinicaoConfiguration : IEntityTypeConfiguration<P
 {
     public const string ModuloAuth = "BACKOFFICE.AUTH";
 
+    /// <summary>Índice único da chave (spec 007: duas criações juntas viram CONFLITO).</summary>
+    public const string IndiceChave = "IX_ParametroDefinicao_Chave";
+
     public void Configure(EntityTypeBuilder<ParametroDefinicao> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -71,6 +74,9 @@ public sealed class ParametroDefinicaoConfiguration : IEntityTypeConfiguration<P
 /// <summary>Mapeamento de <c>gestao.ParametroValor</c> (data-model.md).</summary>
 public sealed class ParametroValorConfiguration : IEntityTypeConfiguration<ParametroValor>
 {
+    /// <summary>Índice único (definição, escopo, id do escopo): dois valores juntos no mesmo escopo viram CONFLITO.</summary>
+    public const string IndiceEscopo = "IX_ParametroValor_DefinicaoId_Escopo_EscopoId";
+
     public void Configure(EntityTypeBuilder<ParametroValor> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

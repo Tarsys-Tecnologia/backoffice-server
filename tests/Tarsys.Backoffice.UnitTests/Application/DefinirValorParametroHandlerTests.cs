@@ -24,8 +24,11 @@ public sealed class DefinirValorParametroHandlerTests
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
 
-    public DefinirValorParametroHandlerTests() =>
+    public DefinirValorParametroHandlerTests()
+    {
         _produtos.LicenciadosAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([ProdutoTarsys.Crm]);
+        _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+    }
 
     private DefinirValorParametroHandler Handler() => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio), _relogio);
 

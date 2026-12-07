@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Parametros;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
@@ -21,6 +22,37 @@ public sealed class ProdutosDaEmpresa(GestaoDbContext contexto) : IProdutosDaEmp
             .Where(l => l.PlanoId == planoId && l.Status != StatusLicenca.Cancelada)
             .Select(l => l.EmpresaId).Distinct().OrderBy(e => e)
             .ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Guid>> EmpresasDoProdutoAsync(string produto, CancellationToken ct) =>
+        await contexto.Set<Licenca>().AsNoTracking()
+            .Where(l => l.Produto == produto && l.Status != StatusLicenca.Cancelada)
+            .Select(l => l.EmpresaId).Distinct().OrderBy(e => e)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Guid>> EmpresasDoPlanoSemValorAsync(Guid planoId, Guid definicaoId, CancellationToken ct)
+    {
+        var comValor = ValoresNoEscopo(EscopoParametro.Empresa, definicaoId);
+        return await contexto.Set<Licenca>().AsNoTracking()
+            .Where(l => l.PlanoId == planoId && l.Status != StatusLicenca.Cancelada && !comValor.Contains(l.EmpresaId))
+            .Select(l => l.EmpresaId).Distinct().OrderBy(e => e)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Guid>> EmpresasNoPadraoAsync(string produto, Guid definicaoId, CancellationToken ct)
+    {
+        var comValor = ValoresNoEscopo(EscopoParametro.Empresa, definicaoId);
+        var planosComValor = ValoresNoEscopo(EscopoParametro.Plano, definicaoId);
+        return await contexto.Set<Licenca>().AsNoTracking()
+            .Where(l => l.Produto == produto && l.Status != StatusLicenca.Cancelada && !comValor.Contains(l.EmpresaId)
+                && (l.PlanoId == null || !planosComValor.Contains(l.PlanoId.Value)))
+            .Select(l => l.EmpresaId).Distinct().OrderBy(e => e)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    private IQueryable<Guid> ValoresNoEscopo(EscopoParametro escopo, Guid definicaoId) =>
+        contexto.Set<ParametroValor>().AsNoTracking()
+            .Where(v => v.DefinicaoId == definicaoId && v.Escopo == escopo)
+            .Select(v => v.EscopoId);
 
     public async Task<IReadOnlyList<string>> ModulosAsync(string produto, CancellationToken ct) =>
         await contexto.Set<Modulo>().AsNoTracking()

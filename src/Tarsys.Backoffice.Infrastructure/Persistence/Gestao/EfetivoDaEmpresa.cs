@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Parametros;
 using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
@@ -24,6 +25,35 @@ internal sealed class EfetivoDaEmpresa(GestaoDbContext contexto)
             .Select(e => new { e.Modulo, e.Ligado })
             .ToListAsync(ct).ConfigureAwait(false);
         return ModulosEfetivos.Calcular(doPlano, excecoes.Select(e => (e.Modulo, e.Ligado)));
+    }
+
+    /// <summary>
+    /// Definições dos módulos com o prefixo, em ordem ordinal de chave, com o valor resolvido Empresa → Plano → Sistema
+    /// (spec 007, R7, R11). Sem plano (licença sem plano ou sem licença), o nível Plano fica vazio.
+    /// </summary>
+    public async Task<IReadOnlyList<(ParametroDefinicao Definicao, ParametroResolvido Resolvido)>> ParametrosAsync(
+        Guid empresaId, Guid? planoId, string prefixoModulo, CancellationToken ct)
+    {
+        var definicoes = await contexto.Set<ParametroDefinicao>().AsNoTracking()
+            .Where(d => d.Modulo.StartsWith(prefixoModulo))
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (definicoes.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = definicoes.Select(d => d.Id).ToList();
+        var valores = await contexto.Set<ParametroValor>().AsNoTracking()
+            .Where(v => ids.Contains(v.DefinicaoId)
+                && ((v.Escopo == EscopoParametro.Empresa && v.EscopoId == empresaId)
+                    || (planoId != null && v.Escopo == EscopoParametro.Plano && v.EscopoId == planoId)))
+            .Select(v => new { v.DefinicaoId, v.Escopo, v.Valor })
+            .ToListAsync(ct).ConfigureAwait(false);
+        var daEmpresa = valores.Where(v => v.Escopo == EscopoParametro.Empresa).ToDictionary(v => v.DefinicaoId, v => v.Valor);
+        var doPlano = valores.Where(v => v.Escopo == EscopoParametro.Plano).ToDictionary(v => v.DefinicaoId, v => v.Valor);
+        return [.. definicoes
+            .OrderBy(d => d.Chave, StringComparer.Ordinal)
+            .Select(d => (d, ResolucaoParametro.Resolver(daEmpresa.GetValueOrDefault(d.Id), doPlano.GetValueOrDefault(d.Id), d.ValorPadrao)))];
     }
 
     /// <summary>Sobrescrita da licença, senão o limite do plano; chave ausente nos dois = sem limite.</summary>

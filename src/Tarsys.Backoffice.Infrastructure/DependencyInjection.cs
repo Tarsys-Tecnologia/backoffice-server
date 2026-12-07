@@ -45,6 +45,10 @@ public static class DependencyInjection
             new Error(Error.Codigos.Conflito, "Já existe uma licença não cancelada deste produto para a empresa.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(PlanoConfiguration.IndiceCodigo,
             new Error(Error.Codigos.Conflito, "Já existe um plano com este código no produto.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ParametroDefinicaoConfiguration.IndiceChave,
+            new Error(Error.Codigos.Conflito, "Já existe um parâmetro com esta chave.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ParametroValorConfiguration.IndiceEscopo,
+            new Error(Error.Codigos.Conflito, "O valor deste parâmetro mudou ao mesmo tempo por outro pedido; tente de novo.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ExcecaoModuloRepositorio.IndiceEmpresaModulo,
             new Error(Error.Codigos.Conflito, "A exceção deste módulo mudou ao mesmo tempo por outro pedido; tente de novo.")));
         services.AddScoped<UnidadeDeTrabalho>();
@@ -69,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Planos.IPlanoRepositorio, PlanoRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Planos.IConsultasPlanos, ConsultasPlanos>();
         services.AddScoped<IConsultasGestao, ConsultasGestao>();
+        services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Parametros.IConsultasParametros, ConsultasParametros>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Modulos.IExcecaoModuloRepositorio, ExcecaoModuloRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Configuracao.IConsultaConfiguracao, ConsultaConfiguracao>();
         services.AddScoped<IGestaoConsulta, GestaoConsulta>();

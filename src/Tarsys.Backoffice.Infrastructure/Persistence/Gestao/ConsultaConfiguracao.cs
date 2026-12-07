@@ -54,37 +54,21 @@ public sealed class ConsultaConfiguracao(GestaoDbContext contexto) : IConsultaCo
             licenca.Dto,
             await efetivo.ModulosAsync(tenantId, licenca.PlanoId, produto, ct).ConfigureAwait(false),
             await efetivo.LimitesAsync(licenca.PlanoId, licenca.LimitesSobrescritos, ct).ConfigureAwait(false),
-            await ParametrosAsync(tenantId, produto, ct).ConfigureAwait(false),
+            await ParametrosAsync(efetivo, tenantId, licenca.PlanoId, produto, ct).ConfigureAwait(false),
             [.. empresa.Unidades.OrderBy(u => u.Nome, StringComparer.Ordinal).ThenBy(u => u.Id)]);
     }
 
     /// <summary>Prefixo dos módulos do produto (catálogo da research R5).</summary>
     public static string PrefixoModulo(string produto) => Plano.PrefixoModulo(produto);
 
-    /// <summary>Definições de módulo do produto com o valor resolvido: Empresa → Sistema (research R12).</summary>
-    private async Task<IReadOnlyList<ParametroConfiguracaoDto>> ParametrosAsync(Guid tenantId, string produto, CancellationToken ct)
-    {
-        var prefixo = PrefixoModulo(produto);
-        var definicoes = await contexto.Set<ParametroDefinicao>().AsNoTracking()
-            .Where(d => d.Modulo.StartsWith(prefixo))
-            .ToListAsync(ct).ConfigureAwait(false);
-        if (definicoes.Count == 0)
-        {
-            return [];
-        }
-
-        var ids = definicoes.Select(d => d.Id).ToList();
-        var valores = await contexto.Set<ParametroValor>().AsNoTracking()
-            .Where(v => v.Escopo == EscopoParametro.Empresa && v.EscopoId == tenantId && ids.Contains(v.DefinicaoId))
-            .ToDictionaryAsync(v => v.DefinicaoId, v => v.Valor, ct).ConfigureAwait(false);
-
-        return [.. definicoes
-            .OrderBy(d => d.Chave, StringComparer.Ordinal)
-            .Select(d => new ParametroConfiguracaoDto(
-                d.Chave,
-                Json(valores.GetValueOrDefault(d.Id) ?? d.ValorPadrao),
-                [.. d.EscoposPermitidos.Select(NomeNoContrato)]))];
-    }
+    /// <summary>Definições de módulo do produto com o valor resolvido: Empresa → Plano da licença → Sistema (spec 007, R7, R11).</summary>
+    private static async Task<IReadOnlyList<ParametroConfiguracaoDto>> ParametrosAsync(EfetivoDaEmpresa efetivo, Guid tenantId, Guid? planoId,
+        string produto, CancellationToken ct) =>
+        [.. (await efetivo.ParametrosAsync(tenantId, planoId, PrefixoModulo(produto), ct).ConfigureAwait(false))
+            .Select(p => new ParametroConfiguracaoDto(
+                p.Definicao.Chave,
+                Json(p.Resolvido.Valor),
+                [.. p.Definicao.EscoposPermitidos.Select(NomeNoContrato)]))];
 
     private static string NomeNoContrato(EscopoParametro escopo) =>
         escopo == EscopoParametro.Empresa ? "Tenant" : escopo.ToString();
