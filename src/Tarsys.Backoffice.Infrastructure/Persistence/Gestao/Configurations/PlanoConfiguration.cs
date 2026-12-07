@@ -29,6 +29,9 @@ internal static class ConversaoLimites
 /// <summary>Mapeamento de <c>gestao.Plano</c> e <c>gestao.PlanoModulo</c> (spec 007, data-model).</summary>
 public sealed class PlanoConfiguration : IEntityTypeConfiguration<Plano>
 {
+    /// <summary>Índice único do código no produto, traduzido para <c>CONFLITO</c>.</summary>
+    public const string IndiceCodigo = "IX_Plano_Produto_Codigo";
+
     public void Configure(EntityTypeBuilder<Plano> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -48,7 +51,7 @@ public sealed class PlanoConfiguration : IEntityTypeConfiguration<Plano>
         builder.HasOne<ProdutoTarsys>().WithMany().HasForeignKey(x => x.Produto).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany<PlanoModulo>("_modulos").WithOne().HasForeignKey(x => x.PlanoId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation("_modulos").UsePropertyAccessMode(PropertyAccessMode.Field);
-        builder.HasIndex(x => new { x.Produto, x.Codigo }).IsUnique();
+        builder.HasIndex(x => new { x.Produto, x.Codigo }).IsUnique().HasDatabaseName(IndiceCodigo);
         builder.HasIndex(x => new { x.Produto, x.Situacao });
     }
 }
