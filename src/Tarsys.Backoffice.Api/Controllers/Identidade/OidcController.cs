@@ -12,6 +12,7 @@ using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Identidade.Features.Autenticacao;
 using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
+using Tarsys.Backoffice.Application.Identidade.Features.Suporte;
 using Tarsys.Backoffice.Domain.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -43,7 +44,7 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         {
             if (!Guid.TryParse(textoSuporte, out var lido))
             {
-                return Recusar(Errors.AccessDenied, RecusaSuporte.Descricao);
+                return await RecusarSuporteAsync(sessaoId, null, "IdInvalido", ct);
             }
 
             suporteId = lido;
@@ -54,6 +55,11 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
             : null;
         if (dados is not { IsSuccess: true })
         {
+            if (dados?.Error is { } erro && RecusaSuporte.Motivo(erro) is { } motivo)
+            {
+                return await RecusarSuporteAsync(sessaoId, suporteId, motivo, ct);
+            }
+
             if (dados?.Error?.Code == Error.Codigos.Proibido)
             {
                 return Recusar(Errors.AccessDenied, dados.Error.Message);
@@ -108,6 +114,13 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         // Sem post_logout_redirect_uri, volta para o front de login; com um não cadastrado, o OpenIddict recusa antes (invalid_request).
         var front = configuracao["Login:UrlFront"] ?? "/";
         return SignOut(new AuthenticationProperties { RedirectUri = front }, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    /// <summary>Recusa do authorize de suporte: registro com o motivo interno, descrição genérica para fora (research R7).</summary>
+    private async Task<IActionResult> RecusarSuporteAsync(Guid? sessaoLoginId, Guid? suporteId, string motivo, CancellationToken ct)
+    {
+        await dispatcher.Send(new RegistrarRecusaSuporteCommand(sessaoLoginId, suporteId, motivo), ct);
+        return Recusar(Errors.AccessDenied, RecusaSuporte.Descricao);
     }
 
     private RedirectResult ParaOFrontDeLogin()

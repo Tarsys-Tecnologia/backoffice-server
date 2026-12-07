@@ -129,3 +129,30 @@ public sealed class AbrirSessaoSuporteCommandHandler(
     }
 }
 
+/// <summary>
+/// Registra a recusa do authorize de suporte (spec 006, FR-020; research R7). Comando à parte porque o comando que recusou
+/// falhou e a transação dele foi desfeita. Sem sessão de login não há quem registrar.
+/// </summary>
+public sealed record RegistrarRecusaSuporteCommand(Guid? SessaoLoginId, Guid? SessaoSuporteId, string Motivo) : ICommand<Unit>;
+
+public sealed class RegistrarRecusaSuporteCommandHandler(
+    ISessaoRepositorio sessoes,
+    ISessaoSuporteRepositorio suportes,
+    IOrigemRequest origem,
+    ICorrelacao correlacao,
+    TimeProvider relogio) : ICommandHandler<RegistrarRecusaSuporteCommand, Unit>
+{
+    public async Task<Result<Unit>> Handle(RegistrarRecusaSuporteCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.SessaoLoginId is not { } loginId || await sessoes.ObterSessaoAsync(loginId, ct).ConfigureAwait(false) is not { } login)
+        {
+            return Result<Unit>.Success(Unit.Value);
+        }
+
+        var suporte = command.SessaoSuporteId is { } id ? await suportes.ObterAsync(id, ct).ConfigureAwait(false) : null;
+        sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SuporteRecusado, command.Motivo, suporte?.EmpresaId, login.AcessoId,
+            origem.Ip, origem.Navegador, correlacao.Id, relogio.GetUtcNow(), suporte?.Id));
+        return Result<Unit>.Success(Unit.Value);
+    }
+}

@@ -68,8 +68,9 @@
 
 ## Phase 4: US4 — Recusas no authorize de suporte (P1)
 
-- [ ] T018 [P] [US4] Integração: `access_denied` sem código e `SuporteRecusado` com o motivo interno para: sessão de outro staff; Administrador comum usando o id; `crm-web` com sessão do `TARSYSBOT`; id inexistente e id malformado; sessão encerrada; sessão expirada (relógio); empresa desativada; licença cancelada; `suporte_sessao_id` no `backoffice-web` e no `conta-web`; e o login normal do `bot-web` sem o parâmetro continua recusando o staff (003), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/RecusasSuporteTests.cs` — spec FR-008, FR-009, FR-025, research R4, R7
-- [ ] T019 [US4] Registro `SuporteRecusado` com motivo interno no caminho de recusa do `EmitirToken`/`OidcController`, descrição externa genérica (T018 verde) — research R7
+- [X] T018 [P] [US4] Integração: `access_denied` sem código e `SuporteRecusado` com o motivo interno para: sessão de outro staff; Administrador comum usando o id; `crm-web` com sessão do `TARSYSBOT`; id inexistente e id malformado; sessão encerrada; sessão expirada (relógio); empresa desativada; licença cancelada; `suporte_sessao_id` no `backoffice-web` e no `conta-web`; e o login normal do `bot-web` sem o parâmetro continua recusando o staff (003), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/RecusasSuporteTests.cs` — spec FR-008, FR-009, FR-025, research R4, R7
+  > Evidência red: com a US1 sem o registro de recusa, `dotnet test ... -- --filter-class "*RecusasSuporteTests"` → 9/10 falhando (`Expected ... count(*) ... SuporteRecusado ... to be 1L`); o login normal do Bot já recusava o staff (passou). Verde: 10/10.
+- [X] T019 [US4] Registro `SuporteRecusado` com motivo interno no caminho de recusa do `EmitirToken`/`OidcController`, descrição externa genérica (T018 verde) — research R7
 
 ---
 
