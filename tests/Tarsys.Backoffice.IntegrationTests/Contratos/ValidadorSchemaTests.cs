@@ -16,6 +16,7 @@ public sealed class ValidadorSchemaTests
         { "eventos/TenantProvisionado.v2.schema.json", "eventos/exemplos/TenantProvisionado.v2.json" },
         { "eventos/ConfiguracaoTenantAlterada.v1.schema.json", "eventos/exemplos/ConfiguracaoTenantAlterada.v1.json" },
         { "eventos/AcessoRevogado.v1.schema.json", "eventos/exemplos/AcessoRevogado.v1.json" },
+        { "eventos/AcessoRevogado.v1.schema.json", "eventos/exemplos/AcessoRevogado.suporte-encerrado.json" },
     };
 
     [Theory]

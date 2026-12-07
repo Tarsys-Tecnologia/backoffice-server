@@ -1,0 +1,11 @@
+{
+  "eventId": "0193b2d0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "eventType": "AcessoRevogado",
+  "version": 1,
+  "occurredAt": "2026-12-07T14:42:07.913Z",
+  "tenantId": "5b0e1f8a-3c2d-4e5f-8a9b-1c2d3e4f5a6b",
+  "correlationId": "req-7a1b",
+  "acessoId": "0193a111-2222-7333-8444-555566667777",
+  "revogadoEm": "2026-12-07T14:42:07Z",
+  "motivo": "SuporteEncerrado"
+}

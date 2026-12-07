@@ -38,6 +38,16 @@ public sealed class StaffSuporteController(IDispatcher dispatcher) : ControllerB
             : this.ToHttp(resultado);
     }
 
+    /// <summary>Registro das sessões (FR-017); a chave provisória também consulta, como o resto da API do staff.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] Guid? empresaId, [FromQuery] Guid? staffId, [FromQuery] string? produto,
+        [FromQuery] string? situacao, CancellationToken ct, [FromQuery] int pagina = 1, [FromQuery] int tamanhoPagina = 50) =>
+        this.ToHttp(await dispatcher.Query(new ListarSessoesSuporteQuery(empresaId, staffId, produto, situacao, pagina, tamanhoPagina), ct));
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Obter(Guid id, CancellationToken ct) =>
+        this.ToHttp(await dispatcher.Query(new ObterSessaoSuporteQuery(id), ct));
+
     [HttpPost("{id:guid}/encerrar")]
     public async Task<IActionResult> Encerrar(Guid id, CancellationToken ct) =>
         Staff is { } staff ? this.ToNoContent(await dispatcher.Send(new EncerrarSessaoSuporteCommand(staff, id), ct)) : SemStaff();

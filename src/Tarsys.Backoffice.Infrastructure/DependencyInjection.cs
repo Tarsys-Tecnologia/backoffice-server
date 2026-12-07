@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Produtos.IProdutosDaEmpresa, ProdutosDaEmpresa>();
         services.AddScoped<IAuditoria, Persistence.Comum.Auditoria>();
         services.AddScoped<Tarsys.Backoffice.Application.Identidade.Features.Acessos.IConsultasAcessos, ConsultasAcessos>();
+        services.AddScoped<Tarsys.Backoffice.Application.Identidade.Features.Suporte.IConsultasSuporte, ConsultasSuporte>();
 
         services.AddScoped<EnvioEmailSmtp>();
         services.AddScoped<IEnvioEmail>(sp => sp.GetRequiredService<EnvioEmailSmtp>());
