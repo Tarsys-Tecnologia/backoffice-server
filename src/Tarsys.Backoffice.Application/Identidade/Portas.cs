@@ -1,3 +1,4 @@
+using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
@@ -102,6 +103,20 @@ public sealed record DadosAcessoRevogado(Guid AcessoId, string RevogadoEm, strin
 /// <summary>Regras do evento <c>AcessoRevogado</c> (visão §7.5 e §9.2; spec 004, research R6 e R7).</summary>
 public static class RevogacaoProdutos
 {
+    /// <summary>Motivo do <c>AcessoRevogado</c> quando uma sessão de suporte acaba antes do prazo (spec 006, FR-014).</summary>
+    public const string MotivoSuporteEncerrado = "SuporteEncerrado";
+
+    /// <summary>
+    /// <c>AcessoRevogado</c> do encerramento de uma sessão de suporte: empresa cliente, só o produto da sessão, <c>acessoId</c> do
+    /// staff (spec 006, research R6).
+    /// </summary>
+    public static EventoIntegracao SuporteEncerrado(SessaoSuporte sessao, DateTimeOffset agora)
+    {
+        ArgumentNullException.ThrowIfNull(sessao);
+        return new EventoIntegracao(Contratos.EventosProdutos.AcessoRevogado, Contratos.EventosProdutos.VersaoAcessoRevogado, sessao.EmpresaId,
+            sessao.Produto, new DadosAcessoRevogado(sessao.StaffAcessoId, RevogadoEm(agora), MotivoSuporteEncerrado));
+    }
+
     public static string MotivoDoEvento(MotivoRevogacao motivo) => motivo switch
     {
         MotivoRevogacao.AcessoDesativado => "Desativado",

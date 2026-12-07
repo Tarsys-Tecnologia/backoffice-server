@@ -156,3 +156,46 @@ public sealed class RegistrarRecusaSuporteCommandHandler(
         return Result<Unit>.Success(Unit.Value);
     }
 }
+
+/// <summary>
+/// Qualquer staff encerra uma sessão ativa antes do prazo (spec 006, FR-005, FR-014; research R6): a renovação de suporte cai
+/// pela conferência do <c>EmitirToken</c>, e o produto da sessão recebe <c>AcessoRevogado</c> com <c>SuporteEncerrado</c>.
+/// </summary>
+public sealed record EncerrarSessaoSuporteCommand(Guid StaffAcessoId, Guid SessaoId) : ICommand<Unit>;
+
+public sealed class EncerrarSessaoSuporteCommandHandler(
+    IAcessoRepositorio acessos,
+    ISessaoSuporteRepositorio suportes,
+    ISessaoRepositorio sessoes,
+    IOutbox outbox,
+    IOrigemRequest origem,
+    ICorrelacao correlacao,
+    TimeProvider relogio) : ICommandHandler<EncerrarSessaoSuporteCommand, Unit>
+{
+    public async Task<Result<Unit>> Handle(EncerrarSessaoSuporteCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var agora = relogio.GetUtcNow();
+        var staff = await RegrasSuporte.StaffAsync(acessos, command.StaffAcessoId, ct).ConfigureAwait(false);
+        if (!staff.IsSuccess)
+        {
+            return staff.Error!;
+        }
+
+        if (await suportes.ObterAsync(command.SessaoId, ct).ConfigureAwait(false) is not { } sessao)
+        {
+            return RegrasSuporte.NaoEncontrada();
+        }
+
+        var encerrada = sessao.Encerrar(command.StaffAcessoId, staff.Value.Nome, MotivoEncerramentoSuporte.Manual, agora);
+        if (!encerrada.IsSuccess)
+        {
+            return encerrada.Error!;
+        }
+
+        outbox.Gravar(RevogacaoProdutos.SuporteEncerrado(sessao, agora));
+        sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SuporteEncerrado, nameof(MotivoEncerramentoSuporte.Manual),
+            sessao.EmpresaId, command.StaffAcessoId, origem.Ip, origem.Navegador, correlacao.Id, agora, sessao.Id));
+        return Result<Unit>.Success(Unit.Value);
+    }
+}

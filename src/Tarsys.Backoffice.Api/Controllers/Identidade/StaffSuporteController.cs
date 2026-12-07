@@ -37,6 +37,10 @@ public sealed class StaffSuporteController(IDispatcher dispatcher) : ControllerB
             ? Created($"/api/v1/suporte/sessoes/{resultado.Value.Id}", resultado.Value)
             : this.ToHttp(resultado);
     }
+
+    [HttpPost("{id:guid}/encerrar")]
+    public async Task<IActionResult> Encerrar(Guid id, CancellationToken ct) =>
+        Staff is { } staff ? this.ToNoContent(await dispatcher.Send(new EncerrarSessaoSuporteCommand(staff, id), ct)) : SemStaff();
 }
 
 public sealed record AbrirSessaoSuporteRequest(Guid? EmpresaId, string? Produto, string? Motivo);

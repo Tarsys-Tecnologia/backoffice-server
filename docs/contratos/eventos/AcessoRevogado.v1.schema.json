@@ -20,6 +20,9 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
       "description": "UTC truncado para o segundo, sem fração."
     },
-    "motivo": { "enum": ["Desativado", "Alterado", "SenhaAlterada"] }
+    "motivo": {
+      "enum": ["Desativado", "Alterado", "SenhaAlterada", "SuporteEncerrado"],
+      "description": "SuporteEncerrado (aditivo, spec 006): uma sessão de suporte do staff acabou antes do prazo; vai só para o produto da sessão, com tenantId = empresa cliente e acessoId = staff. O produto que ainda não conhece o valor deve tratá-lo como qualquer revogação."
+    }
   }
 }
