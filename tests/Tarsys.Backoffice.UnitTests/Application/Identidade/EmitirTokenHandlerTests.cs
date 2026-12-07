@@ -34,7 +34,8 @@ public sealed class EmitirTokenHandlerTests
         _parametros.ObterAsync<int>(ParametrosAuth.PrivilegiadaMaximoHoras, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(12);
     }
 
-    private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio);
+    private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio,
+        Substitute.For<ISessaoSuporteRepositorio>(), Substitute.For<IOrigemRequest>(), Substitute.For<ICorrelacao>());
 
     private SessaoLogin Preparar(Cargo cargo, string[] produtos, string? statusLicenca = "Trial", bool empresaAtiva = true,
         EtapaLogin? etapa = null, string produtoLicenca = "CRM")

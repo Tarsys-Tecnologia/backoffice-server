@@ -24,6 +24,12 @@ namespace Tarsys.Backoffice.Api.Controllers.Identidade;
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class OidcController(IDispatcher dispatcher, IConfiguration configuracao) : ControllerBase
 {
+    /// <summary>Parâmetro do authorize com o id da sessão de suporte (spec 006, FR-008).</summary>
+    public const string ParametroSuporte = "suporte_sessao_id";
+
+    /// <summary>Claim interna (código e refresh token) com o id da sessão de suporte; não vai para o access token (research R5).</summary>
+    public const string ClaimSuporte = "suporte_sessao_id";
+
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
     public async Task<IActionResult> Autorizar(CancellationToken ct)
@@ -31,8 +37,20 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         var pedido = HttpContext.GetOpenIddictServerRequest()
                      ?? throw new InvalidOperationException("Pedido OIDC ausente.");
         var sessaoId = await SessaoLoginCookie.SessaoIdAsync(HttpContext);
+        // Modo suporte (spec 006, research R4): o front do produto repassa o id que o painel colocou na URL de entrada.
+        Guid? suporteId = null;
+        if ((string?)pedido.GetParameter(ParametroSuporte) is { } textoSuporte)
+        {
+            if (!Guid.TryParse(textoSuporte, out var lido))
+            {
+                return Recusar(Errors.AccessDenied, RecusaSuporte.Descricao);
+            }
+
+            suporteId = lido;
+        }
+
         var dados = sessaoId is { } id
-            ? await dispatcher.Send(new EmitirTokenCommand(id, pedido.ClientId ?? string.Empty), ct)
+            ? await dispatcher.Send(new EmitirTokenCommand(id, pedido.ClientId ?? string.Empty, suporteId, Entrada: true), ct)
             : null;
         if (dados is not { IsSuccess: true })
         {
@@ -72,7 +90,9 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         }
 
         // A cada troca de código e renovação as regras são conferidas de novo (acesso, produto, licença; ocioso e máximo na US5).
-        var dados = await dispatcher.Send(new EmitirTokenCommand(sessaoId, pedido.ClientId ?? string.Empty), ct);
+        // No modo suporte, inclusive a sessão de suporte: encerrada ou vencida não renova (research R4, R6).
+        Guid? suporteId = Guid.TryParse(autenticado.Principal!.GetClaim(ClaimSuporte), out var lido) ? lido : null;
+        var dados = await dispatcher.Send(new EmitirTokenCommand(sessaoId, pedido.ClientId ?? string.Empty, suporteId), ct);
         return dados.IsSuccess
             ? SignIn(Principal(dados.Value, autenticado.Principal!.GetScopes()), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)
             : Recusar(Errors.InvalidGrant, dados.Error!.Message);
@@ -156,6 +176,20 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         }
 
         identidade.AddClaim(Lista(Claims.AuthenticationMethodReference, dados.Amr));
+        if (dados.Suporte is { } suporte)
+        {
+            // act (RFC 8693): quem está por trás do token de suporte (research R5).
+            identidade.SetClaim(ClaimSuporte, suporte.SessaoSuporteId.ToString());
+            identidade.AddClaim(new Claim("act", JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                [Claims.Subject] = suporte.StaffAcessoId.ToString(),
+                [Claims.Name] = suporte.StaffNome,
+                ["suporte_id"] = suporte.SessaoSuporteId.ToString(),
+            }), JsonClaimValueTypes.Json));
+            // O id token também não passa do fim da sessão de suporte (FR-011).
+            identidade.SetIdentityTokenLifetime(dados.ValidadeAccessToken);
+        }
+
         identidade.SetScopes(escopos);
         identidade.SetAudiences(dados.Audiencia);
         identidade.SetAccessTokenLifetime(dados.ValidadeAccessToken);
@@ -165,7 +199,7 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         }
         identidade.SetDestinations(claim => claim.Type switch
         {
-            SessaoLoginCookie.ClaimSessao => [],
+            SessaoLoginCookie.ClaimSessao or ClaimSuporte => [],
             Claims.Subject or Claims.Name or Claims.PreferredUsername => [Destinations.AccessToken, Destinations.IdentityToken],
             _ => [Destinations.AccessToken],
         });

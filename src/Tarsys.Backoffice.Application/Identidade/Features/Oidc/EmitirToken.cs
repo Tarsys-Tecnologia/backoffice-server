@@ -2,6 +2,9 @@ using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
+using Tarsys.Backoffice.Domain.Identidade.Pessoas;
+using Tarsys.Backoffice.Domain.Identidade.Sessoes;
+using Tarsys.Backoffice.Domain.Identidade.Suporte;
 
 namespace Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 
@@ -9,8 +12,32 @@ namespace Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 /// Confere se a sessão de login pode receber token do cliente e monta as claims do contrato (spec FR-018, FR-019, FR-023;
 /// <c>docs/contratos/token.md</c>). Usado no authorize e em cada troca de código e renovação: confere o ocioso e o máximo
 /// do cargo e conta como atividade (comando, para gravar a última atividade).
+/// Com <paramref name="SuporteSessaoId"/>, é o token de suporte do staff na empresa cliente (spec 006, research R4, R5);
+/// <paramref name="Entrada"/> marca o authorize (grava <c>SuporteEntrada</c>; troca do código e renovação não gravam, R7).
 /// </summary>
-public sealed record EmitirTokenCommand(Guid SessaoId, string ClienteId) : ICommand<DadosToken>;
+public sealed record EmitirTokenCommand(Guid SessaoId, string ClienteId, Guid? SuporteSessaoId = null, bool Entrada = false) : ICommand<DadosToken>;
+
+/// <summary>Quem está por trás do token de suporte (claim <c>act</c>, research R5).</summary>
+public sealed record DadosSuporte(Guid SessaoSuporteId, Guid StaffAcessoId, string StaffNome);
+
+/// <summary>
+/// Recusa do caminho de suporte: <c>PROIBIDO</c> com a descrição genérica para fora e o motivo interno em
+/// <see cref="Error.Campos"/> (só para o registro de autenticação, research R7).
+/// </summary>
+public static class RecusaSuporte
+{
+    public const string Descricao = "Sessão de suporte inválida.";
+    private const string _campo = "motivo";
+
+    public static Error Erro(string motivo) => new(Error.Codigos.Proibido, Descricao) { Campos = new Dictionary<string, string[]> { [_campo] = [motivo] } };
+
+    /// <summary>O motivo interno, ou nulo se o erro não é uma recusa de suporte.</summary>
+    public static string? Motivo(Error erro)
+    {
+        ArgumentNullException.ThrowIfNull(erro);
+        return erro.Code == Error.Codigos.Proibido && erro.Message == Descricao && erro.Campos.TryGetValue(_campo, out var motivos) ? motivos.FirstOrDefault() : null;
+    }
+}
 
 /// <summary><see cref="Unidades"/> nulo = todas (<c>"*"</c>).</summary>
 public sealed record DadosToken(
@@ -25,7 +52,8 @@ public sealed record DadosToken(
     string Audiencia,
     Guid SessaoId,
     TimeSpan ValidadeAccessToken,
-    TimeSpan ValidadeRefreshToken = default);
+    TimeSpan ValidadeRefreshToken = default,
+    DadosSuporte? Suporte = null);
 
 /// <summary>Chaves dos parâmetros <c>auth.*</c> (visão §7.5, seed da 001).</summary>
 public static class ParametrosAuth
@@ -71,7 +99,10 @@ public sealed class EmitirTokenHandler(
     IAcessoRepositorio acessos,
     IGestaoConsulta gestao,
     IParametros parametros,
-    TimeProvider relogio) : ICommandHandler<EmitirTokenCommand, DadosToken>
+    TimeProvider relogio,
+    ISessaoSuporteRepositorio suportes,
+    IOrigemRequest origem,
+    ICorrelacao correlacao) : ICommandHandler<EmitirTokenCommand, DadosToken>
 {
     public async Task<Result<DadosToken>> Handle(EmitirTokenCommand query, CancellationToken ct)
     {
@@ -99,6 +130,11 @@ public sealed class EmitirTokenHandler(
         if (empresa is not { Ativa: true })
         {
             return SemSessao();
+        }
+
+        if (query.SuporteSessaoId is { } suporteId)
+        {
+            return await SuporteAsync(query, suporteId, sessao, acesso, pessoa, ocioso, maximo, agora, ct).ConfigureAwait(false);
         }
 
         if (ClientesOidc.Regra(query.ClienteId) is not var (audiencia, produto, cargoPermitido) || !cargoPermitido(acesso.Cargo))
@@ -133,6 +169,72 @@ public sealed class EmitirTokenHandler(
         var refresh = new[] { ocioso, sessao.IniciadaEm + maximo - agora }.Min();
         return Result<DadosToken>.Success(new DadosToken(acesso.Id, pessoa.Id, acesso.EmpresaId, pessoa.Nome, acesso.Usuario,
             acesso.Cargo.ToString(), unidades, sessao.Amr.Split(' '), audiencia, sessao.Id, TimeSpan.FromMinutes(minutos), refresh));
+    }
+
+    /// <summary>
+    /// Token de suporte (research R4, R5): o staff entra como Administrador da empresa cliente, com todas as unidades. Não se
+    /// conferem os produtos do acesso do staff nem o <c>MaxUsuarios</c> do cliente (FR-013).
+    /// </summary>
+    private async Task<Result<DadosToken>> SuporteAsync(EmitirTokenCommand query, Guid suporteId, SessaoLogin sessao,
+        Acesso acesso, Pessoa pessoa, TimeSpan ocioso, TimeSpan maximo, DateTimeOffset agora, CancellationToken ct)
+    {
+        if (query.ClienteId is not (ClientesOidc.Crm or ClientesOidc.Bot) || ClientesOidc.Regra(query.ClienteId) is not var (audiencia, produto, _))
+        {
+            return RecusaSuporte.Erro("ClienteSemSuporte");
+        }
+
+        if (acesso.Cargo != Cargo.StaffTarsys)
+        {
+            return RecusaSuporte.Erro("NaoEStaff");
+        }
+
+        var suporte = await suportes.ObterAsync(suporteId, ct).ConfigureAwait(false);
+        if (suporte is null)
+        {
+            return RecusaSuporte.Erro("SessaoInexistente");
+        }
+
+        if (suporte.StaffAcessoId != acesso.Id)
+        {
+            return RecusaSuporte.Erro("OutroStaff");
+        }
+
+        var restante = suporte.FimPrevisto - agora;
+        if (suporte.Situacao(agora) != SituacaoSessaoSuporte.Ativa || restante < TimeSpan.FromSeconds(1))
+        {
+            return RecusaSuporte.Erro("SessaoInativa");
+        }
+
+        if (!string.Equals(suporte.Produto, produto, StringComparison.Ordinal))
+        {
+            return RecusaSuporte.Erro("ProdutoDiferente");
+        }
+
+        if (await gestao.ObterEmpresaAsync(suporte.EmpresaId, ct).ConfigureAwait(false) is not { Ativa: true })
+        {
+            return RecusaSuporte.Erro("EmpresaInativa");
+        }
+
+        // Suspensa ou vencida entra (o produto aplica somente leitura); só cancelada ou inexistente recusa (Q6).
+        if (await gestao.LicencaNaoCanceladaAsync(suporte.EmpresaId, suporte.Produto, ct).ConfigureAwait(false) is null)
+        {
+            return RecusaSuporte.Erro("SemLicenca");
+        }
+
+        var minutos = await parametros.ObterAsync<int>(ParametrosAuth.TokenAcessoMinutos, suporte.EmpresaId, ct).ConfigureAwait(false);
+        sessao.RegistrarAtividade(agora);
+        if (query.Entrada)
+        {
+            sessoes.Registrar(RegistroAutenticacao.Registrar(EventoAutenticacao.SuporteEntrada, query.ClienteId, suporte.EmpresaId, acesso.Id,
+                origem.Ip, origem.Navegador, correlacao.Id, agora, suporte.Id));
+        }
+
+        // Nenhum token passa do fim previsto da sessão de suporte (FR-011).
+        var accessToken = new[] { TimeSpan.FromMinutes(minutos), restante }.Min();
+        var refresh = new[] { ocioso, sessao.IniciadaEm + maximo - agora, restante }.Min();
+        return Result<DadosToken>.Success(new DadosToken(acesso.Id, pessoa.Id, suporte.EmpresaId, pessoa.Nome, acesso.Usuario,
+            nameof(Cargo.Administrador), null, sessao.Amr.Split(' '), audiencia, sessao.Id, accessToken, refresh,
+            new DadosSuporte(suporte.Id, acesso.Id, pessoa.Nome)));
     }
 
     private static Error SemSessao() => new(Error.Codigos.NaoAutorizado, "Sessão de login inexistente, incompleta ou encerrada.");
