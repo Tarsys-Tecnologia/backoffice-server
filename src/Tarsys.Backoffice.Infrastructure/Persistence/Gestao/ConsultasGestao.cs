@@ -83,7 +83,15 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
                 orderby l.Produto, l.CriadaEm descending
                 select new
                 {
-                    l.Id, l.Produto, l.Plano, l.Status, l.ValidaDe, l.ValidaAte, l.Versao, l.PlanoId, l.LimitesSobrescritos,
+                    l.Id,
+                    l.Produto,
+                    l.Plano,
+                    l.Status,
+                    l.ValidaDe,
+                    l.ValidaAte,
+                    l.Versao,
+                    l.PlanoId,
+                    l.LimitesSobrescritos,
                     PlanoNome = p == null ? null : p.Nome,
                     LimitesDoPlano = p == null ? null : p.Limites,
                 })

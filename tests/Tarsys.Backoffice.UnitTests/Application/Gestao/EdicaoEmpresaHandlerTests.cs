@@ -28,6 +28,13 @@ public sealed class EdicaoEmpresaHandlerTests
 
     private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio);
 
+    private static IGestaoConsulta SemLimites()
+    {
+        var gestao = Substitute.For<IGestaoConsulta>();
+        gestao.LimitesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, LimitesConsulta>());
+        return gestao;
+    }
+
     private void ConfiguracaoAlteradaParaCrmEBot(Guid empresaId)
     {
         _outbox.Received(1).Gravar(Arg.Is<EventoIntegracao>(e =>
@@ -74,7 +81,7 @@ public sealed class EdicaoEmpresaHandlerTests
     {
         var empresa = Existente("Matriz");
 
-        var resultado = await new IncluirUnidadeHandler(_repositorio, Avisos, _relogio)
+        var resultado = await new IncluirUnidadeHandler(_repositorio, Avisos, SemLimites(), Substitute.For<IRegistroCasoDeUso>(), _relogio)
             .Handle(new IncluirUnidadeCommand(empresa.Id, "Filial"), CancellationToken.None);
 
         resultado.Value.Should().Be(empresa.Unidades.Single(u => u.Nome == "Filial").Id);
@@ -86,7 +93,7 @@ public sealed class EdicaoEmpresaHandlerTests
     {
         var empresa = Existente("Matriz");
 
-        var resultado = await new MudarUnidadeHandler(_repositorio, Avisos)
+        var resultado = await new MudarUnidadeHandler(_repositorio, Avisos, SemLimites(), Substitute.For<IRegistroCasoDeUso>())
             .Handle(new MudarUnidadeCommand(empresa.Id, empresa.Unidades[0].Id, AcaoUnidade.Desativar), CancellationToken.None);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.RegraNegocio);

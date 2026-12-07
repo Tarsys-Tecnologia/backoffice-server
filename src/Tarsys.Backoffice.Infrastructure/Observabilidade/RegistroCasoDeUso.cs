@@ -10,6 +10,12 @@ public sealed partial class RegistroCasoDeUso(ILogger<RegistroCasoDeUso> logger)
 
     public void Falhou(string casoDeUso, string codigo, double duracaoMs) => LogFalhou(logger, casoDeUso, codigo, duracaoMs);
 
+    public void LimiteAtingido(Guid empresaId, string limite, string alvo, int maximo, int usadas) =>
+        LogLimite(logger, empresaId, limite, alvo, maximo, usadas);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Limite {Limite} atingido: empresa {EmpresaId}, {Alvo}, máximo {Maximo}, em uso {Usadas}")]
+    private static partial void LogLimite(ILogger logger, Guid empresaId, string limite, string alvo, int maximo, int usadas);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Caso de uso {CasoDeUso} concluído em {DuracaoMs} ms")]
     private static partial void LogConcluido(ILogger logger, string casoDeUso, double duracaoMs);
 

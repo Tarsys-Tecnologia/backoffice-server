@@ -2,12 +2,32 @@ using Microsoft.EntityFrameworkCore;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
+using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
 /// <summary>Implementa <see cref="IGestaoConsulta"/> com projeção e sem rastreamento (research R11 da spec 003).</summary>
 public sealed class GestaoConsulta(GestaoDbContext contexto) : IGestaoConsulta
 {
+    public async Task<IReadOnlyDictionary<string, LimitesConsulta>> LimitesAsync(Guid empresaId, CancellationToken ct)
+    {
+        var licencas = await contexto.Set<Licenca>().AsNoTracking()
+            .Where(l => l.EmpresaId == empresaId && l.Status != StatusLicenca.Cancelada)
+            .Select(l => new { l.Produto, l.PlanoId, l.LimitesSobrescritos })
+            .ToListAsync(ct).ConfigureAwait(false);
+        var efetivo = new EfetivoDaEmpresa(contexto);
+        var porProduto = new Dictionary<string, LimitesConsulta>(StringComparer.Ordinal);
+        foreach (var licenca in licencas)
+        {
+            var limites = await efetivo.LimitesAsync(licenca.PlanoId, licenca.LimitesSobrescritos, ct).ConfigureAwait(false);
+            porProduto[licenca.Produto] = new LimitesConsulta(
+                limites.TryGetValue(CatalogoLimites.MaxUsuarios, out var usuarios) ? usuarios : null,
+                limites.TryGetValue(CatalogoLimites.MaxUnidades, out var unidades) ? unidades : null);
+        }
+
+        return porProduto;
+    }
+
     public Task<EmpresaConsulta?> ObterEmpresaPorCodigoAsync(string codigo, CancellationToken ct)
     {
         var normalizado = (codigo ?? string.Empty).Trim().ToUpperInvariant();

@@ -6,7 +6,7 @@ namespace Tarsys.Backoffice.Application.Identidade.Features.Acessos;
 
 public sealed record UnidadeDoAtorDto(Guid Id, string Nome, bool Ativa);
 
-/// <summary><see cref="VagasTotal"/> nulo até o catálogo de planos (spec 005, FR-017; feature 007).</summary>
+/// <summary><see cref="VagasTotal"/> = <c>MaxUsuarios</c> efetivo da licença (spec 007, FR-024); nulo = sem limite.</summary>
 public sealed record ProdutoDoAtorDto(string Produto, int VagasUsadas, int? VagasTotal);
 
 public sealed record EmpresaDoAtorDto(string Codigo, string Nome, IReadOnlyList<UnidadeDoAtorDto> Unidades, IReadOnlyList<ProdutoDoAtorDto> Produtos);
@@ -35,8 +35,9 @@ public sealed class ObterEmpresaDoAtorHandler(IGestaoConsulta gestao, IConsultas
         var visiveis = ator.Value is AtorAcessos.Gerente gerente ? unidades.Where(u => gerente.Unidades.Contains(u.Id)) : unidades;
         var licencas = await gestao.LicencasNaoCanceladasAsync(query.EmpresaId, ct).ConfigureAwait(false);
         var usadas = await consultas.ContarPorProdutoAsync(query.EmpresaId, ct).ConfigureAwait(false);
+        var limites = await gestao.LimitesAsync(query.EmpresaId, ct).ConfigureAwait(false);
         return Result<EmpresaDoAtorDto>.Success(new EmpresaDoAtorDto(empresa.Codigo, empresa.Nome,
             visiveis.Select(u => new UnidadeDoAtorDto(u.Id, u.Nome, u.Ativa)).ToList(),
-            licencas.Select(l => new ProdutoDoAtorDto(l.Produto, usadas.GetValueOrDefault(l.Produto), VagasTotal: null)).ToList()));
+            licencas.Select(l => new ProdutoDoAtorDto(l.Produto, usadas.GetValueOrDefault(l.Produto), limites.GetValueOrDefault(l.Produto)?.MaxUsuarios)).ToList()));
     }
 }

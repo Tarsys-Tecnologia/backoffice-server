@@ -25,7 +25,16 @@ public interface IGestaoConsulta
     Task<IReadOnlyList<LicencaConsulta>> LicencasNaoCanceladasAsync(Guid empresaId, CancellationToken ct);
 
     Task<LicencaConsulta?> LicencaNaoCanceladaAsync(Guid empresaId, string produto, CancellationToken ct);
+
+    /// <summary>
+    /// Limites efetivos (sobrescrita, senão o plano) das licenças não canceladas, por produto (spec 007, R8). Produto sem
+    /// licença não aparece; limite nulo = sem limite.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, LimitesConsulta>> LimitesAsync(Guid empresaId, CancellationToken ct);
 }
+
+/// <summary>Limites aplicados pelo Backoffice (spec 007, FR-019, FR-020); nulo = sem limite.</summary>
+public sealed record LimitesConsulta(int? MaxUsuarios, int? MaxUnidades);
 
 public sealed record EmpresaConsulta(Guid Id, string Codigo, string Nome, bool Ativa);
 

@@ -64,6 +64,9 @@ public interface IRegistroCasoDeUso
     void Concluido(string casoDeUso, double duracaoMs);
 
     void Falhou(string casoDeUso, string codigo, double duracaoMs);
+
+    /// <summary>Liberação recusada por limite da licença (spec 007, Art. X): empresa, limite, alvo, máximo e uso. Sem dado pessoal.</summary>
+    void LimiteAtingido(Guid empresaId, string limite, string alvo, int maximo, int usadas);
 }
 
 /// <summary>Identificador de correlação do request ou job atual (FR-004).</summary>

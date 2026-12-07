@@ -6,7 +6,8 @@ namespace Tarsys.Backoffice.Api.Http;
 
 /// <summary>
 /// Monta ProblemDetails no formato de <c>docs/front/00-referencia-comum.md</c> §5:
-/// <c>type</c>, <c>title</c>, <c>status</c>, <c>instance</c>, <c>code</c>, <c>correlationId</c> e <c>errors</c> (só em VALIDACAO).
+/// <c>type</c>, <c>title</c>, <c>status</c>, <c>instance</c>, <c>code</c>, <c>correlationId</c> e <c>errors</c> (em VALIDACAO e em
+/// todo erro com campos, como o <c>LIMITE_LICENCA_ATINGIDO</c> da spec 007).
 /// </summary>
 public static class Problemas
 {
@@ -26,6 +27,7 @@ public static class Problemas
         [Error.Codigos.UsuarioDuplicado] = (StatusCodes.Status409Conflict, "Usuário já existe"),
         [Error.Codigos.CargoNaoPermitido] = (StatusCodes.Status403Forbidden, "Cargo não permitido"),
         [Error.Codigos.ParametroForaDaFaixa] = (StatusCodes.Status422UnprocessableEntity, "Parâmetro fora da faixa"),
+        [Error.Codigos.LimiteLicencaAtingido] = (StatusCodes.Status422UnprocessableEntity, "Limite da licença atingido"),
         [Error.Codigos.ErroInterno] = (StatusCodes.Status500InternalServerError, "Erro interno"),
     };
 
@@ -50,7 +52,7 @@ public static class Problemas
         };
         problema.Extensions["code"] = erro.Code;
         problema.Extensions["correlationId"] = context.Items[CorrelacaoMiddleware.ChaveItem] as string ?? context.TraceIdentifier;
-        if (erro.Code == Error.Codigos.Validacao)
+        if (erro.Code == Error.Codigos.Validacao || erro.Campos.Count > 0)
         {
             problema.Extensions["errors"] = erro.Campos;
         }

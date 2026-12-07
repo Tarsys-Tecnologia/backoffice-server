@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<Gestao.Produtos.AvisosProdutos>();
         services.AddScoped<Identidade.IConvites, Identidade.Convites>();
         services.AddScoped<Identidade.Features.Acessos.ResolvedorAtor>();
+        services.AddScoped<Identidade.Features.Acessos.VagasDeUsuario>();
 
         services.AddScoped(typeof(IComportamento<,>), typeof(LogComportamento<,>));
         services.AddScoped(typeof(IComportamento<,>), typeof(ValidacaoComportamento<,>));

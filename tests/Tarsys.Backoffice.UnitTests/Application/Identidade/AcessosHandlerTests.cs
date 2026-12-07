@@ -27,6 +27,7 @@ public sealed class AcessosHandlerTests
     private readonly IGeradorSegredo _gerador = Substitute.For<IGeradorSegredo>();
     private readonly IHashSenha _hash = Substitute.For<IHashSenha>();
     private readonly IParametros _parametros = Substitute.For<IParametros>();
+    private readonly IConsultasAcessos _consultas = Substitute.For<IConsultasAcessos>();
     private readonly FakeTimeProvider _relogio = new(_agora);
 
     public AcessosHandlerTests()
@@ -39,11 +40,16 @@ public sealed class AcessosHandlerTests
         _gerador.SenhaProvisoria().Returns("k7mq3vxa9ret");
         _hash.Gerar(Arg.Any<string>()).Returns(c => $"hash:{c.Arg<string>()}");
         _parametros.ObterAsync<int>("auth.senhaProvisoria.validadeHoras", Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(72);
+        _gestao.LimitesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, LimitesConsulta>());
+        _consultas.ContarPorProdutoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<string, int>());
     }
 
     private ResolvedorAtor Resolvedor => new(_acessos, _gestao);
 
-    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, Resolvedor, _relogio);
+    private VagasDeUsuario Vagas => new(Substitute.For<ITravaLimites>(), _gestao, _consultas, Substitute.For<IRegistroCasoDeUso>());
+
+    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, Resolvedor, Vagas, _relogio);
 
     private static CriarAcessoCommand Comando(string cargo = "Colaborador", string? email = null, Guid[]? unidades = null,
         string[]? produtos = null, Guid? empresa = null) =>
@@ -138,9 +144,9 @@ public sealed class AcessosHandlerTests
         return (acesso, pessoa);
     }
 
-    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, Resolvedor, _relogio);
+    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, Resolvedor, Vagas, _relogio);
 
-    private MudarSituacaoAcessoHandler Mudar => new(_acessos, _revogacao, Resolvedor, _relogio);
+    private MudarSituacaoAcessoHandler Mudar => new(_acessos, _revogacao, Resolvedor, Vagas, _relogio);
 
     [Fact]
     public async Task Editar_MudaCargoEUnidades_RevogaAsSessoesEConfereAVersao()

@@ -211,6 +211,7 @@ public sealed class CriarAcessoHandler(
     IGestaoConsulta gestao,
     IConvites convites,
     ResolvedorAtor resolvedor,
+    VagasDeUsuario vagas,
     TimeProvider relogio) : ICommandHandler<CriarAcessoCommand, AcessoCriado>
 {
     public async Task<Result<AcessoCriado>> Handle(CriarAcessoCommand command, CancellationToken ct)
@@ -239,6 +240,11 @@ public sealed class CriarAcessoHandler(
         }
 
         var produtos = await RegrasAcesso.ValidarAsync(gestao, command.EmpresaId, cargo, command.Unidades, command.Produtos, ct).ConfigureAwait(false);
+        if (produtos.IsSuccess && await vagas.ConferirAsync(command.EmpresaId, produtos.Value, ct).ConfigureAwait(false) is { } semVaga)
+        {
+            return semVaga;
+        }
+
         return produtos.IsSuccess
             ? await RegrasAcesso.CriarAsync(acessos, convites, command.EmpresaId, command.Nome, command.Usuario, command.Email, cargo,
                 command.Unidades, produtos.Value, command.DoisFatores, relogio.GetUtcNow(), ct).ConfigureAwait(false)
@@ -251,6 +257,7 @@ public sealed class EditarAcessoHandler(
     IGestaoConsulta gestao,
     IRevogacaoSessoes revogacao,
     ResolvedorAtor resolvedor,
+    VagasDeUsuario vagas,
     TimeProvider relogio) : ICommandHandler<EditarAcessoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarAcessoCommand command, CancellationToken ct)
@@ -287,6 +294,15 @@ public sealed class EditarAcessoHandler(
         }
 
         var produtosAntes = acesso.Produtos;
+
+        // Só o produto acrescentado pede vaga (spec 007, FR-019); acesso desativado não ocupa vaga.
+        var acrescentados = produtos.Value.Except(produtosAntes, StringComparer.Ordinal).ToList();
+        if (acesso.Situacao != SituacaoAcesso.Desativado
+            && await vagas.ConferirAsync(acesso.EmpresaId, acrescentados, ct).ConfigureAwait(false) is { } semVaga)
+        {
+            return semVaga;
+        }
+
         acessos.DefinirVersaoEsperada(acesso, uint.Parse(command.Versao, NumberStyles.None, CultureInfo.InvariantCulture));
         var dados = command.Pessoa ?? new DadosPessoaAcesso(pessoa.Nome, pessoa.Email, pessoa.DoisFatoresLigado);
         if (pessoa.Editar(dados.Nome, dados.Email, dados.DoisFatores) is { } erroPessoa)
@@ -324,8 +340,12 @@ public sealed class EditarAcessoHandler(
     }
 }
 
-public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevogacaoSessoes revogacao, ResolvedorAtor resolvedor, TimeProvider relogio)
-    : ICommandHandler<MudarSituacaoAcessoCommand, Unit>
+public sealed class MudarSituacaoAcessoHandler(
+    IAcessoRepositorio acessos,
+    IRevogacaoSessoes revogacao,
+    ResolvedorAtor resolvedor,
+    VagasDeUsuario vagas,
+    TimeProvider relogio) : ICommandHandler<MudarSituacaoAcessoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(MudarSituacaoAcessoCommand command, CancellationToken ct)
     {
@@ -340,6 +360,13 @@ public sealed class MudarSituacaoAcessoHandler(IAcessoRepositorio acessos, IRevo
         var agora = relogio.GetUtcNow();
         if (command.Acao == "reativar")
         {
+            // Reativar devolve as vagas dos produtos do acesso (spec 007, FR-019).
+            if (acesso.Situacao == SituacaoAcesso.Desativado
+                && await vagas.ConferirAsync(acesso.EmpresaId, acesso.Produtos, ct).ConfigureAwait(false) is { } semVaga)
+            {
+                return semVaga;
+            }
+
             return acesso.Reativar(pessoa.TemSenha, agora);
         }
 
