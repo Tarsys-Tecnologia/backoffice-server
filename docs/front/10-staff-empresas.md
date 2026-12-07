@@ -289,7 +289,7 @@ Resposta **200**:
 | `status` | `Ativa` \| `Desativada` | |
 | `criadaEm` | date-time | |
 | `unidades[]` | `{ id, nome, ativa }` | Na ordem em que foram criadas |
-| `licencas[]` | `{ id, produto, plano, status, validaDe, validaAte, versao }` | Inclui as canceladas (histórico); por produto, a mais nova primeiro |
+| `licencas[]` | `{ id, produto, plano, planoId, planoNome, limites, limitesEfetivos, status, validaDe, validaAte, versao }` | Inclui as canceladas (histórico); por produto, a mais nova primeiro. `plano` = código do catálogo; limites no [12](12-staff-licencas.md) **[007]** |
 | `versao` | string | Concorrência da empresa (mandar no `PUT /api/v1/empresas/{id}`) |
 
 ```json
@@ -299,7 +299,8 @@ Resposta **200**:
   "contato": { "nome": "Maria", "email": "maria@exemplo.com.br", "telefone": "+5563999990000" },
   "fusoHorario": "America/Araguaina", "segmento": null, "status": "Ativa", "criadaEm": "2026-12-01T13:24:03Z",
   "unidades": [ { "id": "0193a1b2-...", "nome": "Loja Centro", "ativa": true } ],
-  "licencas": [ { "id": "0193a1c4-...", "produto": "CRM", "plano": "Piloto", "status": "Trial",
+  "licencas": [ { "id": "0193a1c4-...", "produto": "CRM", "plano": "PILOTO", "planoId": "0193c0a1-...", "planoNome": "Piloto",
+                  "limites": {}, "limitesEfetivos": { "MaxUsuarios": 10 }, "status": "Trial",
                   "validaDe": "2026-12-01T03:00:00Z", "validaAte": null, "versao": "1234" } ],
   "versao": "1233"
 }
@@ -315,6 +316,14 @@ Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel
 
 - Produtos: `BACKOFFICE` (não licenciável), `CRM` e `TARSYSBOT`.
 - Empresa `TARSYS` (Tarsys Tecnologia) com a unidade "Matriz": é a empresa do staff. Não aparece como cliente para venda de licença.
+
+## Atalhos no detalhe da empresa **[Definido na 007]**
+
+| Atalho | Abre | Chamada |
+|---|---|---|
+| **Módulos** (por produto licenciado) | Módulos efetivos com a origem e as exceções ([16](16-staff-planos-e-modulos.md)) | `GET /api/v1/empresas/{id}/modulos?produto=` |
+| **Parâmetros** (por produto, mais `BACKOFFICE` para os `auth.*`) | Valor resolvido e origem; definir ou remover o valor da empresa ([17](17-staff-parametros.md)) | `GET /api/v1/empresas/{id}/parametros?produto=` |
+| **Plano** (na linha da licença) | Detalhe do plano ([16](16-staff-planos-e-modulos.md)) | `GET /api/v1/planos/{planoId}` |
 
 ## Situação
 

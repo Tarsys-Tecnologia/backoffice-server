@@ -108,7 +108,7 @@ Toda resposta de erro da API (`/api/v1/*`) é `application/problem+json` (RFC 94
 | `instance` | string | sim | Caminho chamado |
 | `code` | string | sim | **Estável.** É o que a tela trata |
 | `correlationId` | string | sim | Mostrar ao usuário em erro 500 |
-| `errors` | objeto `campo → string[]` | só em `VALIDACAO` | Mensagens por campo, com o nome do campo do corpo (camelCase) |
+| `errors` | objeto `campo → string[]` | em `VALIDACAO` e em `LIMITE_LICENCA_ATINGIDO` | Mensagens por campo, com o nome do campo do corpo (camelCase). No limite da licença: `produtos` (os produtos sem vaga) ou `unidades` **[Definido na 007]** |
 
 ```json
 {
@@ -122,6 +122,21 @@ Toda resposta de erro da API (`/api/v1/*`) é `application/problem+json` (RFC 94
 }
 ```
 
+Limite da licença (spec 007): o mesmo formato, com `errors` dizendo o que não coube.
+
+```json
+{
+  "type": "https://tarsys.com.br/erros/LIMITE_LICENCA_ATINGIDO",
+  "title": "Limite da licença atingido",
+  "status": 422,
+  "detail": "A licença não tem vaga de usuário para TARSYSBOT. Libere uma vaga ou peça um limite maior.",
+  "instance": "/api/v1/acessos",
+  "code": "LIMITE_LICENCA_ATINGIDO",
+  "correlationId": "req-81c2",
+  "errors": { "produtos": ["TARSYSBOT"] }
+}
+```
+
 Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md). O header `X-Correlation-Id` volta em **toda** resposta com o mesmo valor de `correlationId`; o front pode mandar o seu (até 64 caracteres `[A-Za-z0-9._-]`), senão o Backoffice gera. **[Definido na 001]**
 
 **Comportamento comum de tela** (vale para todos os fluxos, a menos que o fluxo diga outra coisa):
@@ -131,6 +146,7 @@ Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md). O header
 | `VALIDACAO` | 400 | Mensagem embaixo de cada campo de `errors`; foco no primeiro |
 | `NAO_AUTORIZADO` | 401 | Sessão ou token acabou: reiniciar o login (fluxo 01) |
 | `PROIBIDO` | 403 | "Você não tem permissão para isso." |
+| `LIMITE_LICENCA_ATINGIDO` | 422 | A licença não tem vaga (usuários ou unidades). Mostre o `detail` e marque o campo de `errors` (`produtos` ou `unidades`). Não tente de novo: só passa depois de liberar uma vaga ou de a Tarsys subir o limite **[Definido na 007]** |
 | `MUITAS_TENTATIVAS` | 429 | Ver seção 6 |
 | `ERRO_INTERNO` | 500 | "Algo deu errado. Informe este código ao suporte: <correlationId>." Botão **Tentar de novo** |
 | erro de rede / timeout | — | "Sem conexão com o servidor. Verifique a internet." Botão **Tentar de novo** |

@@ -116,6 +116,14 @@ Nunca aponte um destino de homologação para um receptor público (ex.: `webhoo
 
 **Banco (006):** a migração `AdicionarSessaoSuporte` no schema `identidade` só acrescenta a tabela `SessaoSuporte`, a coluna `SessaoSuporteId` (nula) em `RegistroAutenticacao` e três índices; o `Down` desfaz tudo (testado subindo e descendo). Aplicada ao subir, como as anteriores.
 
+**Banco (007):** a migração `AdicionarPlanos` no schema `gestao` cria `Plano`, `PlanoModulo` e `ModuloEmpresa` e acrescenta `PlanoId` (nula) e `LimitesSobrescritos` (default `{}`) em `Licenca`; nada é apagado e o `Down` desfaz. No fim do `Up`, um SQL de dados cria **um plano legado por produto e texto distinto** de plano das licenças que já existem (código derivado do texto, ex.: "Plano Básico 2" → `PLANO_BASICO_2`; todos os módulos do produto; sem limites) e liga cada licença a ele. Para o produto nada muda, só `licenca.plano` passa do texto ao código.
+
+Depois do deploy, confira pelo Scalar com a chave do staff:
+1. `GET /api/v1/planos?produto=CRM` e `?produto=TARSYSBOT`: um plano por texto antigo, `Ativo`, com todos os módulos e `limites: {}`.
+2. `GET /api/v1/empresas/{id}` da empresa do piloto: cada licença com `planoId` preenchido e `limitesEfetivos: {}`.
+3. Renomeie os planos legados (`PUT /api/v1/planos/{id}`, com a `versao`) se o nome não servir; o código não muda.
+4. Só então ponha limites no plano (ou na licença): o produto recebe `ConfiguracaoTenantAlterada` e os acessos acima do limite ficam, mas não entram novos ([09](../front/09-minha-empresa-gestao-de-acessos.md)).
+
 **Empresa do piloto cadastrada antes da 004:** ela não recebeu `TenantProvisionado`. Depois de configurar o destino, o staff chama `POST /api/v1/empresas/{id}/produtos/CRM/provisionar` (202). Evento que foi a `Falhou` (ex.: receptor fora do ar por mais de 7 h, ou 4xx): `GET /api/v1/outbox/falhas` e `POST /api/v1/outbox/{id}/reenviar` ([fluxo 14](../front/14-staff-entregas-com-falha.md)).
 
 ### 4. Conferir

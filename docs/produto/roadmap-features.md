@@ -12,7 +12,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 004 | `contrato-com-produtos` | Dezembro | 002, 003 | §7.5 (revogação), §9.1, §9.2 |
 | 005 | `gestao-de-acessos-minha-empresa` | Antes do piloto (janeiro) | 003 | §7.2, §7.8 (Minha empresa), §8.4 |
 | 006 | `modo-suporte-staff` | Antes do piloto (janeiro) | 003, 004 | §7.6 |
-| 007 | `planos-modulos-parametros` | Depois | 002 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2 |
+| 007 | `planos-modulos-parametros` | Feita (dezembro) | 002, 004, 005 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2, §8.4 |
 | 008 | `cobranca-e-gateway` | Depois | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
@@ -89,6 +89,15 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Entra:** sessão de suporte com motivo e prazo, parâmetro `suporte_sessao_id` no authorize, token com `act`, registro das sessões (§7.6).
 
 **Pronto quando:** o staff abre uma sessão de suporte no Bot do piloto, recebe um token com `tenant_id` do cliente e `act` com a identidade dele, e a sessão expira no prazo.
+
+## 007 — Planos, módulos e parâmetros
+
+**Entrou:** catálogo de planos por produto (módulos, limites fixos, valores de parâmetro), licença com plano do catálogo e sobrescrita de limites, `MaxUsuarios` e `MaxUnidades` aplicados com trava, exceções de módulo por empresa, definições e valores de parâmetro pelo staff, configuração e `TenantProvisionado` com módulos e limites efetivos; planos legados para as licenças antigas [Lucas, 07/12, Q1–Q7]. Detalhe: [spec](../../specs/007-planos-modulos-parametros/spec.md).
+
+**Ficou para depois:**
+- **Contract da licença** (feature pequena, depois da 007 em produção): `Licenca.PlanoId` obrigatório e a coluna texto `Licenca.Plano` removida (Art. VIII, dois deploys).
+- Módulo novo continua sendo migração (catálogo fixo, Q7); parâmetro por unidade no Backoffice continua previsto.
+- No CRM e no Bot: tratar `modulos` como lista real, aplicar `MaxInstancias` e `MaxMensagensMes`, ler os parâmetros `crm.*` e `bot.*` ([contratos](../contratos/README.md#pendências-nos-outros-repositórios)).
 
 ## Fora deste repositório (front, outro projeto) [Lucas]
 

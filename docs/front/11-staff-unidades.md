@@ -10,6 +10,7 @@ Regras que a tela precisa conhecer:
 
 - A empresa sempre tem **ao menos uma unidade ativa**. Desativar a última responde 422.
 - Nome de 1 a 100 caracteres, **único na empresa sem diferenciar maiúsculas** e sem contar espaços nas pontas ("Loja Centro" e " loja centro " são o mesmo nome). Vale também para unidades desativadas.
+- **Limite de unidades** (spec 007): com `MaxUnidades` numa licença não cancelada, incluir ou reativar unidade além do limite responde `422 LIMITE_LICENCA_ATINGIDO` (`errors.unidades`). Com licenças de CRM e Bot, vale o **menor** limite; licença cancelada não conta. Desativar uma unidade libera a vaga.
 - Duas pessoas mexendo nas unidades da mesma empresa ao mesmo tempo: a API faz uma depois da outra. Se as duas tentarem desativar as duas últimas ativas, só a primeira passa; a segunda recebe 422.
 
 Todas as chamadas levam `X-Chave-Staff` ([00 §2.1](00-referencia-comum.md)).
@@ -75,6 +76,7 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 | 404 | `NAO_ENCONTRADO` | Empresa não existe, ou a unidade não existe **nesta empresa** | "Não encontrada." e recarrega o detalhe |
 | 409 | `CONFLITO` | Nome já usado por outra unidade da empresa | Mensagem no campo |
 | 422 | `REGRA_NEGOCIO` | Desativar a última unidade ativa | "A empresa precisa de ao menos uma unidade ativa." |
+| 422 | `LIMITE_LICENCA_ATINGIDO` | Incluir ou reativar com as unidades ativas já no `MaxUnidades` (o menor das licenças) **[Definido na 007]** | Mostre o `detail` ("A licença permite 3 unidade(s) ativa(s)..."); sugira desativar outra unidade |
 
 ```json
 {
@@ -91,4 +93,5 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 ## Situação
 
 - **[Definido]** Incluir, renomear, desativar e reativar: implementados e testados na spec 002 (US3).
+- **[Definido na 007]** `MaxUnidades` ao incluir e reativar, inclusive com dois pedidos ao mesmo tempo (só um passa).
 - **[Definido na 004]** Cada inclusão, renomeação, desativação ou reativação avisa os produtos com licença não cancelada (`ConfiguracaoTenantAlterada`, US4): a unidade aparece ou some no CRM e no Bot em segundos. Nada muda na tela nem nas respostas.

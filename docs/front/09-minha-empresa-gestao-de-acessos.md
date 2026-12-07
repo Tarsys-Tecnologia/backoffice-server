@@ -72,12 +72,13 @@ Dados para os seletores. Resposta 200:
 | `codigo` | string | Código da empresa |
 | `nome` | string | Nome |
 | `unidades[]` | `{ id: uuid, nome: string, ativa: boolean }` | Administrador: todas, na ordem de criação. Gerente: só as dele (ativas) |
-| `produtos[]` | `{ produto: "CRM" \| "TARSYSBOT", vagasUsadas: int, vagasTotal: int \| null }` | Produtos com licença não cancelada. `vagasUsadas` = acessos `Pendente` ou `Ativo` com o produto. `vagasTotal` = `null` até o catálogo de planos (007): por enquanto não há limite |
+| `produtos[]` | `{ produto: "CRM" \| "TARSYSBOT", vagasUsadas: int, vagasTotal: int \| null }` | Produtos com licença não cancelada. `vagasUsadas` = acessos `Pendente` ou `Ativo` com o produto. `vagasTotal` = `MaxUsuarios` da licença (plano ou sobrescrita); `null` = sem limite **[Definido na 007]**. Com `vagasUsadas >= vagasTotal`, desabilite o produto ao criar, editar ou reativar ("Sem vaga no TarsysBot: 2 de 2.") |
 
 ```json
 { "codigo": "PADARIA", "nome": "Padaria Pão Quente",
   "unidades": [ { "id": "7c6b5a49-3827-4615-9e8d-7c6b5a493827", "nome": "Loja 1", "ativa": true } ],
-  "produtos": [ { "produto": "CRM", "vagasUsadas": 6, "vagasTotal": null } ] }
+  "produtos": [ { "produto": "CRM", "vagasUsadas": 6, "vagasTotal": null },
+                { "produto": "TARSYSBOT", "vagasUsadas": 2, "vagasTotal": 2 } ] }
 ```
 
 ### `GET /api/v1/acessos`
@@ -152,6 +153,7 @@ Ordem em que a API confere: token (401/403 `PROIBIDO`) → próprio acesso (403)
 | `USUARIO_DUPLICADO` | 409 | Usuário já existe na empresa | No campo usuário: "Este usuário já existe na empresa." |
 | `CARGO_NAO_PERMITIDO` | 403 | Gerente criando Gerente ou Administrador, dando unidade que não tem ou mudando cargo; rebaixar ou desativar o último Administrador ativo; qualquer ação no próprio acesso | Toast: "Você não pode fazer isso." |
 | `REGRA_NEGOCIO` | 422 | Unidade inativa ou de outra empresa; produto sem licença; reenviar convite sem e-mail; empresa desativada | Toast com o `detail` |
+| `LIMITE_LICENCA_ATINGIDO` | 422 | Sem vaga no produto ao **criar** um acesso com ele, **acrescentá-lo** num acesso (editar um que já tinha não conta) ou **reativar** um acesso desativado. `errors.produtos` lista os produtos sem vaga; nada é gravado. Baixar o limite não tira o produto de ninguém **[Definido na 007]** | Marque os produtos de `errors.produtos` e mostre o `detail`; recarregue `GET /api/v1/empresa` para atualizar as vagas |
 | `NAO_ENCONTRADO` | 404 | Acesso de outra empresa ou fora do alcance do Gerente | "Acesso não encontrado." e voltar à lista |
 | `CONFLITO` | 409 | `versao` desatualizada; desativar quem já está desativado; reativar quem não está; senha provisória de desativado; reenviar convite de quem não está `Pendente` | "Este acesso foi alterado por outra pessoa. Recarregue." |
 | `PROIBIDO` | 403 | Token de outro cliente ou sem o escopo; quem pede deixou de ser Administrador ou Gerente ativo | Reiniciar o login (fluxo 01) |
@@ -177,4 +179,4 @@ Ordem em que a API confere: token (401/403 `PROIBIDO`) → próprio acesso (403)
 
 ## Situação
 
-**Definido e implementado na 005.** A tela ser a área "Minha empresa" é decisão do Lucas (26/11); e-mail completo para o Gerente, produtos pelo Gerente e nada no próprio acesso, decisões do Lucas (06/12). Limite de usuários por produto (`vagasTotal`, `LIMITE_LICENCA_ATINGIDO`): **[Spec 007]**. A rota do front (`/minha-empresa`) é proposta.
+**Definido e implementado na 005.** A tela ser a área "Minha empresa" é decisão do Lucas (26/11); e-mail completo para o Gerente, produtos pelo Gerente e nada no próprio acesso, decisões do Lucas (06/12). Limite de usuários por produto (`vagasTotal`, `LIMITE_LICENCA_ATINGIDO` ao criar, acrescentar produto e reativar): **[Definido na 007]**; a sessão de suporte do staff (006) não ocupa vaga. A rota do front (`/minha-empresa`) é proposta.

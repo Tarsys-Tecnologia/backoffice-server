@@ -91,13 +91,15 @@ A situação de cada ponto vem marcada:
 | 06 | [Esqueci a senha e redefinição](06-esqueci-a-senha-e-redefinicao.md) | 003 | Definido e implementado na 003 |
 | 07 | [Renovação do token e tempos de sessão](07-renovacao-do-token-e-sessao.md) | 003, 004 | Definido e implementado; revogação pelos produtos na 004 |
 | 08 | [Sair](08-sair.md) | 003 | Definido e implementado na 003 |
-| 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005 | Definido e implementado na 005 |
-| 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002, 004 | Criar, editar, consultar, desativar e reativar implementados |
-| 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002 | Incluir, renomear, desativar e reativar implementados |
-| 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002, 004 | Registrar, editar, mudar situação e reenviar provisionamento implementados |
-| 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003, 004 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite; `AcessoRevogado` aos produtos (004) |
+| 09 | [Minha empresa: gestão de acessos](09-minha-empresa-gestao-de-acessos.md) | 005, 007 | Definido e implementado na 005; `vagasTotal` e limite de usuários na 007 |
+| 10 | [Staff: empresas clientes](10-staff-empresas.md) | 002, 004, 007 | Criar, editar, consultar, desativar e reativar implementados; atalhos para módulos e parâmetros (007) |
+| 11 | [Staff: unidades da empresa](11-staff-unidades.md) | 002, 007 | Incluir, renomear, desativar e reativar implementados; `MaxUnidades` (007) |
+| 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002, 004, 007 | Registrar, editar, mudar situação e reenviar provisionamento implementados; plano do catálogo e sobrescrita de limites (007) |
+| 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003, 004, 007 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite; `AcessoRevogado` aos produtos (004) |
 | 14 | [Staff: entregas com falha](14-staff-entregas-com-falha.md) | 004 | Listar e reenviar (um e por destino) implementados |
 | 15 | [Modo suporte do staff](15-modo-suporte-staff.md) | 006 | Abrir, listar, consultar e encerrar sessão de suporte; entrar no CRM ou no Bot do cliente com `suporte_sessao_id` e `act` |
+| 16 | [Staff: planos e módulos](16-staff-planos-e-modulos.md) | 007 | Catálogo de planos (criar, editar, arquivar, reativar), módulos do produto e exceções de módulo na empresa implementados |
+| 17 | [Staff: parâmetros dos produtos](17-staff-parametros.md) | 007 | Definições, valores no plano e na empresa e valor resolvido com a origem implementados |
 
 Ainda sem arquivo: telas do staff de cadastro (002). Entram quando a spec for escrita.
 

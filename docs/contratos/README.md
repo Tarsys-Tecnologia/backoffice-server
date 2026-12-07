@@ -20,7 +20,8 @@ O Backoffice é dono dos contratos que o CRM e o TarsysBot consomem (Art. VII). 
 - Autenticação: client credentials do produto (`crm-api` ou `bot-api`), escopo `backoffice.configuracao` ([token.md](token.md)). Cada credencial só lê o próprio produto (`crm-api` com `produto=TARSYSBOT` → 403 `PROIBIDO`). **[Proposta]**
 - 200 com o corpo do [schema](configuracao.v1.schema.json) e header `ETag` igual a `versao`. Com `If-None-Match` igual → 304 sem corpo.
 - Empresa inexistente ou sem licença do produto → 404 `NAO_ENCONTRADO`. Licença cancelada **não** é 404: a configuração vem com `licenca.status = Cancelada`.
-- `modulos`: até existir catálogo de planos, todos os módulos do produto vêm ligados. `limites`: chave ausente = sem limite; até o catálogo, o objeto vem vazio (spec 004, FR-006). **[Lucas, 03/12]**
+- `modulos`: os efetivos da empresa no produto: os do plano da licença, mais as exceções ligadas, menos as desligadas, sempre com o `*.CORE`. `limites`: os efetivos (sobrescrita da licença por cima do plano); chave ausente = sem limite. `parametros[].valor`: resolvido em Empresa → Plano → Sistema. `licenca.plano`: o **código** do plano do catálogo. **[Definido na 007]** ([exemplo com plano](exemplos/configuracao.com-plano.json))
+- Antes da 007, todos os módulos vinham ligados e `limites` vazio (spec 004, FR-006, [Lucas, 03/12]). A migração da 007 mantém isso para as licenças antigas: cada uma ganhou um plano legado com todos os módulos e sem limites.
 - O caminho usa `tenants` porque é o contrato já publicado no CRM (ADR-0003 do CRM). O produto mantém cache de 5 min e snapshot persistido, e continua com o último snapshot se o Backoffice cair.
 
 ## O que segue o CRM (ADR-0012)
@@ -40,3 +41,8 @@ Registradas aqui; nada foi alterado lá.
   - Atualizar a descrição de `ConfiguracaoTenantAlterada` v1: agora também dispara quando mudam unidades ou dados da empresa.
   - Acrescentar ao catálogo de erros os códigos do Backoffice que o front pode receber ([erros.md](erros.md)).
 - **`tarsysbot-server`:** os mesmos eventos e o schema de configuração.
+- **Spec 007 (CRM e Bot)** — sem mudança de forma no schema nem nos eventos, só de conteúdo:
+  - Tratar `modulos` como a lista real (deixou de ser "todos ligados"): esconder ou bloquear o que não está na lista.
+  - Aplicar `MaxInstancias` e `MaxMensagensMes` (o Backoffice só aplica `MaxUsuarios` e `MaxUnidades`).
+  - Ler os parâmetros `crm.*` e `bot.*` que o staff cadastrar; combinar as chaves com a Tarsys antes.
+  - `licenca.plano` agora é o código do catálogo (ex.: `BOT_INICIAL`), não um texto livre.

@@ -13,7 +13,7 @@ Definidos no CRM; aqui só o que muda de sentido no Backoffice.
 | `PROIBIDO` | 403 | Cargo sem permissão para a ação (ex.: Colaborador na área "Minha empresa") |
 | `NAO_ENCONTRADO` | 404 | Recurso não existe **ou pertence a outra empresa**, inclusive acesso fora das unidades do Gerente (Art. II) |
 | `CONFLITO` | 409 | Concorrência otimista ou estado incompatível (ex.: reativar acesso ativo) |
-| `LIMITE_LICENCA_ATINGIDO` | 422 | `MaxUsuarios` ao liberar um produto para um acesso, ou `MaxUnidades` ao criar unidade |
+| `LIMITE_LICENCA_ATINGIDO` | 422 | `MaxUsuarios` ao liberar um produto para um acesso (criar, acrescentar o produto, reativar), ou `MaxUnidades` ao criar ou reativar unidade. Vem com `errors` (ver abaixo) **[Definido na 007]** |
 | `REGRA_NEGOCIO` | 422 | Outra regra de domínio violada. O `detail` explica |
 | `ERRO_INTERNO` | 500 | Igual ao CRM |
 
@@ -30,6 +30,32 @@ Definidos no CRM; aqui só o que muda de sentido no Backoffice.
 | `CARGO_NAO_PERMITIDO` | 403 | Gerente tentando criar gerente ou dar uma unidade que não tem; rebaixar ou desativar o último administrador ativo |
 | `PARAMETRO_FORA_DA_FAIXA` | 422 | Valor de parâmetro fora do mínimo e máximo da definição |
 | `ENVIO_EMAIL_FALHOU` | 422 | O servidor de e-mail recusou ou não respondeu ao enviar o código do 2FA (`entrar`, `codigo/reenviar`). O código vai na hora, sem fila; os outros e-mails (convite, redefinição, avisos) vão pela fila e não geram este erro |
+
+## `LIMITE_LICENCA_ATINGIDO` **[Definido na 007]**
+
+Além dos campos de sempre, vem `errors` (o mesmo formato do `VALIDACAO`: campo → lista de textos), dizendo o que não coube:
+
+| Campo de `errors` | Quando | Conteúdo |
+|---|---|---|
+| `produtos` | `MaxUsuarios` (acessos, pela "Minha empresa" ou pelo staff) | Os produtos sem vaga, um por item (`["TARSYSBOT"]`) |
+| `unidades` | `MaxUnidades` (unidades, pelo staff) | Um texto com o limite |
+
+```json
+{
+  "type": "https://tarsys.com.br/erros/LIMITE_LICENCA_ATINGIDO",
+  "title": "Limite da licença atingido",
+  "status": 422,
+  "detail": "A licença não tem vaga de usuário para TARSYSBOT. Libere uma vaga ou peça um limite maior.",
+  "instance": "/api/v1/acessos",
+  "code": "LIMITE_LICENCA_ATINGIDO",
+  "correlationId": "req-81c2",
+  "errors": { "produtos": ["TARSYSBOT"] }
+}
+```
+
+- Nada é gravado. Repetir o pedido sem liberar uma vaga dá o mesmo erro.
+- Baixar o limite não tira o produto de ninguém nem desativa unidade: só as próximas liberações são recusadas (spec 007, Q4).
+- O limite efetivo é o da licença (sobrescrita) ou, sem ela, o do plano; chave ausente = sem limite. `MaxInstancias` e `MaxMensagensMes` **não** geram este erro no Backoffice: quem aplica é o produto.
 
 Regras que valem para a tela de login:
 - **"Esqueci a senha" responde sempre 202**, exista ou não o acesso, e em tempo mínimo fixo (300 ms) para o tempo não denunciar. Não há código de erro para "usuário não encontrado".

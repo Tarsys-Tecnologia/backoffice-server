@@ -303,9 +303,9 @@ Revisão das entidades do spec do CRM §7.2 para o modelo com login único. **[P
 - **Empresa** (é o tenant): `Codigo` (7.1), Nome, NomeFantasia (opcional), Documento (CNPJ/CPF, opcional no trial), ContatoResponsavel, `FusoHorario` (IANA, padrão `America/Araguaina`), Segmento (texto, só para relatório interno e **nunca** usado em regra), Status (`Ativa | Desativada`), CriadoEm. `Id` = `TenantId` em todos os produtos.
 - **Unidade** (a "loja"): EmpresaId, Nome, Ativa. Toda empresa tem pelo menos uma. O nome no código e nos contratos é **Unidade**, como no CRM; "loja" é só como falamos. **[Proposta]** `Unidade.Id` é o mesmo id usado pelos produtos.
 - **ProdutoTarsys:** `BACKOFFICE`, `CRM`, `TARSYSBOT` (seed).
-- **Modulo:** pertence a um produto. Código estável (ex.: `CRM.FUNIL`, `BOT.CORE`, `BOT.CAMPANHAS`), nome, descrição. O código é o contrato com as APIs.
-- **Plano:** pertence a um produto. Módulos incluídos, limites padrão (ex.: `MaxUsuarios`, `MaxUnidades`, `MaxInstancias`, `MaxMensagensMes`) e valores padrão de parâmetros. Preço e faixas comerciais entram com a cobrança (seção 13).
-- **Licenca:** Empresa + Produto + Plano. Status `Trial | Ativa | Suspensa | Cancelada`, `ValidaDe`, `ValidaAte`, limites que sobrescrevem os do plano. No máximo **uma licença vigente por produto**. "Produto contratado" = ter licença não cancelada.
+- **Modulo:** pertence a um produto. Código estável (ex.: `CRM.FUNIL`, `BOT.CORE`, `BOT.CAMPANHAS`), nome, descrição. O código é o contrato com as APIs. Catálogo fixo por migração: módulo novo precisa de código no produto. **[Lucas, 07/12]**
+- **Plano:** pertence a um produto. Código, nome, situação (`Ativo | Arquivado`), módulos incluídos (sempre com o `*.CORE`), limites padrão e valores padrão de parâmetros. Catálogo de limites fixo: `MaxUsuarios`, `MaxUnidades`, `MaxInstancias`, `MaxMensagensMes`. Mudar um plano vale na hora para todas as licenças dele, sem versão de plano. Preço e faixas comerciais entram com a cobrança (seção 13). **[Lucas, 07/12]**
+- **Licenca:** Empresa + Produto + Plano. Status `Trial | Ativa | Suspensa | Cancelada`, `ValidaDe`, `ValidaAte`, limites que sobrescrevem os do plano. No máximo **uma licença vigente por produto**. "Produto contratado" = ter licença não cancelada. As licenças anteriores à 007 ganharam planos legados (todos os módulos, sem limites). **[Lucas, 07/12]**
 - **ModuloEmpresa** (exceção): liga ou desliga um módulo para uma empresa, por cima do plano.
 - **ParametroDefinicao:** `Chave`, `Tipo` (`bool | int | decimal | string | enum | json`), `ValorPadrao`, `Modulo` dono (inclui módulos internos do Backoffice, como `BACKOFFICE.AUTH`), `EscoposPermitidos` (`Sistema | Plano | Empresa | Unidade`), `Descricao`, validação (mín/máx, valores do enum).
 - **ParametroValor:** Definição + Escopo + EscopoId + Valor.
@@ -319,7 +319,7 @@ Os parâmetros `auth.*` (7.5) são do módulo `BACKOFFICE.AUTH`, com escopos `Si
 
 ### 8.3 API do módulo Gestao (v1)
 **Staff** (`aud = BACKOFFICE`):
-- CRUD: empresas, unidades, produtos, módulos, planos, licenças, exceções de módulo, definições e valores de parâmetro, destinos de webhook, credenciais de integração (client credentials por empresa e produto; o segredo aparece uma vez).
+- CRUD: empresas, unidades, planos (arquivar em vez de excluir), licenças, exceções de módulo, definições e valores de parâmetro, credenciais de integração (client credentials por empresa e produto; o segredo aparece uma vez). **Módulos e produtos só leitura** (catálogo por migração) **[Lucas, 07/12]**; destinos de webhook por configuração (004).
 - Ações: `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` (cria a licença e emite `TenantProvisionado`), `POST /api/v1/licencas/{id}/suspender | reativar | cancelar`, `POST /api/v1/empresas/{id}/desativar | reativar`.
 - Ao criar a empresa, o staff informa o primeiro Administrador (nome, usuário, e-mail), e o convite sai na hora.
 - Consulta de auditoria com filtros (entidade, período, quem).
@@ -328,7 +328,7 @@ Os parâmetros `auth.*` (7.5) são do módulo `BACKOFFICE.AUTH`, com escopos `Si
 - `GET /api/v1/tenants/{tenantId}/configuracao?produto=CRM` (seção 9.1). O caminho usa `tenants` porque já é o contrato publicado no CRM (§6.1 e ADR-0003). **[Proposta]**
 
 ### 8.4 Limites aplicados no próprio Backoffice
-`MaxUsuarios` da licença de cada produto é verificado **ao liberar o produto** para um acesso (422 `LIMITE_LICENCA_ATINGIDO`). `MaxUnidades` é verificado ao criar unidade. Os demais limites (`MaxInstancias`, `MaxMensagensMes`) são medidos e aplicados pelo produto. **[Proposta]**
+`MaxUsuarios` da licença de cada produto é verificado **ao liberar o produto** para um acesso (criar, acrescentar o produto, reativar; por qualquer rota, inclusive o staff) e `MaxUnidades` (o menor entre as licenças não canceladas) ao criar ou reativar unidade: 422 `LIMITE_LICENCA_ATINGIDO`. Baixar um limite não tira nada de ninguém. Os demais limites (`MaxInstancias`, `MaxMensagensMes`) são medidos e aplicados pelo produto. **[Lucas, 07/12; Definido na 007]**
 
 ## 9. Contratos com os produtos
 

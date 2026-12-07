@@ -114,9 +114,11 @@ Sem corpo. Resposta **200** com `Cache-Control: no-store`:
 | 409 | `USUARIO_DUPLICADO` | Usuário já existe na empresa | Erro no campo **Usuário** |
 | 409 | `CONFLITO` | `versao` desatualizada; ação inválida para a situação (reativar um ativo, reenviar convite de quem já ativou, senha provisória para desativado) | Usar o `detail`; em versão, **Recarregar** |
 | 422 | `REGRA_NEGOCIO` | Unidade inativa ou de outra empresa; produto sem licença; staff fora da TARSYS; reenviar convite sem e-mail | Usar o `detail` |
+| 422 | `LIMITE_LICENCA_ATINGIDO` | Sem vaga (`MaxUsuarios`) no produto ao criar, acrescentar o produto ou reativar; `errors.produtos` lista os produtos. O staff também respeita o limite **[Definido na 007]** | Marcar os produtos e mostrar o `detail`; para liberar, suba o limite na licença ([12](12-staff-licencas.md)) ou desative um acesso |
 
 ## Situação
 
 - **[Definido]** Implementado e testado na spec 003 (fase 6).
+- **[Definido na 007]** Limite de usuários por produto (`MaxUsuarios`) nas três liberações, também pelo staff e com pedidos simultâneos. Acesso de staff (`BACKOFFICE`) não tem limite.
 - **[Definido na 005]** A versão do cliente (Administrador e Gerente) é o [fluxo 09](09-minha-empresa-gestao-de-acessos.md), com as restrições do Gerente e os mesmos casos de uso.
 - **[Definido]** Implementado na spec 004 (US3): desativar, alterar (cargo, unidades ou produtos) ou gerar senha provisória manda `AcessoRevogado` a cada produto (CRM, Bot) que a pessoa tinha antes; em segundos a API do produto recusa os tokens anteriores e a pessoa precisa entrar de novo. Editar só o nome não derruba nada. Acesso de staff não gera evento (não entra nos produtos).

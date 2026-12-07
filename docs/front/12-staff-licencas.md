@@ -1,6 +1,6 @@
 # 12 — Staff: licenças das empresas
 
-Fontes: [spec 002, US2](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md); [spec 004, US2](../../specs/004-contrato-com-produtos/spec.md) e [contrato do reenvio](../../specs/004-contrato-com-produtos/contracts/staff-produtos-api.openapi.yaml). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros). Empresa: [10 — Staff: empresas](10-staff-empresas.md).
+Fontes: [spec 002, US2](../../specs/002-cadastro-minimo-staff/spec.md), [contrato OpenAPI](../../specs/002-cadastro-minimo-staff/contracts/staff-api.openapi.yaml), [data-model](../../specs/002-cadastro-minimo-staff/data-model.md); [spec 004, US2](../../specs/004-contrato-com-produtos/spec.md) e [contrato do reenvio](../../specs/004-contrato-com-produtos/contracts/staff-produtos-api.openapi.yaml). Comum: [00 — Referência](00-referencia-comum.md) (§2.1 chave do staff, §5 erros). Empresa: [10 — Staff: empresas](10-staff-empresas.md). Planos e limites: [spec 007, US2](../../specs/007-planos-modulos-parametros/spec.md) e [16 — Staff: planos e módulos](16-staff-planos-e-modulos.md).
 
 ## Quando acontece
 
@@ -9,7 +9,9 @@ Depois de cadastrar a empresa, o staff registra o que ela contratou em cada prod
 Regras que a tela precisa conhecer:
 
 - **Uma licença não cancelada por produto** em cada empresa. Para trocar, cancele a atual e registre outra.
-- **Plano** é texto livre por enquanto (os planos com limites chegam na spec 007).
+- **Plano** é um plano do catálogo do produto ([16](16-staff-planos-e-modulos.md)), escolhido pelo **código** (`BOT_INICIAL`). Na licença nova, só planos `Ativo`; na edição, o plano atual (mesmo arquivado) ou outro `Ativo`. **[007]**
+- **Limites**: a licença usa os do plano. A **sobrescrita** (`limites`) troca só as chaves informadas, para esta licença (ex.: o plano dá 2 usuários e esta empresa ganha 3). Mostre os **limites efetivos** (`limitesEfetivos`) e as vagas usadas. **[007]**
+- Trocar de plano, mudar a sobrescrita ou a validade avisa o produto (`ConfiguracaoTenantAlterada`): os módulos e limites novos valem em segundos. Baixar um limite não tira nada de ninguém: só a próxima liberação é recusada ([09](09-minha-empresa-gestao-de-acessos.md)). **[007]**
 - `validaAte` vazio = sem fim. Se informado, precisa ser depois de `validaDe`.
 - `Cancelada` é final: não volta e não pode ser editada.
 - **O produto é avisado ao registrar** a licença (evento `TenantProvisionado`, só para o produto da licença): o CRM ou o Bot cria a empresa do lado dele, com o mesmo id e as mesmas unidades. A entrega é assíncrona, segundos depois do 201; a tela não espera por ela.
@@ -55,8 +57,10 @@ sequenceDiagram
         BO-->>F: 201 { id } + Location
     else já há licença não cancelada do produto
         BO-->>F: 409 CONFLITO
-    else BACKOFFICE
+    else BACKOFFICE ou plano arquivado
         BO-->>F: 422 REGRA_NEGOCIO
+    else plano inexistente no produto, limites fora do catálogo
+        BO-->>F: 400 VALIDACAO (errors.plano, errors["limites.MaxXxx"])
     end
     Note over BO: na mesma transação, TenantProvisionado v2 para o produto da licença (entregue em segundos)
     S->>F: Reenviar provisionamento (licença Trial ou Ativa)
@@ -79,8 +83,8 @@ sequenceDiagram
 | Tela | Estado | O que aparece |
 |---|---|---|
 | Licenças da empresa | `lista` / `vazia` | Uma linha por licença: produto, plano, situação (selo colorido), validade (`01/12/2026 a 31/01/2027` ou "sem fim"). Botão **Nova licença** desabilitado para o produto que já tem licença não cancelada |
-| Nova licença | `editando` / `enviando` / `erro-campos` | Produto (CRM ou TarsysBot), plano, situação inicial (Trial ou Ativa), início, fim (opcional) |
-| Editar | `editando` / `enviando` / `conflito-versao` | Plano e fim da validade. Em 409 de versão: "Esta licença foi alterada por outra pessoa. Recarregue para ver a versão atual." com botão **Recarregar** |
+| Nova licença | `editando` / `enviando` / `erro-campos` | Produto (CRM ou TarsysBot), plano (seleção dos `Ativo` do produto: `GET /api/v1/planos?produto=&situacao=Ativo`), situação inicial (Trial ou Ativa), início, fim (opcional), limites próprios (opcional: os quatro do catálogo com o valor do plano como placeholder) |
+| Editar | `editando` / `enviando` / `conflito-versao` | Plano (o atual, mesmo arquivado, ou outro `Ativo`), fim da validade e limites próprios. Mostre os limites efetivos e as vagas usadas (`vagasUsadas` vem do [09](09-minha-empresa-gestao-de-acessos.md); no staff, conte pelos acessos do [13](13-staff-acessos.md)). Em 409 de versão: "Esta licença foi alterada por outra pessoa. Recarregue para ver a versão atual." com botão **Recarregar** |
 | Ação | `confirmar` | Cancelar pede confirmação: "Cancelar a licença do CRM? Não dá para desfazer." Suspender: "A empresa perde o acesso ao CRM até ser reativada." Reenviar provisionamento: "Reenviar os dados da empresa para o CRM?" |
 | Reenviar provisionamento | `enviando` / `enviado` / `erro` | Em 202: aviso "Dados reenviados para o CRM." O `eventId` da resposta é para suporte (pode ir num detalhe ou no log do navegador). Desabilitado com a empresa desativada |
 
@@ -93,13 +97,14 @@ Datas: a API usa ISO 8601 com fuso (`2026-12-01T00:00:00-03:00`). Mostre no fuso
 | Campo | Tipo | Obrigatório | Validação | Exemplo |
 |---|---|---|---|---|
 | `produto` | string | sim | `CRM` ou `TARSYSBOT`. `BACKOFFICE` → 422 | `"CRM"` |
-| `plano` | string | sim | 1 a 100 caracteres | `"Piloto"` |
+| `plano` | string | sim | código de um plano `Ativo` do produto **[007]** | `"BOT_INICIAL"` |
 | `status` | string | sim | `Trial` ou `Ativa` | `"Trial"` |
 | `validaDe` | date-time | sim | ISO 8601 | `"2026-12-01T00:00:00-03:00"` |
 | `validaAte` | date-time \| null | não | depois de `validaDe`; `null` = sem fim | `"2027-01-31T23:59:59-03:00"` |
+| `limites` | objeto \| null | não | sobrescrita: chaves do catálogo (`MaxUsuarios`, `MaxUnidades`, `MaxInstancias`, `MaxMensagensMes`), inteiros ≥ 0 **[007]** | `{ "MaxUsuarios": 3 }` |
 
 ```json
-{ "produto": "CRM", "plano": "Piloto", "status": "Trial",
+{ "produto": "CRM", "plano": "PILOTO", "status": "Trial", "limites": { "MaxUsuarios": 3 },
   "validaDe": "2026-12-01T00:00:00-03:00", "validaAte": "2027-01-31T23:59:59-03:00" }
 ```
 
@@ -109,12 +114,13 @@ Resposta **201** com `Location: /api/v1/licencas/{id}` e `{ "id": "0193a1c4-..."
 
 | Campo | Tipo | Obrigatório | Validação |
 |---|---|---|---|
-| `plano` | string | sim | 1 a 100 |
+| `plano` | string | sim | código: o atual (mesmo arquivado) ou um `Ativo` do produto **[007]** |
 | `validaAte` | date-time \| null | sim (pode ser `null`) | depois de `validaDe` da licença |
+| `limites` | objeto \| null | não | sobrescrita **completa**: chave ausente = vale o plano; `{}` ou `null` = sem sobrescrita **[007]** |
 | `versao` | string | sim | A `versao` da licença no detalhe da empresa (`GET /api/v1/empresas/{id}`). Número em texto |
 
 ```json
-{ "plano": "Piloto estendido", "validaAte": "2027-03-31T23:59:59-03:00", "versao": "1234" }
+{ "plano": "PILOTO_ESTENDIDO", "validaAte": "2027-03-31T23:59:59-03:00", "limites": { "MaxUsuarios": 3 }, "versao": "1234" }
 ```
 
 Resposta **204**. Mande sempre a `versao` lida: se outra pessoa salvou antes, a resposta é 409 e nada muda.
@@ -145,7 +151,8 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 | 401 | `NAO_AUTORIZADO` | Chave do staff ausente ou errada, ou produção | Faixa no topo |
 | 404 | `NAO_ENCONTRADO` | Empresa ou licença não existe | "Não encontrada." e volta para a lista |
 | 409 | `CONFLITO` | Já há licença não cancelada do produto; transição inválida (ex.: reativar uma cancelada); licença cancelada editada; `versao` desatualizada | Use o `detail` na mensagem; em versão desatualizada, ofereça **Recarregar** |
-| 422 | `REGRA_NEGOCIO` | Licença para `BACKOFFICE`; reenvio com a empresa desativada ou sem licença `Trial`/`Ativa` do produto | Não ofereça o Backoffice na lista de produtos; mostre **Reenviar provisionamento** só nas situações da tabela acima e use o `detail` na mensagem |
+| 400 | `VALIDACAO` | Plano que não existe no produto (`errors.plano`); limite fora do catálogo ou negativo (`errors["limites.MaxXxx"]`) **[007]** | Mensagem no campo |
+| 422 | `REGRA_NEGOCIO` | Plano arquivado na licença nova ou na troca de plano **[007]**; licença para `BACKOFFICE`; reenvio com a empresa desativada ou sem licença `Trial`/`Ativa` do produto | Não ofereça o Backoffice na lista de produtos; mostre **Reenviar provisionamento** só nas situações da tabela acima e use o `detail` na mensagem |
 
 ```json
 {
@@ -165,4 +172,5 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 - **[Definido]** A leitura (com `versao`) vem no detalhe da empresa, `GET /api/v1/empresas/{id}` ([10](10-staff-empresas.md)).
 - **[Spec 003]** O login passa a recusar a entrada em produto sem licença `Trial` ou `Ativa` válida.
 - **[Definido na 004]** Aviso ao produto no registro e **Reenviar provisionamento**: implementados e testados (US2), com o receptor no formato do CRM conferindo assinatura e schema `TenantProvisionado.v2`.
+- **[Definido na 007]** Plano do catálogo (por código), sobrescrita de limites, `planoId`, `planoNome`, `limites` e `limitesEfetivos` na leitura (detalhe da empresa, [10](10-staff-empresas.md)). A migração ligou cada licença antiga a um plano legado com o código derivado do texto (ex.: "Plano Básico 2" → `PLANO_BASICO_2`), com todos os módulos e sem limites.
 - **[Definido na 004]** Editar, ativar, suspender, reativar e cancelar avisam só o produto da licença (`ConfiguracaoTenantAlterada`, US4), inclusive no cancelamento: o produto corta ou libera o acesso em segundos. Nada muda na tela nem nas respostas.
