@@ -1,0 +1,125 @@
+# Tasks: Modo suporte do staff
+
+**Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+
+**Tests**: **OBRIGATÓRIOS** (constituição Art. VI). Toda task de código vem depois de uma task de teste que precisa FALHAR antes da implementação. Registre a evidência do vermelho sob a task (`> Evidência red: <comando + saída resumida>`).
+
+**Formato**: `- [ ] Txxx [P?] [USn?] descrição com caminho`. Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tests/Tarsys.Backoffice.{UnitTests,IntegrationTests,ArchitectureTests}/`.
+
+**Pré-condição**: G2 aprovado em 2026-12-06 (Lucas: "G2 aprovado e pode commitar"). Nenhum pacote novo. Uma migração (`AdicionarSessaoSuporte`, Identidade).
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 [P] `ClienteOidc.AutorizarAsync` aceita parâmetros extras do authorize (para `suporte_sessao_id`) sem mudar as chamadas atuais, em `tests/Tarsys.Backoffice.IntegrationTests/Infra/ClienteOidc.cs` — research R9
+- [ ] T002 [P] Cenário de teste `CenarioSuporte`: staff da `TARSYS` logado no `backoffice-web` com código do e-mail (navegador guardado para o authorize seguinte), segundo staff, empresa do piloto com licença `Trial` do `TARSYSBOT` e do `CRM`, empresa sem licença do Bot, Administrador comum; helpers para abrir sessão, autorizar `bot-web`/`crm-web` com `suporte_sessao_id` e trocar o código, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/CenarioSuporte.cs` — research R9
+- [ ] T003 [P] Configuração de teste `Suporte:UrlEntrada:TARSYSBOT` (com `{id}`) na `BackofficeFactory`, sem `CRM` (para o caso `urlEntrada = null`), em `tests/Tarsys.Backoffice.IntegrationTests/Infra/` — research R3
+
+---
+
+## Phase 2: Foundational (bloqueia as histórias)
+
+### Testes primeiro
+
+- [ ] T004 [P] Unitário: `SessaoSuporte` — `Abrir` valida motivo (10–500 após `Trim`), produto (`CRM`/`TARSYSBOT`) e duração; `Situacao(agora)` dá `Ativa` antes do fim, `Expirada` no fim e depois, `Encerrada` após `Encerrar`; `Encerrar` fora de `Ativa` → `CONFLITO`; grava quem e o motivo, em `tests/Tarsys.Backoffice.UnitTests/Domain/Identidade/SessaoSuporteTests.cs` — data-model, research R1
+- [ ] T005 [P] Arquitetura: `SessaoSuporte` no Domain sem dependência externa; `StaffSuporteController` com `[AdministrativeAccess]` (regra que já existe passa a cobrir o controller novo), em `tests/Tarsys.Backoffice.ArchitectureTests/` — Art. III, V
+
+### Implementação
+
+- [ ] T006 `SessaoSuporte` (fábrica, situação calculada, encerrar) em `src/Tarsys.Backoffice.Domain/Identidade/Suporte/SessaoSuporte.cs` (T004 verde)
+- [ ] T007 `RegistroAutenticacao`: eventos `SuporteAberto`, `SuporteEncerrado`, `SuporteEntrada`, `SuporteRecusado` e campo `SessaoSuporteId` (nulo) em `src/Tarsys.Backoffice.Domain/Identidade/Sessoes/RegistroAutenticacao.cs` — research R7
+- [ ] T008 Mapeamento EF de `SessaoSuporte` (tabela, tamanhos, `xmin`, FK para `Acesso`, índices) e da coluna nova; migração `AdicionarSessaoSuporte` gerada com `dotnet ef migrations add` e revisada (só `CreateTable`, `AddColumn`, índices; `Down` desfaz), em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/` — data-model, Art. VIII
+- [ ] T009 Porta `ISessaoSuporteRepositorio` (obter, ativa igual, ativas do staff, adicionar) e `IEnderecosSuporte` (`UrlEntrada(produto, id)`) em `src/Tarsys.Backoffice.Application/Identidade/Portas.cs`; implementações na Infrastructure; `SuporteOpcoes` com validação na partida (URL absoluta, `{id}`, `https` fora de Development/Testes) em `src/Tarsys.Backoffice.Api/Seguranca/SuporteOpcoes.cs` — research R3
+- [ ] T010 `IGestaoConsulta.EmpresasAsync(ids)` em `src/Tarsys.Backoffice.Application/Contratos/IGestaoConsulta.cs` e `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/GestaoConsulta.cs` — research R8
+
+**Checkpoint**: build sem aviso, migração aplicada no Testcontainers, suíte verde (003, 004 e 005 sem mudança).
+
+---
+
+## Phase 3: US1 — Staff entra no produto de um cliente (P1) 🎯 MVP
+
+### Testes primeiro
+
+- [ ] T011 [P] [US1] Integração: abrir sessão — 201 com `id`, `iniciadaEm`, `fimPrevisto` = início + 60 min (parâmetro do Sistema; sobrescrita por empresa ignorada), `situacao = Ativa`, `urlEntrada` com o id (Bot) e `null` (CRM sem configuração); `Location`; 400 para motivo curto/longo/só espaços, produto `BACKOFFICE` e empresa `TARSYS`; 404 empresa inexistente; 403 com a chave `X-Chave-Staff`, com token de Administrador comum e com staff desativado; auditoria e `SuporteAberto` no registro com o id da sessão, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/AbrirSessaoSuporteTests.cs` — spec FR-001–FR-003, FR-007, FR-020, research R2, R3
+- [ ] T012 [P] [US1] Integração: authorize do `bot-web` com `suporte_sessao_id` no navegador do staff → código; token validado só com o JWKS tem `aud = TARSYSBOT`, `sub`/`pessoa_id`/`name`/`preferred_username` do staff, `tenant_id` do cliente, `cargo = Administrador`, `unidades = "*"`, `amr` com `otp` e `act` objeto `{ sub, name, suporte_id }`; renovação mantém as claims; `SuporteEntrada` no registro; staff ainda sem login → front de login com o `retorno` contendo `suporte_sessao_id` e, depois do login, o código; licença `Suspensa` entra, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/AuthorizeSuporteTests.cs` — spec FR-008–FR-013, research R4, R5
+- [ ] T013 [P] [US1] Unitário: `EmitirTokenHandler` com `SuporteSessaoId` — dados do token de suporte (empresa, cargo, unidades, audiência, `Suporte`) e os produtos do staff e `MaxUsuarios` não conferidos; sem `SuporteSessaoId`, resultado idêntico ao de hoje, em `tests/Tarsys.Backoffice.UnitTests/Application/Identidade/EmitirTokenSuporteTests.cs` — research R4
+
+### Implementação
+
+- [ ] T014 [US1] `AbrirSessaoSuporteCommand` + validator + handler (staff relido do banco, ordem de erros do R2, 409 com o id ativo, duração do Sistema, registro `SuporteAberto`) em `src/Tarsys.Backoffice.Application/Identidade/Features/Suporte/SessoesSuporte.cs` — research R2
+- [ ] T015 [US1] `StaffSuporteController` `POST /api/v1/suporte/sessoes` (`sub` do token; sem `sub` → 403) em `src/Tarsys.Backoffice.Api/Controllers/Identidade/StaffSuporteController.cs` (T011 verde)
+- [ ] T016 [US1] `EmitirTokenCommand.SuporteSessaoId` e `DadosToken.Suporte`; caminho de suporte no `EmitirTokenHandler` (conferências 1–5 do R4) em `src/Tarsys.Backoffice.Application/Identidade/Features/Oidc/EmitirToken.cs` (T013 verde)
+- [ ] T017 [US1] `OidcController`: lê `suporte_sessao_id` no authorize, grava a claim interna `suporte_sessao_id` (destino vazio) e o `act` (JSON, só access token), repassa a claim na troca do código e na renovação; registro `SuporteEntrada` no authorize, em `src/Tarsys.Backoffice.Api/Controllers/Identidade/OidcController.cs` (T012 verde) — research R4, R5, R7
+
+**Checkpoint**: US1 sozinha já permite ao staff entrar no Bot do cliente.
+
+---
+
+## Phase 4: US4 — Recusas no authorize de suporte (P1)
+
+- [ ] T018 [P] [US4] Integração: `access_denied` sem código e `SuporteRecusado` com o motivo interno para: sessão de outro staff; Administrador comum usando o id; `crm-web` com sessão do `TARSYSBOT`; id inexistente e id malformado; sessão encerrada; sessão expirada (relógio); empresa desativada; licença cancelada; `suporte_sessao_id` no `backoffice-web` e no `conta-web`; e o login normal do `bot-web` sem o parâmetro continua recusando o staff (003), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/RecusasSuporteTests.cs` — spec FR-008, FR-009, FR-025, research R4, R7
+- [ ] T019 [US4] Registro `SuporteRecusado` com motivo interno no caminho de recusa do `EmitirToken`/`OidcController`, descrição externa genérica (T018 verde) — research R7
+
+---
+
+## Phase 5: US2 — A sessão acaba no prazo ou no encerramento (P1)
+
+### Testes primeiro
+
+- [ ] T020 [P] [US2] Integração: prazo — com o relógio a 5 min do fim, o `exp` do access token e do id token é ≤ `fimPrevisto` e o refresh não passa dele; depois do fim, renovação `invalid_grant` e novo authorize `access_denied`; nenhum `AcessoRevogado` no receptor (FR-016), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/PrazoSuporteTests.cs` — spec FR-011, FR-012, FR-016, research R5
+- [ ] T021 [P] [US2] Integração: encerrar — qualquer staff encerra (204), grava `encerradaEm`, `encerradaPor`, `Manual`, auditoria e `SuporteEncerrado`; renovação seguinte `invalid_grant`; o receptor de teste recebe `AcessoRevogado` v1 (`tenantId` do cliente, `acessoId` do staff, `motivo = SuporteEncerrado`, `revogadoEm` em segundos) só para o produto da sessão; a sessão do staff no painel e outra sessão de suporte dele continuam valendo; encerrar de novo ou depois do prazo → 409; id inexistente → 404; chave → 403, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/EncerrarSessaoSuporteTests.cs` — spec FR-005, FR-014, research R6
+- [ ] T022 [P] [US2] Integração: desativar o staff (e, em outro caso, trocar a senha dele) com duas sessões de suporte ativas em empresas diferentes → as duas `Encerrada` com `AcessoDoStaffRevogado`, um `AcessoRevogado` por sessão, renovações recusadas, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/StaffRevogadoTests.cs` — spec FR-015, research R6
+- [ ] T023 [P] [US2] Integração: abrir de novo para a mesma empresa e produto com uma ativa → 409 com o id no `detail`; para outro produto ou outra empresa → 201; depois de encerrar ou expirar → 201, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/SessaoAtivaUnicaTests.cs` — spec FR-004, Q3
+
+### Implementação
+
+- [ ] T024 [US2] Prazos do token de suporte (`min` do access, id e refresh com o `FimPrevisto`) no `EmitirTokenHandler` e no `OidcController` (T020 verde) — research R5
+- [ ] T025 [US2] `EncerrarSessaoSuporteCommand` + handler (`Encerrar`, `AcessoRevogado` na outbox com o motivo `SuporteEncerrado`, registro `SuporteEncerrado`) e `POST /api/v1/suporte/sessoes/{id}/encerrar`; `RevogacaoProdutos` aceita o motivo novo (T021 e T023 verdes) — research R6
+- [ ] T026 [US2] `RevogacaoSessoes`: quando o acesso é `StaffTarsys`, encerra as sessões de suporte ativas com `AcessoDoStaffRevogado` e grava um `AcessoRevogado` por sessão, em `src/Tarsys.Backoffice.Infrastructure/Persistence/Identidade/RevogacaoSessoes.cs` (T022 verde) — research R6
+
+---
+
+## Phase 6: US3 — Registro das sessões (P2)
+
+- [ ] T027 [P] [US3] Integração: lista com filtros por empresa, staff, produto e situação (`Ativa`, `Encerrada`, `Expirada` pela hora do relógio), ordem `iniciadaEm` desc, paginação e `total`, `empresa` com código e nome, `encerradaPor` nulo na revogação; detalhe igual ao item e 404 inexistente; tokens que não são do staff (Administrador do `conta-web`, `bot-web`, `crm-api`) → 403; sem credencial → 401; a chave `X-Chave-Staff` lista e consulta (fora de Production, como o resto da API do staff), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ConsultaSessoesSuporteTests.cs` — spec FR-006, FR-017, FR-018, FR-021, research R8
+- [ ] T028 [US3] `ListarSessoesSuporteQuery`/`ObterSessaoSuporteQuery` com validator, projeção `AsNoTracking`, situação no SQL e empresas pela `EmpresasAsync`; `GET` no `StaffSuporteController`, em `src/Tarsys.Backoffice.Application/Identidade/Features/Suporte/ConsultasSuporte.cs` e na Infrastructure (T027 verde) — research R8
+
+---
+
+## Phase 7: Contratos e "Pronto quando"
+
+- [ ] T029 [P] Contrato: rotas e métodos de `contracts/suporte-api.openapi.yaml` iguais aos do OpenAPI gerado, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoSuporteTests.cs` — spec FR-022
+- [ ] T030 [P] Contrato: `AcessoRevogado.v1.schema.json` aceita `SuporteEncerrado` e o exemplo novo `docs/contratos/eventos/exemplos/AcessoRevogado.suporte-encerrado.json` passa no schema; o evento real do encerramento passa no schema, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoEventosTests.cs` — spec FR-023
+- [ ] T031 Schema `AcessoRevogado.v1` com o motivo novo e o exemplo (T030 verde), em `docs/contratos/eventos/`
+- [ ] T032 [P] "Pronto quando": staff com 2FA abre a sessão para a empresa do piloto no `TARSYSBOT`, o `bot-web` entra com `suporte_sessao_id`, o token validado só com o JWKS tem `tenant_id` e `act`; com o relógio depois do prazo, renovação `invalid_grant`, novo authorize `access_denied` e a sessão `Expirada` na lista, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ProntoQuandoSuporteTests.cs` — spec FR-024, SC-001
+
+---
+
+## Phase 8: Docs e polimento
+
+- [ ] T033 [P] `docs/front/15-modo-suporte-staff.md` (novo): painel (abrir, 409 com a ativa, lista, detalhe, encerrar, `urlEntrada` nula) e front do produto (rota de entrada, authorize com `suporte_sessao_id`, faixa com `act.name`, fim da sessão e `access_denied`); motivo sem dados pessoais além do necessário — spec "Fluxos para o front", SC-006
+- [ ] T034 [P] `docs/front/00`, `01`, `07` e `README` conforme a tabela da spec
+- [ ] T035 [P] `docs/contratos/token.md` (token de suporte definido, prazos, credencial de integração por empresa → "previsto, sem número") e `docs/contratos/eventos/README.md` (motivo `SuporteEncerrado`) — nota do G1, FR-023
+- [ ] T036 [P] ADR-0011 para **Aceita** com Q1–Q6; visão §7.6 e §7.8 com as marcas; `docs/padroes/README.md` (seção 006); `docs/processo/homologacao-render.md` (`Suporte__UrlEntrada__*`) — research R10
+- [ ] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração revisada, links dos docs conferidos; quickstart seguido; `revisao.md` com o que mudou em relação ao plano
+
+---
+
+## Dependências e ordem
+
+- Setup (T001–T003) e Foundational (T004–T010) antes de tudo.
+- US1 (T011–T017) antes de US4 (T018–T019) e US2 (T020–T026): as recusas e o prazo usam o authorize de suporte.
+- US3 (T027–T028) depende só da Foundational e da abertura (T014–T015).
+- T031 depois de T030; T025 usa o schema novo só no teste T030 (a gravação não depende do schema).
+- Phase 7 depois das histórias; Phase 8 por último (T033–T036 em paralelo, T037 fecha).
+
+## Paralelo
+
+- T001, T002, T003 juntas; T004 e T005 juntas.
+- Testes de cada fase marcados [P] juntos (arquivos diferentes).
+- T033–T036 juntas.
+
+## Estratégia
+
+MVP = Foundational + US1 (o staff entra no Bot). Depois US4 (segurança), US2 (prazo e encerramento) e US3 (registro). O "Pronto quando" (T032) fecha a feature.

@@ -164,7 +164,7 @@ Ninguém além do staff que abriu a sessão consegue usá-la, e ela só serve pa
 - **FR-017**: `GET /api/v1/suporte/sessoes` (staff) MUST listar as sessões com filtros por empresa, staff, produto e situação, paginação (`pagina` ≥ 1, `tamanhoPagina` 1–100, padrão 50), ordem do início mais recente para o mais antigo, e `total`. Cada item traz `id`, `empresa` (`id`, `codigo`, `nome`), `produto`, `staff` (`id`, `nome`), `motivo`, `iniciadaEm`, `fimPrevisto`, `encerradaEm`, `encerradaPor` (`id`, `nome`, ou nulo), `motivoEncerramento` e `situacao`.
 - **FR-018**: `GET /api/v1/suporte/sessoes/{id}` MUST devolver um item como o da lista; inexistente → 404 `NAO_ENCONTRADO`.
 - **FR-019**: As sessões de suporte MUST ser guardadas sem prazo de expurgo nesta feature (a retenção entra com a política de LGPD, se vier). [Proposta]
-- **FR-020**: Abrir, encerrar e cada token de suporte emitido MUST entrar no registro de autenticação (visão §7.7: "entrada e saída de modo suporte"), com o id da sessão de suporte, a empresa cliente e o staff; abrir e encerrar também entram na auditoria, como toda ação do staff (Art. II).
+- **FR-020**: Abrir, encerrar, cada entrada no produto (authorize de suporte; renovações não) e cada recusa do authorize de suporte MUST entrar no registro de autenticação (visão §7.7: "entrada e saída de modo suporte"), com o id da sessão de suporte, a empresa cliente e o staff; abrir e encerrar também entram na auditoria, como toda ação do staff (Art. II).
 - **FR-021**: As rotas de sessões de suporte MUST aceitar só o staff (política do staff da 003); outro token → 403 `PROIBIDO`; sem token → 401 `NAO_AUTORIZADO`.
 
 **Contrato e testes**

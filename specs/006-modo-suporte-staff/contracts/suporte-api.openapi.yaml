@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — sessões de suporte do staff (v1)
+  version: "1.0.0"
+  description: |
+    Modo suporte do staff (spec 006). Autenticação: política do staff da 003 (Bearer do backoffice-web com cargo StaffTarsys;
+    fora de Production, também o X-Chave-Staff). Abrir e encerrar exigem uma pessoa: com a chave → 403 PROIBIDO (FR-007).
+    O staff que pede é relido do banco (StaffTarsys ativo), senão 403 PROIBIDO. Abrir e encerrar entram na auditoria e no
+    registro de autenticação. Em toda rota: 401 NAO_AUTORIZADO sem credencial válida; 403 PROIBIDO com token que não é do staff.
+    A entrada no produto não é rota desta API: o front do produto chama /connect/authorize com suporte_sessao_id
+    (docs/front/15-modo-suporte-staff.md). Situação calculada na leitura: Ativa, Encerrada ou Expirada.
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/suporte/sessoes:
+    post:
+      summary: Abre uma sessão de suporte (spec FR-001 a FR-004, FR-007)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AbrirSessao" } } }
+      responses:
+        "201":
+          description: Aberta; fimPrevisto = iniciadaEm + auth.suporte.duracaoMinutos
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/SessaoSuporte" } } }
+        "400": { description: VALIDACAO (produto fora de CRM/TARSYSBOT, motivo fora de 10–500, empresa TARSYS) }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO (não é staff, chave provisória, staff inativo) }
+        "404": { description: NAO_ENCONTRADO (empresa inexistente) }
+        "409": { description: "CONFLITO: já há sessão ativa deste staff para a empresa e o produto; o detail traz o id dela" }
+    get:
+      summary: Lista as sessões de suporte (spec FR-017)
+      parameters:
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: staffId, in: query, schema: { type: string, format: uuid } }
+        - { name: produto, in: query, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+        - { name: situacao, in: query, schema: { type: string, enum: [Ativa, Encerrada, Expirada] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanhoPagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Página de sessões, da mais recente para a mais antiga
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, total, pagina, tamanhoPagina]
+                properties:
+                  itens: { type: array, items: { $ref: "#/components/schemas/SessaoSuporte" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+                  tamanhoPagina: { type: integer }
+        "400": { description: VALIDACAO }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO }
+  /api/v1/suporte/sessoes/{id}:
+    get:
+      summary: Detalhe de uma sessão de suporte (spec FR-018)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Sessão, content: { application/json: { schema: { $ref: "#/components/schemas/SessaoSuporte" } } } }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO }
+        "404": { description: NAO_ENCONTRADO }
+  /api/v1/suporte/sessoes/{id}/encerrar:
+    post:
+      summary: Encerra a sessão antes do prazo; qualquer staff (spec FR-005, FR-014)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Encerrada; AcessoRevogado (motivo SuporteEncerrado) na fila para o produto da sessão }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: PROIBIDO (não é staff, chave provisória) }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: CONFLITO (já encerrada ou expirada) }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  schemas:
+    AbrirSessao:
+      type: object
+      required: [empresaId, produto, motivo]
+      properties:
+        empresaId: { type: string, format: uuid }
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        motivo: { type: string, minLength: 10, maxLength: 500, description: "Contado depois de tirar os espaços das pontas" }
+    Pessoa:
+      type: object
+      required: [id, nome]
+      properties:
+        id: { type: string, format: uuid, description: AcessoId do staff }
+        nome: { type: string }
+    SessaoSuporte:
+      type: object
+      required: [id, empresa, produto, staff, motivo, iniciadaEm, fimPrevisto, situacao]
+      properties:
+        id: { type: string, format: uuid }
+        empresa:
+          type: object
+          required: [id, codigo, nome]
+          properties:
+            id: { type: string, format: uuid }
+            codigo: { type: string }
+            nome: { type: string }
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        staff: { $ref: "#/components/schemas/Pessoa" }
+        motivo: { type: string }
+        iniciadaEm: { type: string, format: date-time }
+        fimPrevisto: { type: string, format: date-time }
+        encerradaEm: { type: [string, "null"], format: date-time }
+        encerradaPor: { oneOf: [{ $ref: "#/components/schemas/Pessoa" }, { type: "null" }], description: "Nulo também no encerramento por revogação do acesso do staff" }
+        motivoEncerramento: { type: [string, "null"], enum: [Manual, AcessoDoStaffRevogado, null] }
+        situacao: { type: string, enum: [Ativa, Encerrada, Expirada] }
+        urlEntrada:
+          type: [string, "null"]
+          format: uri
+          description: Rota de entrada de suporte do front do produto, com o id da sessão (Suporte:UrlEntrada:<PRODUTO>); nulo se não configurada

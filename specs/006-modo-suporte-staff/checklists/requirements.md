@@ -33,3 +33,8 @@
 
 - Rotas, parâmetros do authorize, claims e códigos de erro aparecem porque são o contrato com o painel do staff e com os produtos (padrão das specs 003, 004 e 005).
 - G1 aprovado em 06/12 (Lucas: "as seis recomendadas").
+- Analyze (06/12, antes do G2): as 25 FRs e os 6 SCs têm task (FR-019, sem expurgo, não exige código). Ajustes feitos:
+  - FR-020 passou de "cada token de suporte emitido" para "cada entrada no produto (authorize de suporte) e cada recusa" (research R7: renovações não geram registro).
+  - FR-014 "revogar os refresh tokens" é cumprido pela conferência da sessão a cada renovação (research R6), sem revogar no OpenIddict pelo `sub`, que derrubaria o painel do staff e as outras sessões dele.
+  - T027 passou a cobrir a chave `X-Chave-Staff` na lista e na consulta (edge case da spec).
+  - O vínculo sessão de suporte ↔ autorização OIDC ([Builder] na spec) ficou resolvido pela claim interna `suporte_sessao_id` (research R5).
