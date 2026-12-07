@@ -97,27 +97,34 @@
 
 ## Phase 6: US3 — Registro das sessões (P2)
 
-- [ ] T027 [P] [US3] Integração: lista com filtros por empresa, staff, produto e situação (`Ativa`, `Encerrada`, `Expirada` pela hora do relógio), ordem `iniciadaEm` desc, paginação e `total`, `empresa` com código e nome, `encerradaPor` nulo na revogação; detalhe igual ao item e 404 inexistente; tokens que não são do staff (Administrador do `conta-web`, `bot-web`, `crm-api`) → 403; sem credencial → 401; a chave `X-Chave-Staff` lista e consulta (fora de Production, como o resto da API do staff), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ConsultaSessoesSuporteTests.cs` — spec FR-006, FR-017, FR-018, FR-021, research R8
-- [ ] T028 [US3] `ListarSessoesSuporteQuery`/`ObterSessaoSuporteQuery` com validator, projeção `AsNoTracking`, situação no SQL e empresas pela `EmpresasAsync`; `GET` no `StaffSuporteController`, em `src/Tarsys.Backoffice.Application/Identidade/Features/Suporte/ConsultasSuporte.cs` e na Infrastructure (T027 verde) — research R8
+- [X] T027 [P] [US3] Integração: lista com filtros por empresa, staff, produto e situação (`Ativa`, `Encerrada`, `Expirada` pela hora do relógio), ordem `iniciadaEm` desc, paginação e `total`, `empresa` com código e nome, `encerradaPor` nulo na revogação; detalhe igual ao item e 404 inexistente; tokens que não são do staff (Administrador do `conta-web`, `bot-web`, `crm-api`) → 403; sem credencial → 401; a chave `X-Chave-Staff` lista e consulta (fora de Production, como o resto da API do staff), em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ConsultaSessoesSuporteTests.cs` — spec FR-006, FR-017, FR-018, FR-021, research R8
+  > Evidência red: com a US3 tirada do código, `dotnet test ... -- --filter-class "*ConsultaSessoesSuporteTests"` → 2/2 falhando (`expected 200, but found MethodNotAllowed`). Verde: 2/2. Desvio pequeno: a expiração é feita pondo `FimPrevisto` no passado (SQL), não com o relógio de teste; a hora do relógio entra no "Pronto quando" (T032).
+- [X] T028 [US3] `ListarSessoesSuporteQuery`/`ObterSessaoSuporteQuery` com validator, projeção `AsNoTracking`, situação no SQL e empresas pela `EmpresasAsync`; `GET` no `StaffSuporteController`, em `src/Tarsys.Backoffice.Application/Identidade/Features/Suporte/ConsultasSuporte.cs` e na Infrastructure (T027 verde) — research R8
+  > Nota: a consulta lê a entidade com `AsNoTracking` (filtros e situação no SQL) e o handler monta o DTO, porque a empresa vem da Gestao numa segunda consulta; não é projeção direta para DTO. Ver `revisao.md`.
 
 ---
 
 ## Phase 7: Contratos e "Pronto quando"
 
-- [ ] T029 [P] Contrato: rotas e métodos de `contracts/suporte-api.openapi.yaml` iguais aos do OpenAPI gerado, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoSuporteTests.cs` — spec FR-022
-- [ ] T030 [P] Contrato: `AcessoRevogado.v1.schema.json` aceita `SuporteEncerrado` e o exemplo novo `docs/contratos/eventos/exemplos/AcessoRevogado.suporte-encerrado.json` passa no schema; o evento real do encerramento passa no schema, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoEventosTests.cs` — spec FR-023
-- [ ] T031 Schema `AcessoRevogado.v1` com o motivo novo e o exemplo (T030 verde), em `docs/contratos/eventos/`
-- [ ] T032 [P] "Pronto quando": staff com 2FA abre a sessão para a empresa do piloto no `TARSYSBOT`, o `bot-web` entra com `suporte_sessao_id`, o token validado só com o JWKS tem `tenant_id` e `act`; com o relógio depois do prazo, renovação `invalid_grant`, novo authorize `access_denied` e a sessão `Expirada` na lista, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ProntoQuandoSuporteTests.cs` — spec FR-024, SC-001
+- [X] T029 [P] Contrato: rotas e métodos de `contracts/suporte-api.openapi.yaml` iguais aos do OpenAPI gerado, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoSuporteTests.cs` — spec FR-022
+  > Evidência red: `ContratoSuporteTests` → `expected geradas to be a collection with 4 item(s), but {"POST /api/v1/suporte/sessoes", "POST .../encerrar"}`. Verde.
+- [X] T030 [P] Contrato: `AcessoRevogado.v1.schema.json` aceita `SuporteEncerrado` e o exemplo novo `docs/contratos/eventos/exemplos/AcessoRevogado.suporte-encerrado.json` passa no schema; o evento real do encerramento passa no schema, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoEventosTests.cs` — spec FR-023
+  > Evidência red: `ValidadorSchemaTests.Exemplo_ValidoPeloSchema(... AcessoRevogado.suporte-encerrado.json)` → `FileNotFoundException`. O evento real do encerramento passa no schema em `EncerrarSessaoSuporteTests` (T021). Verde.
+- [X] T031 Schema `AcessoRevogado.v1` com o motivo novo e o exemplo (T030 verde), em `docs/contratos/eventos/`
+  > Ordem: o motivo no schema entrou junto com a US2 (o teste do T021 já validava o evento real contra o schema); o exemplo entrou aqui, depois do vermelho do T030.
+- [X] T032 [P] "Pronto quando": staff com 2FA abre a sessão para a empresa do piloto no `TARSYSBOT`, o `bot-web` entra com `suporte_sessao_id`, o token validado só com o JWKS tem `tenant_id` e `act`; com o relógio depois do prazo, renovação `invalid_grant`, novo authorize `access_denied` e a sessão `Expirada` na lista, em `tests/Tarsys.Backoffice.IntegrationTests/Suporte/ProntoQuandoSuporteTests.cs` — spec FR-024, SC-001
+  > Evidência red: com a US3 tirada, falhou no fim (`GET /api/v1/suporte/sessoes/{id}` → 404); com ela, 401 porque o token do painel (10 min) venceu no relógio adiantado — a consulta final passou a usar a chave do staff, que só lê. Verde.
 
 ---
 
 ## Phase 8: Docs e polimento
 
-- [ ] T033 [P] `docs/front/15-modo-suporte-staff.md` (novo): painel (abrir, 409 com a ativa, lista, detalhe, encerrar, `urlEntrada` nula) e front do produto (rota de entrada, authorize com `suporte_sessao_id`, faixa com `act.name`, fim da sessão e `access_denied`); motivo sem dados pessoais além do necessário — spec "Fluxos para o front", SC-006
-- [ ] T034 [P] `docs/front/00`, `01`, `07` e `README` conforme a tabela da spec
-- [ ] T035 [P] `docs/contratos/token.md` (token de suporte definido, prazos, credencial de integração por empresa → "previsto, sem número") e `docs/contratos/eventos/README.md` (motivo `SuporteEncerrado`) — nota do G1, FR-023
-- [ ] T036 [P] ADR-0011 para **Aceita** com Q1–Q6; visão §7.6 e §7.8 com as marcas; `docs/padroes/README.md` (seção 006); `docs/processo/homologacao-render.md` (`Suporte__UrlEntrada__*`) — research R10
-- [ ] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração revisada, links dos docs conferidos; quickstart seguido; `revisao.md` com o que mudou em relação ao plano
+- [X] T033 [P] `docs/front/15-modo-suporte-staff.md` (novo): painel (abrir, 409 com a ativa, lista, detalhe, encerrar, `urlEntrada` nula) e front do produto (rota de entrada, authorize com `suporte_sessao_id`, faixa com `act.name`, fim da sessão e `access_denied`); motivo sem dados pessoais além do necessário — spec "Fluxos para o front", SC-006
+- [X] T034 [P] `docs/front/00`, `01`, `07` e `README` conforme a tabela da spec
+- [X] T035 [P] `docs/contratos/token.md` (token de suporte definido, prazos, credencial de integração por empresa → "previsto, sem número") e `docs/contratos/eventos/README.md` (motivo `SuporteEncerrado`) — nota do G1, FR-023
+- [X] T036 [P] ADR-0011 para **Aceita** com Q1–Q6; visão §7.6 e §7.8 com as marcas; `docs/padroes/README.md` (seção 006); `docs/processo/homologacao-render.md` (`Suporte__UrlEntrada__*`) — research R10
+- [X] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração revisada, links dos docs conferidos; quickstart seguido; `revisao.md` com o que mudou em relação ao plano
+  > Resultado 2026-12-07: `dotnet build -warnaserror` 0 aviso / 0 erro; `dotnet format --verify-no-changes` limpo; `dotnet test` 766/766 (unitários, arquitetura e integração; 003, 004 e 005 sem mudança); migração revisada (só aditiva, `Down` testado); links dos docs novos e alterados conferidos. Quickstart: a parte automática passou; a manual espera o front do Bot com a rota de entrada (Q5). Revisão em [revisao.md](revisao.md).
 
 ---
 

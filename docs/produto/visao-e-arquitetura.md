@@ -264,12 +264,13 @@ Números de máximo de sessão privilegiada e faixas: **[Proposta]**. Os demais 
 - **Licença cancelada:** a renovação de token para aquele produto é recusada, e o produto já bloqueia tudo pela configuração (ADR-0009 do CRM). Suspensa ou vencida: nada muda na sessão; o produto aplica somente leitura. **[Proposta]**
 - **Sair:** o logout apaga a sessão de `login.tarsys.com.br` e revoga os refresh tokens de **todos os produtos** abertos naquela sessão. Para isso, cada autorização do OpenIddict guarda o id da sessão de login. **[Proposta]**
 
-### 7.6 Modo suporte do staff [Proposta, do pacote]
+### 7.6 Modo suporte do staff [Definido na 006, ADR-0011 aceita]
 - O staff entra no Backoffice com o próprio acesso (empresa `TARSYS`, 2FA obrigatório).
 - Para atuar num cliente, abre uma **sessão de suporte**: `POST /api/v1/suporte/sessoes { empresaId, produto, motivo }`. O motivo é obrigatório. A sessão dura `auth.suporte.duracaoMinutos` e pode ser encerrada antes.
 - O front do produto inicia o login com o parâmetro `suporte_sessao_id`. O authorize confere a sessão do staff e a sessão de suporte ativa e emite um token com `tenant_id` do cliente, `cargo = Administrador`, `unidades = "*"` e a claim `act` identificando o staff.
 - O `sub` do token de suporte é o `AcessoId` do próprio staff (empresa `TARSYS`). O produto cria o registro local desse usuário marcado como suporte (nome "Fulano (Suporte Tarsys)"), e ele nunca conta para `MaxUsuarios`. **[Proposta]**
 - O produto grava na própria auditoria o `act` junto com cada ação, e o cliente vê no produto o que a Tarsys fez. O Backoffice guarda todas as sessões de suporte (quem, empresa, produto, motivo, início, fim). **[Proposta]** Uma tela para o cliente ver as sessões de suporte fica para depois. **[Proposta]**
+- **Definido na 006 [Lucas, 06/12]:** sessão de 60 min (`auth.suporte.duracaoMinutos` do Sistema), uma ativa por staff, empresa e produto (409), qualquer staff encerra, só `crm-web` e `bot-web` aceitam `suporte_sessao_id`, licença suspensa entra e cancelada recusa. Nenhum token de suporte passa do fim previsto; encerrar antes (manual ou revogação do acesso do staff) publica `AcessoRevogado` com `motivo = SuporteEncerrado` só para o produto da sessão. Detalhes: [spec 006](../../specs/006-modo-suporte-staff/spec.md), [token](../contratos/token.md), [fluxo 15](../front/15-modo-suporte-staff.md).
 
 ### 7.7 Segurança da tela de login [Proposta, do pacote]
 - **Mensagem única** para empresa inexistente, usuário inexistente, senha errada, acesso desativado ou bloqueado: `CREDENCIAIS_INVALIDAS`. O tempo de resposta não pode denunciar qual foi (calcular hash mesmo quando o acesso não existe).
@@ -292,7 +293,7 @@ Números de máximo de sessão privilegiada e faixas: **[Proposta]**. Os demais 
 - Filtro global por `tenant_id` do token, como no CRM. Gerente só vê e altera colaboradores das unidades dele.
 - Um gerente pode desativar qualquer colaborador que tenha **pelo menos uma** unidade dele; só pode alterar as unidades dele na lista do colaborador. **[Proposta]**
 
-**Staff** (`aud = BACKOFFICE`, cargo `StaffTarsys`): os mesmos endpoints de acessos sob `/api/v1/empresas/{empresaId}/acessos`, mais `suporte/sessoes` e consulta do registro de autenticação.
+**Staff** (`aud = BACKOFFICE`, cargo `StaffTarsys`): os mesmos endpoints de acessos sob `/api/v1/empresas/{empresaId}/acessos`, mais `suporte/sessoes` (**implementado na 006**: `POST` abre, `GET` lista e consulta, `POST /{id}/encerrar`) e consulta do registro de autenticação.
 
 ## 8. Módulo Gestao
 

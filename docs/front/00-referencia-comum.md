@@ -200,7 +200,7 @@ O front **não valida** a assinatura (quem valida é a API do produto). Ele só 
 | `cargo` | Mostrar ou esconder menus (a API do produto recusa de qualquer jeito) |
 | `unidades` | Seletor de unidade; `"*"` = todas |
 | `tenant_id` | Não mostrar; só para logs do front |
-| `act` | Se existir: faixa fixa "Modo suporte Tarsys — <act.name>" em todas as telas (fluxo do modo suporte, 006) |
+| `act` | Só no token de suporte (objeto `{ "sub", "name", "suporte_id" }`, RFC 8693): faixa fixa "Modo suporte Tarsys — <act.name>" em todas as telas. **[Definido na 006]**, fluxo [15](15-modo-suporte-staff.md) |
 | `exp` | Quando renovar (fluxo 07). Preferir `expires_in` da resposta do token |
 
 ## 9. Erros OAuth (endpoints `/connect/*`)

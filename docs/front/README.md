@@ -97,8 +97,9 @@ A situação de cada ponto vem marcada:
 | 12 | [Staff: licenças das empresas](12-staff-licencas.md) | 002, 004 | Registrar, editar, mudar situação e reenviar provisionamento implementados |
 | 13 | [Staff: acessos das empresas](13-staff-acessos.md) | 003, 004 | Definir administrador, criar, editar, desativar, reativar, senha provisória, reenviar convite; `AcessoRevogado` aos produtos (004) |
 | 14 | [Staff: entregas com falha](14-staff-entregas-com-falha.md) | 004 | Listar e reenviar (um e por destino) implementados |
+| 15 | [Modo suporte do staff](15-modo-suporte-staff.md) | 006 | Abrir, listar, consultar e encerrar sessão de suporte; entrar no CRM ou no Bot do cliente com `suporte_sessao_id` e `act` |
 
-Ainda sem arquivo: modo suporte do staff (006, só para o painel do staff e os fronts dos produtos) e telas do staff de cadastro (002). Entram quando as specs forem escritas.
+Ainda sem arquivo: telas do staff de cadastro (002). Entram quando a spec for escrita.
 
 ## Regras que valem para todos os fluxos
 

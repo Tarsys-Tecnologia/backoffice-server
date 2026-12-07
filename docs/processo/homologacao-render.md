@@ -107,9 +107,14 @@ Só quando o servidor do produto tiver o receptor de webhook. Sem destino config
 | `Outbox__Destinos__TARSYSBOT__Url` / `__Segredo` / `__SegredoAnterior` | iguais, para o receptor do Bot |
 | `Oidc__Clientes__crm-api__*` e `Oidc__Clientes__bot-api__*` | os da seção 3.1: o servidor do produto lê a configuração (`GET /api/v1/tenants/{id}/configuracao`) com esse token |
 
+| `Suporte__UrlEntrada__TARSYSBOT` | **006:** a rota de entrada de suporte do front do Bot, com `{id}` no lugar do id da sessão, ex.: `https://bot-homologacao.exemplo/suporte?sessao={id}`. `https` obrigatório fora de Development. Sem ela a API sobe e o painel recebe `urlEntrada = null` |
+| `Suporte__UrlEntrada__CRM` | igual, para o front do CRM |
+
 Nunca aponte um destino de homologação para um receptor público (ex.: `webhook.site`) com dados reais.
 
 **Banco:** a 004 acrescenta a migração `AdicionarModulosProduto` no schema `gestao` (tabela `Modulo` com o catálogo fixo de módulos do CRM e do Bot). Como as anteriores, ela é aplicada ao subir em Staging; o SQL idempotente revisado está em [`specs/004-contrato-com-produtos/sql/gestao.sql`](../../specs/004-contrato-com-produtos/sql/gestao.sql) (só `CREATE TABLE`, `INSERT` dos 10 módulos, `CREATE UNIQUE INDEX` e o histórico; nada destrutivo).
+
+**Banco (006):** a migração `AdicionarSessaoSuporte` no schema `identidade` só acrescenta a tabela `SessaoSuporte`, a coluna `SessaoSuporteId` (nula) em `RegistroAutenticacao` e três índices; o `Down` desfaz tudo (testado subindo e descendo). Aplicada ao subir, como as anteriores.
 
 **Empresa do piloto cadastrada antes da 004:** ela não recebeu `TenantProvisionado`. Depois de configurar o destino, o staff chama `POST /api/v1/empresas/{id}/produtos/CRM/provisionar` (202). Evento que foi a `Falhou` (ex.: receptor fora do ar por mais de 7 h, ou 4xx): `GET /api/v1/outbox/falhas` e `POST /api/v1/outbox/{id}/reenviar` ([fluxo 14](../front/14-staff-entregas-com-falha.md)).
 

@@ -12,7 +12,7 @@ O Backoffice segue os padrões do Tarsys CRM **por link, sem cópia** ([ADR-0012
 
 ## O que o Backoffice faz diferente
 
-Só o que muda em relação ao CRM (atualizado ao fim da feature 005).
+Só o que muda em relação ao CRM (atualizado ao fim da feature 006).
 
 - **Módulos:** dois módulos de negócio, `Identidade` e `Gestao`, mais `Comum` (auditoria e outbox), cada um com seu schema e seu contexto de banco, sem FK entre schemas ([ADR-0001](../adr/0001-monolito-modular-identidade-e-gestao.md)). As pastas de feature ficam dentro do módulo (definido na 001):
 
@@ -65,3 +65,12 @@ Só o que muda em relação ao CRM (atualizado ao fim da feature 005).
 - **Ordem dos erros:** ator → próprio acesso (403) → fora do alcance (404, sem revelar que existe) → cargo e unidades (403) → regras da 003. O helper `RegrasAcesso.AlvoAsync` faz as três primeiras para as rotas com `{id}`.
 - **Política `MinhaEmpresa`:** Bearer do OpenIddict com `aud` BACKOFFICE, `client_id` `conta-web`, escopo `backoffice.acessos` e cargo Administrador ou Gerente; 401/403 em ProblemDetails como a `ServicoConfiguracao`. O controller tira a empresa e quem pede do token (`MinhaEmpresa.QuemPede`); nenhuma rota do cliente recebe a empresa.
 - **Filtro de alcance no SQL:** lista paginada (`ListarPaginaAsync`) com o filtro do Gerente (`Colaborador` com alguma unidade dele) na consulta, ordem nome + id e `total` com os mesmos filtros.
+
+### Modo suporte do staff (spec 006)
+
+- **Um caminho dentro do `EmitirToken`:** o `EmitirTokenCommand` ganhou `SuporteSessaoId` e `Entrada`. Sem eles, nada muda; com eles, depois das conferências da sessão de login, o handler confere cliente, staff, sessão de suporte, produto, empresa e licença e monta o token da empresa cliente. Não há command separado (duplicaria ocioso, máximo e atividade).
+- **Recusa com motivo interno:** o caminho de suporte devolve `RecusaSuporte.Erro(motivo)` (`PROIBIDO`, descrição genérica, motivo em `Error.Campos`). Como o pipeline desfaz a transação do comando que falhou, o `OidcController` registra a recusa com outro comando (`RegistrarRecusaSuporteCommand`). Use o mesmo padrão sempre que uma falha precisar deixar rastro.
+- **Revogação lógica:** encerrar uma sessão de suporte não revoga tokens no OpenIddict pelo `sub` (derrubaria o painel e as outras sessões do staff); a renovação cai porque cada troca confere a sessão de suporte de novo. Para os produtos, `AcessoRevogado` com `SuporteEncerrado`.
+- **Prazos pelo menor:** `exp` = `min(token, fim previsto − agora)`; refresh = `min(ocioso, fim do turno, fim previsto − agora)`; id token com o limite do access token (`SetIdentityTokenLifetime`).
+- **`act` como claim JSON** (`JsonClaimValueTypes.Json`), só no access token; a claim interna `suporte_sessao_id` vai com destino vazio, como a `sessao_id`.
+- **Endereço de entrada por configuração:** `Suporte:UrlEntrada:<PRODUTO>` com `{id}`, validado na partida pelo `EnderecosSuporte` (Infrastructure, testável em unitário): URL absoluta, marcador presente, `https` fora de Development e Testes.

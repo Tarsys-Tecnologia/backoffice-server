@@ -31,6 +31,7 @@ Todo evento é gravado na outbox na mesma transação da operação que o causou
 | Staff desativa um acesso | `AcessoRevogado` v1, `motivo = Desativado` | Cada produto que o acesso tinha liberado |
 | Staff altera cargo, unidades ou produtos de um acesso | `AcessoRevogado` v1, `motivo = Alterado` | Cada produto que o acesso tinha liberado **antes** da mudança |
 | Senha provisória (staff), senha redefinida ou trocada (pessoa) | `AcessoRevogado` v1, `motivo = SenhaAlterada` | Cada produto que o acesso tinha liberado |
+| Sessão de suporte encerrada antes do prazo (qualquer staff, ou revogação do acesso do staff) **[006]** | `AcessoRevogado` v1, `motivo = SuporteEncerrado`, `tenantId` = empresa cliente, `acessoId` = staff | Só o produto da sessão de suporte |
 
 Registrar a licença não gera `ConfiguracaoTenantAlterada` (gera o `TenantProvisionado`). Sair, fim de sessão, ocioso, reuso de refresh token e empresa desativada não geram `AcessoRevogado`.
 

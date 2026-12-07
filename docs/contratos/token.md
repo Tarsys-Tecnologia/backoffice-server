@@ -30,8 +30,41 @@ Rotação de chave **[Definido na 003]**: o Backoffice aceita mais de um certifi
 | `cargo` | string | sim, para pessoas | `Administrador`, `Gerente`, `Colaborador` ou `StaffTarsys` |
 | `unidades` | array de uuid, ou a string `"*"` | sim, para pessoas | Unidades do acesso. `"*"` = todas (Administrador e suporte) |
 | `amr` | array de string | sim, para pessoas | `["pwd"]` ou `["pwd","otp"]` |
-| `act` | objeto | só no modo suporte | `{ "sub": <AcessoId do staff>, "name": "...", "suporte_id": <SessaoSuporteId> }` (RFC 8693) |
+| `act` | objeto | só no modo suporte | `{ "sub": <AcessoId do staff>, "name": "...", "suporte_id": <SessaoSuporteId> }` (RFC 8693), só no access token **[Definido na 006]** |
 | `scope` | string | sim | Escopos concedidos, separados por espaço |
+
+## Token de suporte **[Definido na 006]**
+
+Quando o staff entra no CRM ou no Bot de um cliente pelo modo suporte ([fluxo 15](../front/15-modo-suporte-staff.md), [spec 006](../../specs/006-modo-suporte-staff/spec.md)):
+
+- `sub`, `pessoa_id`, `name`, `preferred_username` e `amr` são **do staff** (o `sub` é o `AcessoId` dele na TARSYS).
+- `tenant_id` = empresa cliente; `cargo = "Administrador"`; `unidades = "*"`; `aud` do produto da sessão.
+- `act = { "sub", "name", "suporte_id" }` só no access token; o id token tem as mesmas claims de pessoa, sem `act`.
+- **Prazos:** `exp` do access e do id token = mínimo entre `auth.tokenAcesso.minutos` e o fim previsto da sessão de suporte; o refresh nunca passa desse fim. Depois dele, renovação `invalid_grant` e novo authorize `access_denied`. A sessão dura `auth.suporte.duracaoMinutos` do Sistema (60 min; a empresa não muda).
+- **Encerramento antes do prazo** (manual por qualquer staff, ou porque o acesso do staff foi revogado): `AcessoRevogado` com `motivo = "SuporteEncerrado"`, `tenantId` = empresa cliente, `acessoId` = staff, só para o produto da sessão. O produto aplica a regra do item 2 abaixo **na empresa do evento**; a sessão do staff no painel e outras sessões de suporte dele continuam valendo.
+- Não se conferem os produtos liberados do staff nem o `MaxUsuarios` do cliente; licença suspensa ou vencida entra (somente leitura), cancelada ou empresa desativada recusa.
+
+Exemplo (staff em modo suporte no Bot):
+
+```json
+{
+  "iss": "https://login.tarsys.com.br",
+  "aud": "TARSYSBOT",
+  "sub": "0193a111-2222-7333-8444-555566667777",
+  "pessoa_id": "0193a111-0000-7000-8000-000000000001",
+  "tenant_id": "5b0e1f8a-3c2d-4e5f-8a9b-1c2d3e4f5a6b",
+  "name": "Ana Staff",
+  "preferred_username": "ana",
+  "cargo": "Administrador",
+  "unidades": "*",
+  "amr": ["pwd", "otp"],
+  "act": { "sub": "0193a111-2222-7333-8444-555566667777", "name": "Ana Staff", "suporte_id": "0193b2c4-7d1e-7a00-9c2b-3d4e5f6a7b8c" },
+  "scope": "openid bot",
+  "iat": 1797508800,
+  "exp": 1797509400,
+  "jti": "c0ffee00-0000-4000-8000-000000000002"
+}
+```
 
 Exemplo (access token de uma gerente no CRM):
 
@@ -54,7 +87,7 @@ Exemplo (access token de uma gerente no CRM):
 }
 ```
 
-Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa continua **[Proposta]** (spec 006).
+Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa e produto está **prevista, sem feature com número** (não entrou na 006, que trata só do modo suporte).
 
 ## Clientes, audiências e escopos
 
@@ -65,7 +98,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `backoffice-web` | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice offline_access` (só `StaffTarsys`) |
 | `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente) |
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
-| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` |
+| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(prevista, sem número)*
 
 Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
 

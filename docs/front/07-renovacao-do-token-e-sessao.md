@@ -91,6 +91,7 @@ Resposta 200: mesmos campos do fluxo 01 (`access_token`, `token_type`, `expires_
 | Erro | HTTP | Quando | Tela |
 |---|---|---|---|
 | `invalid_grant` | 400 | Ocioso passou; máximo (turno) passou; acesso revogado (desativado, alterado, senha trocada); logout; licença cancelada; refresh token antigo reusado | Estado `sessao-encerrada` (ou `expirou-inatividade`, se o front sabe que não houve atividade) |
+| `invalid_grant` (token de suporte) | 400 | A sessão de suporte venceu ou foi encerrada (manual ou pela revogação do acesso do staff) **[Definido na 006]** | Estado `suporte-encerrado` do [15](15-modo-suporte-staff.md); não tentar novo authorize |
 | `NAO_AUTORIZADO` (ProblemDetails da API do produto) | 401 | Token vencido; `AcessoRevogado` recebido pelo produto; empresa desativada | Tentar **uma** renovação; se falhar, estado `sessao-encerrada` |
 | Erro de rede | — | Sem internet | Manter os tokens e tentar de novo na próxima ação; não deslogar |
 
@@ -110,6 +111,9 @@ Resposta 200: mesmos campos do fluxo 01 (`access_token`, `token_type`, `expires_
 | Access token | `auth.tokenAcesso.minutos` = 10 min (5–15) |
 | Renovar a partir de | 60 s antes de vencer **[Proposta]** |
 | Revogação | Desativar ou alterar o acesso, trocar ou redefinir a senha (ou gerar senha provisória) encerram a sessão em todos os produtos: na hora (evento `AcessoRevogado`, segundos) ou, no pior caso, em até 10 min (vencimento do token) |
+
+
+**Token de suporte (006):** `expires_in` e a validade do refresh nunca passam do fim previsto da sessão de suporte; perto do fim, o `expires_in` é menor que o normal. O front não fixa 600: usa o `expires_in` que vier ([15](15-modo-suporte-staff.md)).
 
 Os valores mudam por empresa (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
 

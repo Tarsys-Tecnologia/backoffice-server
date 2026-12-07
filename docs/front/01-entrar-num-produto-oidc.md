@@ -70,6 +70,7 @@ Redirecionamento do navegador (não é `fetch`).
 | `state` | sim | Aleatório, 32 bytes em base64url |
 | `nonce` | sim | Aleatório, 32 bytes em base64url |
 | `prompt` | não | `none`: tenta entrar sem tela; se não houver sessão, volta `error=login_required` no `redirect_uri` **[Definido na 003]** |
+| `suporte_sessao_id` | não | Só `crm-web` e `bot-web`, só no modo suporte do staff: o id da sessão de suporte aberta no painel ([15](15-modo-suporte-staff.md)). Com ele o token sai para a empresa cliente, com `act`. Em outro cliente, ou com sessão inválida, vem `access_denied` com `error_description = "Sessão de suporte inválida."` **[Definido na 006]** |
 
 ```
 GET https://login.tarsys.com.br/connect/authorize?client_id=crm-web&response_type=code
@@ -132,6 +133,7 @@ Resposta 200 (`application/json`):
 | Erro | Onde | Quando | Tela |
 |---|---|---|---|
 | `access_denied` | callback | Produto não liberado para o acesso; licença `Cancelada`; cargo que não pode usar o cliente (Colaborador em `conta-web`, não staff em `backoffice-web`). Empresa desativada **não** cai aqui: a sessão dela já foi encerrada, o authorize manda para o front de login e o `entrar` responde `CREDENCIAIS_INVALIDAS` (fluxo 02) **[Definido na 004]** | Estado `acesso-negado`: "Você não tem acesso a este produto. Fale com o administrador da sua empresa." + **Sair** (fluxo 08) para entrar com outro usuário. **Não** reiniciar o login sozinho (vira laço) |
+| `access_denied` (modo suporte) | callback | Com `suporte_sessao_id`: sessão de outro staff, encerrada ou vencida, de outro produto, id malformado, empresa desativada, licença cancelada, ou quem está logado não é staff. A descrição é sempre "Sessão de suporte inválida." **[Definido na 006]** | Estado do [15](15-modo-suporte-staff.md) `suporte-recusado`: link de volta ao painel. Não repetir o authorize |
 | `login_required` | callback | Só com `prompt=none` | Reiniciar sem `prompt=none` |
 | `state` diferente | callback | Aba antiga ou resposta adulterada | Descartar, voltar ao passo 1 sem mensagem |
 | `nonce` diferente | depois do token | Resposta adulterada | Descartar os tokens, estado `erro` |
