@@ -1,0 +1,368 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — planos, módulos, exceções e parâmetros (v1, spec 007)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff).
+    Toda gravação é auditada. Mudanças que alteram a configuração de uma empresa gravam ConfiguracaoTenantAlterada
+    (research R10). Fluxos: docs/front/16-staff-planos-e-modulos.md, 17-staff-parametros.md, 12-staff-licencas.md.
+    Alterações em rotas existentes (licenças, acessos, unidades, Minha empresa) estão no fim, em x-alteracoes.
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/produtos/{produto}/modulos:
+    get:
+      summary: Módulos do produto, na ordem do catálogo (FR-006, Q7)
+      parameters:
+        - { $ref: "#/components/parameters/Produto" }
+      responses:
+        "200":
+          description: Lista
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Modulo" } } } }
+        "400": { description: "VALIDACAO (produto fora de CRM e TARSYSBOT)" }
+
+  /api/v1/planos:
+    get:
+      summary: Lista planos (FR-001)
+      parameters:
+        - { name: produto, in: query, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+        - { name: situacao, in: query, schema: { type: string, enum: [Ativo, Arquivado] } }
+      responses:
+        "200":
+          description: Por produto e código
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PlanoResumo" } } } }
+        "400": { description: VALIDACAO }
+    post:
+      summary: Cria plano (FR-001, FR-002)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CriarPlano" } } }
+      responses:
+        "201":
+          description: "Criado; Location: /api/v1/planos/{id}"
+          content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } }
+        "400": { description: "VALIDACAO (codigo, nome, produto, modulos de outro produto ou sem o CORE, limites fora do catálogo ou negativos)" }
+        "409": { description: "CONFLITO (código já existe no produto)" }
+
+  /api/v1/planos/{id}:
+    get:
+      summary: Detalhe do plano com módulos, limites, valores de parâmetro do plano e quantas licenças o usam
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "200": { description: Plano, content: { application/json: { schema: { $ref: "#/components/schemas/Plano" } } } }
+        "404": { description: NAO_ENCONTRADO }
+    put:
+      summary: Edita nome, descrição, módulos e limites (FR-003); vale na hora para todas as licenças do plano
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EditarPlano" } } }
+      responses:
+        "204": { description: Feito }
+        "400": { description: VALIDACAO }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (versao diferente da atual)" }
+
+  /api/v1/planos/{id}/{acao}:
+    post:
+      summary: Arquiva ou reativa o plano (FR-004)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: acao, in: path, required: true, schema: { type: string, enum: [arquivar, reativar] } }
+      responses:
+        "204": { description: Feito }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (já está na situação)" }
+
+  /api/v1/empresas/{id}/modulos:
+    get:
+      summary: Módulos efetivos da empresa por produto, com a origem (FR-012)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: produto, in: query, required: true, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+      responses:
+        "200":
+          description: Todos os módulos do produto, com situação e origem
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ModuloEmpresa" } } } }
+        "404": { description: "NAO_ENCONTRADO (empresa)" }
+        "422": { description: "REGRA_NEGOCIO (empresa sem licença do produto)" }
+
+  /api/v1/empresas/{id}/modulos/{modulo}:
+    put:
+      summary: Cria ou substitui a exceção de módulo (FR-011)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Modulo" }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [ligado], additionalProperties: false, properties: { ligado: { type: boolean } } } } }
+      responses:
+        "204": { description: Feito }
+        "404": { description: "NAO_ENCONTRADO (empresa ou módulo)" }
+        "422": { description: "REGRA_NEGOCIO (empresa sem licença não cancelada do produto do módulo; desligar o CORE)" }
+    delete:
+      summary: Remove a exceção; vale de novo o plano (idempotente)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Modulo" }
+      responses:
+        "204": { description: Feito (também sem exceção) }
+        "404": { description: "NAO_ENCONTRADO (empresa)" }
+
+  /api/v1/empresas/{id}/parametros:
+    get:
+      summary: Parâmetros do produto com o valor resolvido para a empresa e a origem (FR-016)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: produto, in: query, required: true, schema: { type: string, enum: [CRM, TARSYSBOT, BACKOFFICE] }, description: "BACKOFFICE = parâmetros auth.*" }
+      responses:
+        "200":
+          description: Por chave
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ParametroResolvido" } } } }
+        "404": { description: NAO_ENCONTRADO }
+
+  /api/v1/parametros:
+    get:
+      summary: Definições de parâmetro (FR-013)
+      parameters:
+        - { name: produto, in: query, schema: { type: string, enum: [CRM, TARSYSBOT, BACKOFFICE] } }
+        - { name: modulo, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Por chave
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Definicao" } } } }
+    post:
+      summary: Cria definição de módulo CRM.* ou BOT.* (FR-013)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CriarDefinicao" } } }
+      responses:
+        "201": { description: "Criada; Location: /api/v1/parametros/{chave}" }
+        "400": { description: "VALIDACAO (chave fora do padrão ou do prefixo do produto, tipo, padrão do tipo, escopos sem Sistema, módulo inexistente)" }
+        "409": { description: "CONFLITO (chave já existe)" }
+        "422": { description: "PARAMETRO_FORA_DA_FAIXA (padrão fora da faixa); REGRA_NEGOCIO (módulo BACKOFFICE.*)" }
+
+  /api/v1/parametros/{chave}:
+    get:
+      summary: Definição com os valores gravados (plano e empresa)
+      parameters: [ { $ref: "#/components/parameters/Chave" } ]
+      responses:
+        "200": { description: Definição, content: { application/json: { schema: { $ref: "#/components/schemas/DefinicaoDetalhe" } } } }
+        "404": { description: NAO_ENCONTRADO }
+    put:
+      summary: Edita descrição, padrão, faixa, enum e escopos; chave, tipo e módulo são imutáveis (FR-013, FR-017)
+      parameters: [ { $ref: "#/components/parameters/Chave" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EditarDefinicao" } } }
+      responses:
+        "204": { description: Feito }
+        "400": { description: "VALIDACAO (tipo ou módulo diferente do atual, padrão do tipo errado)" }
+        "404": { description: NAO_ENCONTRADO }
+        "409": { description: "CONFLITO (valor gravado fora da faixa ou do enum novos, ou em escopo retirado; detail lista os escopos)" }
+        "422": { description: "REGRA_NEGOCIO (definição auth.*); PARAMETRO_FORA_DA_FAIXA (padrão)" }
+
+  /api/v1/parametros/{chave}/valores/planos/{planoId}:
+    put:
+      summary: Valor do parâmetro no plano (FR-015)
+      parameters: [ { $ref: "#/components/parameters/Chave" }, { name: planoId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Valor" } } } }
+      responses:
+        "204": { description: Feito }
+        "400": { description: "VALIDACAO (tipo)" }
+        "404": { description: "NAO_ENCONTRADO (definição ou plano)" }
+        "422": { description: "REGRA_NEGOCIO (escopo Plano não permitido; plano de outro produto); PARAMETRO_FORA_DA_FAIXA" }
+    delete:
+      summary: Remove o valor do plano (idempotente)
+      parameters: [ { $ref: "#/components/parameters/Chave" }, { name: planoId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        "204": { description: Feito }
+        "404": { description: "NAO_ENCONTRADO (definição ou plano)" }
+
+  /api/v1/parametros/{chave}/valores/empresas/{empresaId}:
+    put:
+      summary: Valor do parâmetro na empresa (FR-015; também auth.*)
+      parameters: [ { $ref: "#/components/parameters/Chave" }, { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Valor" } } } }
+      responses:
+        "204": { description: Feito }
+        "400": { description: "VALIDACAO (tipo)" }
+        "404": { description: "NAO_ENCONTRADO (definição ou empresa)" }
+        "422": { description: "REGRA_NEGOCIO (escopo Empresa não permitido); PARAMETRO_FORA_DA_FAIXA" }
+    delete:
+      summary: Remove o valor da empresa (idempotente)
+      parameters: [ { $ref: "#/components/parameters/Chave" }, { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        "204": { description: Feito }
+        "404": { description: "NAO_ENCONTRADO (definição ou empresa)" }
+
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Produto: { name: produto, in: path, required: true, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+    Modulo: { name: modulo, in: path, required: true, schema: { type: string, pattern: "^(CRM|BOT)\\.[A-Z_]+$" } }
+    Chave: { name: chave, in: path, required: true, schema: { type: string, maxLength: 150 } }
+  schemas:
+    Limites:
+      type: object
+      additionalProperties: false
+      description: "Catálogo fixo (Q2). Chave ausente = sem limite."
+      properties:
+        MaxUsuarios: { type: integer, minimum: 0 }
+        MaxUnidades: { type: integer, minimum: 0 }
+        MaxInstancias: { type: integer, minimum: 0 }
+        MaxMensagensMes: { type: integer, minimum: 0 }
+    Modulo:
+      type: object
+      required: [codigo, nome, ordem]
+      properties:
+        codigo: { type: string, example: BOT.CAMPANHAS }
+        nome: { type: string, example: Campanhas }
+        ordem: { type: integer }
+    PlanoResumo:
+      type: object
+      required: [id, produto, codigo, nome, situacao, licencas]
+      properties:
+        id: { type: string, format: uuid }
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        codigo: { type: string, example: BOT_INICIAL }
+        nome: { type: string, example: Bot inicial }
+        situacao: { type: string, enum: [Ativo, Arquivado] }
+        licencas: { type: integer, description: "Licenças não canceladas no plano" }
+    Plano:
+      allOf:
+        - { $ref: "#/components/schemas/PlanoResumo" }
+        - type: object
+          required: [modulos, limites, parametros, versao]
+          properties:
+            descricao: { type: [string, "null"] }
+            modulos: { type: array, items: { type: string } }
+            limites: { $ref: "#/components/schemas/Limites" }
+            parametros:
+              type: array
+              description: Valores de parâmetro gravados no plano
+              items: { type: object, required: [chave, valor], properties: { chave: { type: string }, valor: {} } }
+            versao: { type: string, description: "Enviar de volta no PUT" }
+    CriarPlano:
+      type: object
+      required: [produto, codigo, nome, modulos]
+      additionalProperties: false
+      properties:
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        codigo: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,49}$" }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        descricao: { type: [string, "null"], maxLength: 500 }
+        modulos: { type: array, minItems: 1, uniqueItems: true, items: { type: string }, description: "Precisa ter o CORE do produto" }
+        limites: { $ref: "#/components/schemas/Limites" }
+    EditarPlano:
+      type: object
+      required: [nome, modulos, limites, versao]
+      additionalProperties: false
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        descricao: { type: [string, "null"], maxLength: 500 }
+        modulos: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+        limites: { $ref: "#/components/schemas/Limites" }
+        versao: { type: string }
+    ModuloEmpresa:
+      type: object
+      required: [codigo, nome, ligado, origem]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
+        ligado: { type: boolean, description: "Situação efetiva" }
+        origem: { type: string, enum: [Plano, ForaDoPlano, LigadoPorExcecao, DesligadoPorExcecao] }
+    Valor:
+      type: object
+      required: [valor]
+      additionalProperties: false
+      properties:
+        valor: { description: "No tipo da definição (bool, número, texto ou JSON)" }
+    Definicao:
+      type: object
+      required: [chave, tipo, modulo, valorPadrao, escoposPermitidos, descricao, somenteStaff]
+      properties:
+        chave: { type: string, example: bot.envios.bloqueioPercentual }
+        tipo: { type: string, enum: [bool, int, decimal, string, enum, json] }
+        modulo: { type: string, example: BOT.CAMPANHAS }
+        valorPadrao: { description: Nível Sistema }
+        escoposPermitidos: { type: array, items: { type: string, enum: [Sistema, Plano, Empresa, Unidade] } }
+        descricao: { type: string }
+        minimo: { type: [number, "null"] }
+        maximo: { type: [number, "null"] }
+        valoresPermitidos: { type: [array, "null"], items: { type: string } }
+        somenteStaff: { type: boolean }
+    DefinicaoDetalhe:
+      allOf:
+        - { $ref: "#/components/schemas/Definicao" }
+        - type: object
+          required: [valores]
+          properties:
+            valores:
+              type: array
+              items:
+                type: object
+                required: [escopo, escopoId, nome, valor]
+                properties:
+                  escopo: { type: string, enum: [Plano, Empresa] }
+                  escopoId: { type: string, format: uuid }
+                  nome: { type: string, description: "Código do plano ou da empresa" }
+                  valor: {}
+    CriarDefinicao:
+      type: object
+      required: [chave, tipo, modulo, valorPadrao, escoposPermitidos, descricao]
+      additionalProperties: false
+      properties:
+        chave: { type: string, pattern: "^(crm|bot)(\\.[A-Za-z0-9]+)+$", maxLength: 150 }
+        tipo: { type: string, enum: [bool, int, decimal, string, enum, json] }
+        modulo: { type: string, pattern: "^(CRM|BOT)\\.[A-Z_]+$" }
+        valorPadrao: {}
+        escoposPermitidos: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [Sistema, Plano, Empresa, Unidade] }, description: Sempre com Sistema }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        minimo: { type: [number, "null"] }
+        maximo: { type: [number, "null"] }
+        valoresPermitidos: { type: [array, "null"], items: { type: string }, description: Só para enum }
+    EditarDefinicao:
+      type: object
+      required: [tipo, modulo, valorPadrao, escoposPermitidos, descricao]
+      additionalProperties: false
+      properties:
+        tipo: { type: string, description: "Igual ao atual (imutável)" }
+        modulo: { type: string, description: "Igual ao atual (imutável)" }
+        valorPadrao: {}
+        escoposPermitidos: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [Sistema, Plano, Empresa, Unidade] } }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        minimo: { type: [number, "null"] }
+        maximo: { type: [number, "null"] }
+        valoresPermitidos: { type: [array, "null"], items: { type: string } }
+    ParametroResolvido:
+      type: object
+      required: [chave, tipo, modulo, valor, origem, escoposPermitidos]
+      properties:
+        chave: { type: string }
+        tipo: { type: string }
+        modulo: { type: string }
+        valor: { description: Valor resolvido }
+        origem: { type: string, enum: [Empresa, Plano, Sistema] }
+        escoposPermitidos: { type: array, items: { type: string } }
+
+x-alteracoes:
+  POST /api/v1/empresas/{id}/licencas: |
+    plano = código de um plano Ativo do produto (400 VALIDACAO campo plano se não existir no produto; 422
+    REGRA_NEGOCIO se Arquivado). Campo novo opcional limites (schema Limites) = sobrescrita.
+  PUT /api/v1/licencas/{id}: |
+    plano = código de um plano do produto (o atual, mesmo arquivado, ou um Ativo); limites (sobrescrita,
+    objeto completo: chave ausente = vale o plano). Resposta e leitura da licença (LicencaDto em GET
+    /api/v1/empresas/{id}) ganham planoId, planoNome, limites e limitesEfetivos.
+  POST /api/v1/empresas/{id}/unidades e POST /api/v1/empresas/{id}/unidades/{unidadeId}/reativar: |
+    422 LIMITE_LICENCA_ATINGIDO quando as unidades ativas já são >= menor MaxUnidades das licenças não
+    canceladas (errors.unidades).
+  Criar, editar (produto acrescentado) e reativar acesso (staff e Minha empresa): |
+    422 LIMITE_LICENCA_ATINGIDO quando acessos Pendente ou Ativo com o produto já são >= MaxUsuarios
+    (errors.produtos com os produtos estourados).
+  GET /api/v1/empresa: |
+    produtos[].vagasTotal = MaxUsuarios efetivo ou null.

@@ -33,3 +33,8 @@
 
 - Rotas, campos, eventos e códigos de erro aparecem porque são o contrato com o painel do staff, a área "Minha empresa" e os produtos (padrão das specs 003 a 006).
 - G1 aprovado em 07/12 (Lucas: "as sete recomendadas").
+- Analyze (07/12, antes do G2): as 29 FRs e os 6 SCs têm task (FR-005, sem preço, não exige código). Ajustes feitos:
+  - FR-001: os valores padrão de parâmetro do plano são gravados pela API de parâmetros (FR-015), não no corpo do plano (research R1, R7).
+  - FR-009 e SC-004: a migração mantém módulos, limites e parâmetros; só `licenca.plano` passa do texto ao código (o ETag muda uma vez e a migração não grava evento, research R4). O teste confere pelo banco, porque a consulta nova não roda no esquema antigo.
+  - FR-026: a edição e a mudança de status da licença continuam avisando sempre, como na 004 (research R10).
+  - T023 e T025 passaram a conferir a auditoria das entidades novas (FR-027).

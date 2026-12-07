@@ -1,0 +1,145 @@
+# Tasks: Planos, módulos, exceções e parâmetros
+
+**Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+
+**Tests**: **OBRIGATÓRIOS** (constituição Art. VI). Toda task de código vem depois de uma task de teste que precisa FALHAR antes da implementação. Registre a evidência do vermelho sob a task (`> Evidência red: <comando + saída resumida>`).
+
+**Formato**: `- [ ] Txxx [P?] [USn?] descrição com caminho`. Caminhos: `src/Tarsys.Backoffice.{Api,Application,Domain,Infrastructure}/`, `tests/Tarsys.Backoffice.{UnitTests,IntegrationTests,ArchitectureTests}/`.
+
+**Pré-condição**: G2 aprovado em 2026-12-07 (Lucas: "G2 aprovado e pode commitar"). Nenhum pacote novo. Uma migração (`AdicionarPlanos`, Gestao, com SQL de dados).
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 [P] Cenário de teste `CenarioPlanos`: cliente do staff (chave), empresa do piloto com licença `Trial` de `CRM` e `TARSYSBOT`, segunda empresa, `ReceptorWebhookFalso` filtrando `ConfiguracaoTenantAlterada` por empresa e produto; helpers para criar plano, pôr a licença num plano, criar acesso com produto (Administrador e staff) e ler a configuração com o `bot-api`/`crm-api`, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/CenarioPlanos.cs` — research R13
+- [ ] T002 [P] Helper `PlanoPadraoAsync(produto)` (plano com todos os módulos e sem limites, criado uma vez por produto e reaproveitado) e troca, nos preparos dos testes da 002/004/005/006 que registram licença, do texto livre pelo código desse plano; nenhuma asserção muda, em `tests/Tarsys.Backoffice.IntegrationTests/Infra/` e nos arquivos que chamam `POST /empresas/{id}/licencas` — plan "Mudanças na fundação", risco 2
+  > Evidência red: só passa a ser necessário quando o T016 exigir plano do catálogo; registrar aqui a suíte antiga verde depois do T016.
+
+---
+
+## Phase 2: Foundational (bloqueia as histórias)
+
+### Testes primeiro
+
+- [ ] T003 [P] Unitário: `CatalogoLimites` e `Limites.Efetivos` (sobrescrita vence, plano depois, ausente = sem chave; chave fora do catálogo e negativo recusados), `Modulos.Efetivos` (plano ∪ ligados − desligados, ordem ordinal), `Parametros.Resolver` (Empresa → Plano → Sistema, com a origem), `Vagas.Cabe`, em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/ResolucaoTests.cs` — data-model "Regras puras", R2, R5, R7
+- [ ] T004 [P] Unitário: `Plano` — `Criar` valida código (padrão), nome, produto licenciável, módulos do produto com o `*.CORE`, limites do catálogo ≥ 0; `Editar` não muda código nem produto; `Arquivar`/`Reativar` e `CONFLITO` na mesma situação, em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/PlanoTests.cs` — R1
+- [ ] T005 [P] Unitário: `Licenca` com plano — `Registrar` e `Editar` recebem `Plano`: produto diferente → `VALIDACAO` (`plano`), arquivado → `REGRA_NEGOCIO` (exceto manter o mesmo plano), grava `PlanoId` e o código em `Plano`, sobrescrita validada pelo catálogo; `ModuloEmpresa` recusa desligar `*.CORE`, em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/LicencaPlanoTests.cs` e `ModuloEmpresaTests.cs` — R3, R5
+- [ ] T006 [P] Unitário: `ParametroValor.Criar` aceita `Plano` quando a definição permite; `ParametroDefinicao.Editar` (chave/tipo/módulo imutáveis, `Sistema` sempre nos escopos) e `ConferirValores` (valor fora da faixa ou do enum novo, ou em escopo retirado → lista dos escopos), em `tests/Tarsys.Backoffice.UnitTests/Domain/Gestao/ParametroDefinicaoEdicaoTests.cs` — R7, FR-017
+- [ ] T007 Integração: migração `AdicionarPlanos` num banco à parte — migra até `20261203163317_AdicionarModulosProduto`, insere empresas e licenças com planos "Trial", "trial", "Plano Básico 2" e "2025" em `CRM` e `TARSYSBOT`, migra para a última e confere: um plano por produto e código derivado (`TRIAL`, `PLANO_BASICO_2`, `P_2025`), `Ativo`, todos os módulos do produto, `Limites = {}`, cada licença com `PlanoId` e `Plano` = código; depois desce para `AdicionarModulosProduto` (tabelas e colunas somem, `Licenca.Plano` com o código) e sobe de novo, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/MigracaoPlanosTests.cs` — R4, FR-009, Art. VIII
+  > O teste é escrito e roda vermelho (tabela `Plano` inexistente) **antes** de gerar a migração.
+
+### Implementação
+
+- [ ] T008 Domain: `CatalogoLimites`, `Limites`, `Modulos`, `Parametros.Resolver`, `Vagas` (T003 verde) em `src/Tarsys.Backoffice.Domain/Gestao/Planos/CatalogoLimites.cs` e `src/Tarsys.Backoffice.Domain/Gestao/Parametros/Resolucao.cs`
+- [ ] T009 Domain: `Plano` (T004 verde) em `src/Tarsys.Backoffice.Domain/Gestao/Planos/Plano.cs`; `Licenca` com `PlanoId`, `LimitesSobrescritos` e as assinaturas novas, `ModuloEmpresa` (T005 verde) em `src/Tarsys.Backoffice.Domain/Gestao/Licencas/`; `ParametroValor`/`ParametroDefinicao` (T006 verde); `Error.Codigos.LimiteLicencaAtingido` em `src/Tarsys.Backoffice.Domain/Abstractions/Error.cs`
+- [ ] T010 Mapeamentos EF (`Plano` com `Limites` `jsonb` e `xmin`, `PlanoModulo`, `ModuloEmpresa`, colunas novas da `Licenca` com `PlanoId` nulo); migração `AdicionarPlanos` gerada com `dotnet ef migrations add` + SQL de dados do R4 no `Up`; `Down` desfaz; SQL gerado revisado (T007 verde), em `src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/` — data-model, R4
+- [ ] T011 Portas: `IPlanoRepositorio`, `IExcecaoModuloRepositorio`, extensões de `IParametroRepositorio` (valor por escopo, valores da definição), `IGestaoConsulta.LimitesAsync`, `IProdutosDaEmpresa` (empresas por plano, por produto, sem valor próprio), `ITravaLimites`; implementações na Infrastructure (`TravaLimites` com `pg_advisory_xact_lock` na conexão da transação), em `src/Tarsys.Backoffice.Application/` e `src/Tarsys.Backoffice.Infrastructure/` — R8, R10
+
+**Checkpoint**: build sem aviso, migração aplicada no Testcontainers, suíte antiga verde (com o T002 aplicado quando o T016 entrar).
+
+---
+
+## Phase 3: US1 — Catálogo de planos (P1) 🎯 MVP
+
+### Testes primeiro
+
+- [ ] T012 [P] [US1] Integração: criar plano (201, `Location`), listar por produto e situação (com `licencas`), detalhe (módulos, limites, valores de parâmetro do plano, `versao`), 409 código repetido no produto (mesmo código em outro produto passa), 400 para módulo de outro produto, sem `*.CORE`, limite fora do catálogo e negativo; editar com `versao` (409 com versão velha); arquivar/reativar (409 na mesma situação); módulos do produto (`GET /produtos/{produto}/modulos`); 403 com token que não é do staff; auditoria gravada, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/PlanosTests.cs` — FR-001–FR-006, FR-027
+
+### Implementação
+
+- [ ] T013 [US1] `CriarPlanoCommand`, `EditarPlanoCommand`, `MudarSituacaoPlanoCommand` com validators; `ListarPlanosQuery`, `ObterPlanoQuery`, `ListarModulosQuery` por projeção `AsNoTracking`, em `src/Tarsys.Backoffice.Application/Gestao/Features/Planos/` — R1, R6
+- [ ] T014 [US1] `StaffPlanosController` (`/api/v1/planos*`, `/api/v1/produtos/{produto}/modulos`) com `[AdministrativeAccess]` (T012 verde) em `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffPlanosController.cs`
+
+---
+
+## Phase 4: US2 + US6 (parte) — Licença com plano e configuração efetiva (P1)
+
+### Testes primeiro
+
+- [ ] T015 [P] [US2] Integração: registrar e editar licença com `plano` = código do catálogo; 400 plano inexistente ou de outro produto; 422 plano arquivado (manter o mesmo arquivado passa); sobrescrita `limites` (aceita, remove, 400 fora do catálogo); leitura da licença em `GET /empresas/{id}` com `planoId`, `planoNome`, `limites`, `limitesEfetivos`; configuração do produto com `licenca.plano` = código, `modulos` do plano, `limites` efetivos (plano + sobrescrita) e válida no schema `configuracao.v1`; `TenantProvisionado` v2 com os módulos do plano; editar o plano (módulos ou limites) → `ConfiguracaoTenantAlterada` para as empresas com licença não cancelada no plano e nenhuma para a empresa com licença cancelada nele nem para empresa de outro plano; renomear o plano → nenhum evento, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LicencaComPlanoTests.cs` — FR-003, FR-007, FR-008, FR-010, FR-025, FR-026, R10, R11
+
+### Implementação
+
+- [ ] T016 [US2] `RegistrarLicencaCommand`/`EditarLicencaCommand` com plano do catálogo e `limites`; `LicencaDto` com os campos novos; `StaffLicencasController` com os campos novos (aplicar o T002 junto) — R3
+- [ ] T017 [US2] `ConsultaConfiguracao` com plano, módulos efetivos (sem exceções ainda: lista vazia) e limites efetivos; `AvisosProdutos.ProvisionarAsync` com os módulos efetivos; `EditarPlanoHandler` grava os eventos do R10 (T015 verde) — R10, R11
+
+---
+
+## Phase 5: US3 — Limites de usuários e unidades (P1)
+
+### Testes primeiro
+
+- [ ] T018 [P] [US3] Integração: `MaxUsuarios = 2` e dois acessos (`Pendente` e `Ativo`) com o Bot → 422 `LIMITE_LICENCA_ATINGIDO` (`errors.produtos = ["TARSYSBOT"]`, nada gravado) ao: Administrador criar acesso com o Bot; Gerente criar colaborador com o Bot; staff criar acesso com o Bot; acrescentar o Bot num acesso existente; reativar um acesso desativado com o Bot. Passa: editar um acesso que já tinha o Bot; criar acesso só com o CRM; depois de desativar um acesso com o Bot. Criar acesso com CRM e Bot com só o Bot estourado → 422 e nada gravado. Baixar o limite de 5 para 2 com 4 acessos → aceito, ninguém perde o produto, próxima liberação 422. Sem `MaxUsuarios` → passa e `vagasTotal = null`; com limite, `GET /api/v1/empresa` → `vagasTotal = 2`. Sessão de suporte aberta não muda `vagasUsadas`, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LimiteUsuariosTests.cs` — FR-019, FR-021, FR-023, FR-024, Q4, Q5
+- [ ] T019 [P] [US3] Integração: `MaxUnidades = 3` com três ativas → 422 ao criar e ao reativar unidade (`errors.unidades`); licenças em CRM (`MaxUnidades = 5`) e Bot (`3`) → vale 3; licença cancelada não conta; sem limite → passa, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LimiteUnidadesTests.cs` — FR-020, Q6
+- [ ] T020 [P] [US3] Integração (concorrência): última vaga do Bot pedida por duas criações de acesso em paralelo (`Task.WhenAll`) → exatamente um 201 e um 422, e a contagem fica no limite; idem para a última unidade, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/LimiteConcorrenciaTests.cs` — FR-022, R8
+
+### Implementação
+
+- [ ] T021 [US3] `RegrasAcesso.ConferirVagasAsync` (trava por empresa e produto em ordem ordinal, `LimitesAsync`, contagem da 005) chamado em `CriarAcessoHandler`, `EditarAcessoHandler` (produtos acrescentados) e `MudarSituacaoAcessoHandler` (reativar); `ObterEmpresaDoAtorHandler` com `vagasTotal`; log estruturado do 422, em `src/Tarsys.Backoffice.Application/Identidade/Features/Acessos/` (T018 e a parte de acessos do T020 verdes) — R8
+- [ ] T022 [US3] `IncluirUnidadeHandler` e reativação em `MudarUnidadeHandler` com trava por empresa e o menor `MaxUnidades` (T019 e a parte de unidades do T020 verdes), em `src/Tarsys.Backoffice.Application/Gestao/Features/Empresas/Unidades/Unidades.cs` — R9
+
+---
+
+## Phase 6: US4 — Exceção de módulo (P2)
+
+### Testes primeiro
+
+- [ ] T023 [P] [US4] Integração: ligar `BOT.CAMPANHAS` fora do plano → aparece na configuração só do piloto (outra empresa no mesmo plano não) e evento para o piloto/Bot; desligar módulo do plano → some; trocar ligado ↔ desligado substitui; remover → volta ao plano e evento; remover sem exceção → 204 sem evento; ligar um módulo que o plano já tem → 204 sem evento (efetivo não mudou); 422 desligar `BOT.CORE`; 422 empresa sem licença do produto; 404 módulo ou empresa inexistente; `GET /empresas/{id}/modulos?produto=` com `ligado` e `origem`, auditoria da exceção (FR-027), em `tests/Tarsys.Backoffice.IntegrationTests/Planos/ExcecoesModuloTests.cs` — FR-011, FR-012, R5, R10
+
+### Implementação
+
+- [ ] T024 [US4] `DefinirExcecaoModuloCommand`, `RemoverExcecaoModuloCommand` (auditados pelo interceptor da 001) (evento só se o efetivo mudou), `ListarModulosEmpresaQuery`; rotas no `StaffEmpresasController`; `ConsultaConfiguracao` com as exceções (T023 verde), em `src/Tarsys.Backoffice.Application/Gestao/Features/Modulos/ExcecoesModulo.cs` — R5, R11
+
+---
+
+## Phase 7: US5 — Parâmetros dos produtos (P2)
+
+### Testes primeiro
+
+- [ ] T025 [P] [US5] Integração (definições): criar `bot.envios.bloqueioPercentual` (int, 100, 50–200, Sistema/Plano/Empresa) → 201 e evento para cada empresa com licença do Bot (nenhum para empresa só com CRM); 409 chave repetida; 400 chave sem o prefixo do produto do módulo, módulo inexistente, escopos sem `Sistema`, padrão do tipo errado; 422 padrão fora da faixa; 422 módulo `BACKOFFICE.*`; editar descrição/faixa → sem evento; editar `valorPadrao` → evento só para empresas sem valor próprio e sem valor no plano; editar escopos → evento para todas do produto; 400 mudar tipo ou módulo; 409 faixa nova deixando um valor de plano fora (detail com o plano); 422 editar `auth.*`; listar por produto e módulo; detalhe com os valores; auditoria de definição e valor (FR-027), em `tests/Tarsys.Backoffice.IntegrationTests/Planos/DefinicoesParametroTests.cs` — FR-013, FR-014, FR-017, R7, R10
+- [ ] T026 [P] [US5] Integração (valores e resolução): valor 120 no plano → configuração do piloto 120 (origem Plano em `GET /empresas/{id}/parametros`) e evento só para empresas do plano sem valor próprio; 150 na empresa → 150 (origem Empresa); remover o da empresa → 120; remover o do plano → 100 (Sistema); 422 escopo não permitido; 422 plano de outro produto; 400 tipo errado; 422 fora da faixa; `auth.*` com valor na empresa (passa, sem evento) e no plano (422); isolamento: valor da empresa A não aparece na B do mesmo plano; `escoposPermitidos` no contrato com `Tenant` no lugar de `Empresa`, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/ValoresParametroTests.cs` — FR-015, FR-016, FR-018, R7, R10
+
+### Implementação
+
+- [ ] T027 [US5] `CriarDefinicaoParametroCommand`, `EditarDefinicaoParametroCommand` (com `ConferirValores`), `DefinirValorParametroCommand` por escopo (o da 001 vira o caso Empresa) e `RemoverValorParametroCommand`; `ListarDefinicoesQuery`, `ObterDefinicaoQuery`, `ParametrosDaEmpresaQuery`; `StaffParametrosController` e a rota de parâmetros no `StaffEmpresasController`; eventos do R10, em `src/Tarsys.Backoffice.Application/Gestao/Features/Parametros/` e `src/Tarsys.Backoffice.Api/Controllers/Gestao/` — R7, R10
+- [ ] T028 [US5] `ConsultaConfiguracao` com o nível Plano na resolução (T025 e T026 verdes) — R11
+
+---
+
+## Phase 8: US6 — Contratos e "Pronto quando" (P1)
+
+- [ ] T029 [P] [US6] Contrato: rotas e métodos de `contracts/planos-parametros-api.openapi.yaml` iguais aos do OpenAPI gerado (filtro `/api/v1/planos`, `/api/v1/parametros`, `/api/v1/produtos/{produto}/modulos`, `/api/v1/empresas/{id}/modulos*`, `/api/v1/empresas/{id}/parametros`), em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoPlanosTests.cs` — FR-029
+- [ ] T030 [P] [US6] Contrato: configuração com plano, sobrescrita, exceção e parâmetros do plano e da empresa passa no `configuracao.v1`; `TenantProvisionado` v2 com módulos de plano passa no schema; exemplo novo `docs/contratos/exemplos/configuracao.com-plano.json` passa no schema, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/` — FR-025, Art. VII
+- [ ] T031 [US6] Descrições de `limites` e `modulos` em `docs/contratos/configuracao.v1.schema.json` e de `modulos` em `docs/contratos/eventos/TenantProvisionado.v2.schema.json`; exemplo novo (T030 verde)
+- [ ] T032 [P] [US6] "Pronto quando" (FR-028): o roteiro do quickstart de ponta a ponta — plano `BOT_INICIAL`, licença do piloto nele, exceção `BOT.CAMPANHAS`, definição com 120 no plano; receptor com `ConfiguracaoTenantAlterada`; `bot-api` lê módulos `BOT.AUTOMACOES`, `BOT.CAMPANHAS`, `BOT.CORE`, `limites = { MaxInstancias: 1, MaxUsuarios: 2 }` e o parâmetro em 120; dois acessos com o Bot, o terceiro → 422 pelo Administrador; `vagasTotal = 2`, em `tests/Tarsys.Backoffice.IntegrationTests/Planos/ProntoQuandoPlanosTests.cs`
+
+---
+
+## Phase 9: Docs e polimento
+
+- [ ] T033 [P] `docs/front/16-staff-planos-e-modulos.md` (novo): planos (lista, criar, editar com `versao`, arquivar/reativar, aviso "muda a configuração de N empresas"), módulos do produto, exceções na empresa (efetivos com origem, ligar/desligar/remover, `*.CORE` travado); diagrama, estados e todos os erros — spec "Fluxos para o front", SC-006
+- [ ] T034 [P] `docs/front/17-staff-parametros.md` (novo): definições (criar, editar, imutáveis, 409 da faixa), valores no plano e na empresa, valor resolvido com a origem; tipos de valor no JSON; diagrama, estados e erros — SC-006
+- [ ] T035 [P] `docs/front/00` (`LIMITE_LICENCA_ATINGIDO` com exemplo de ProblemDetails e `errors`), `09` (`vagasTotal`, 422 nas três liberações, desabilitar o produto sem vaga), `10` (atalhos), `11` (422 de unidade), `12` (plano do catálogo, sobrescrita, limites efetivos), `13` (422 do staff) e `README` (16 e 17)
+- [ ] T036 [P] `docs/contratos/erros.md` (formato do `errors` do 422) e `README`; visão §8.3 (módulos só leitura, Q7) e §8.1 com as marcas `[Lucas, 07/12]`; `docs/padroes/README.md` (seção 007: trava de limite, expand/contract da licença); `docs/processo/homologacao-render.md` (a migração cria planos legados; conferir depois do deploy); roadmap (007 com o que ficou para o contract)
+- [ ] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração e SQL de dados revisados, links dos docs conferidos; quickstart seguido; `revisao.md` com os desvios do plano, os achados e o aviso ao CRM e ao Bot
+
+---
+
+## Dependências e ordem
+
+- Setup (T001–T002) e Foundational (T003–T011) antes de tudo; o T002 é aplicado junto com o T016 (quando o plano passa a ser obrigatório).
+- US1 (T012–T014) antes de US2 (T015–T017): a licença precisa do catálogo.
+- US3 (T018–T022) depende de US2 (limites efetivos na licença).
+- US4 (T023–T024) e US5 (T025–T028) dependem de US2; independentes entre si (arquivos diferentes, exceto `ConsultaConfiguracao`: T024 e T028 em sequência).
+- Phase 8 depois das histórias (o "Pronto quando" usa todas); Phase 9 por último (T033–T036 em paralelo, T037 fecha).
+
+## Paralelo
+
+- T001 e T002 juntas; T003–T006 juntas; T007 sozinha (banco à parte).
+- Testes de cada fase marcados [P] juntos (arquivos diferentes).
+- T033–T036 juntas.
+
+## Estratégia
+
+MVP = Foundational + US1 + US2 (o plano chega ao produto pela configuração) + US3 (o limite que a Tarsys precisa para vender). Depois US4 e US5 (P2). O "Pronto quando" (T032) fecha a feature.

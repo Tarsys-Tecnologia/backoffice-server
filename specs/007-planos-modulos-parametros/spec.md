@@ -185,7 +185,7 @@ O CRM e o Bot leem a configuração da 004 e recebem, já resolvidos, os módulo
 
 **Plano (catálogo)**
 
-- **FR-001**: O staff MUST criar, listar, ler, editar, arquivar e reativar planos por produto licenciável (`CRM`, `TARSYSBOT`). Campos: `codigo` (único por produto, maiúsculas, dígitos e `_`, imutável), `nome`, `descricao` opcional, `modulos` (códigos do catálogo do mesmo produto, ao menos o `*.CORE`), `limites` (mapa do catálogo de limites → inteiro ≥ 0), `parametros` (valores padrão no escopo Plano, FR-015) e situação (`Ativo | Arquivado`). Não há exclusão. [Proposta, visão §8.1]
+- **FR-001**: O staff MUST criar, listar, ler, editar, arquivar e reativar planos por produto licenciável (`CRM`, `TARSYSBOT`). Campos: `codigo` (único por produto, maiúsculas, dígitos e `_`, imutável), `nome`, `descricao` opcional, `modulos` (códigos do catálogo do mesmo produto, ao menos o `*.CORE`), `limites` (mapa do catálogo de limites → inteiro ≥ 0), valores padrão de parâmetro (gravados no escopo Plano pela API de parâmetros, FR-015, e mostrados na leitura do plano) e situação (`Ativo | Arquivado`). Não há exclusão. [Proposta, visão §8.1]
 - **FR-002**: O catálogo de limites MUST ser fixo: `MaxUsuarios`, `MaxUnidades`, `MaxInstancias`, `MaxMensagensMes`. Outra chave → `400 VALIDACAO`. Novo limite = mudança de código e de contrato. [Lucas, 07/12, Q2]
 - **FR-003**: Alterar módulos, limites ou valores de parâmetro de um plano MUST valer na hora para todas as licenças não canceladas que o usam, com `ConfiguracaoTenantAlterada` para cada empresa afetada (FR-025). Não há versão de plano. [Lucas, 07/12, Q3]
 - **FR-004**: Plano `Arquivado` MUST NOT ser escolhido para licença nova nem para troca de plano (`422 REGRA_NEGOCIO`); as licenças que já o usam não mudam.
@@ -199,7 +199,7 @@ O CRM e o Bot leem a configuração da 004 e recebem, já resolvidos, os módulo
 
 - **FR-007**: Criar e editar licença MUST exigir `plano` = código de um plano do catálogo do mesmo produto (`400 VALIDACAO` se não existir ou for de outro produto; `422` se arquivado, FR-004). O texto livre da 002 deixa de ser aceito.
 - **FR-008**: A licença MUST aceitar `limites` de sobrescrita (mesmo catálogo do FR-002, inteiro ≥ 0); chave ausente na sobrescrita = vale o plano. O limite efetivo de cada chave é a sobrescrita, se houver, senão o do plano, senão sem limite.
-- **FR-009**: A migração MUST ligar cada licença existente a um plano do catálogo sem mudar o que o produto recebe: um plano por produto e texto distinto de plano, com o código derivado do texto, todos os módulos do produto e nenhum limite. [Lucas, 07/12, Q1]
+- **FR-009**: A migração MUST ligar cada licença existente a um plano do catálogo sem mudar os módulos, limites e parâmetros que o produto recebe (só `licenca.plano` passa do texto ao código): um plano por produto e texto distinto de plano, com o código derivado do texto, todos os módulos do produto e nenhum limite. [Lucas, 07/12, Q1]
 - **FR-010**: A resposta da licença (staff) MUST trazer o plano (código e nome), a sobrescrita e os limites efetivos.
 
 **Exceção de módulo (ModuloEmpresa)**
@@ -228,7 +228,7 @@ O CRM e o Bot leem a configuração da 004 e recebem, já resolvidos, os módulo
 **Configuração e eventos**
 
 - **FR-025**: A configuração (`configuracao.v1`) MUST trazer `licenca.plano` = código do plano, `modulos` efetivos (FR-012), `limites` efetivos (FR-008) e `parametros` resolvidos (FR-016), sem mudar o schema (só a descrição de `limites`, que deixa de dizer "vazio até o catálogo de planos").
-- **FR-026**: Toda gravação que muda a configuração de uma empresa num produto (plano, licença, sobrescrita, exceção, definição, valor de parâmetro) MUST gravar `ConfiguracaoTenantAlterada` v1 para cada empresa e produto afetados, na mesma transação (outbox da 001/004). Mudança sem efeito na configuração de uma empresa não gera evento para ela.
+- **FR-026**: Toda gravação que muda a configuração de uma empresa num produto (plano, licença, sobrescrita, exceção, definição, valor de parâmetro) MUST gravar `ConfiguracaoTenantAlterada` v1 para cada empresa e produto afetados, na mesma transação (outbox da 001/004). Mudança sem efeito na configuração de uma empresa não gera evento para ela; a edição e a mudança de status da licença continuam avisando sempre, como na 004 (research R10).
 - **FR-027**: Toda alteração desta feature MUST ser auditada pelo interceptor da 001 (plano, exceção, definição, valor, licença).
 
 **Pronto quando**
@@ -285,7 +285,7 @@ Painel do staff e área "Minha empresa" (fronts em outros projetos). Os arquivos
 - **SC-001**: O "Pronto quando" passa num teste automatizado de ponta a ponta (FR-028).
 - **SC-002**: Nenhum caminho de liberação de produto ou de criação de unidade passa do limite: 100% das rotas que liberam produto (criar, alterar, reativar acesso; Minha empresa e staff) e que criam ou reativam unidade têm teste do 422, inclusive o de concorrência (FR-022).
 - **SC-003**: Toda mudança que altera a configuração de uma empresa gera exatamente um `ConfiguracaoTenantAlterada` por empresa e produto afetados, e nenhuma empresa não afetada recebe evento (testes por tipo de mudança).
-- **SC-004**: A migração não muda o que nenhum produto recebe: a configuração de cada empresa existente tem o mesmo conteúdo antes e depois (teste com licenças da 002–006).
+- **SC-004**: A migração não muda os módulos, os limites nem os parâmetros que um produto recebe: toda licença existente fica num plano com todos os módulos do produto e sem limites (teste da migração com licenças em texto livre); só `licenca.plano` passa do texto ao código.
 - **SC-005**: O login, a gestão de acessos e o modo suporte não regridem: a suíte da 001–006 continua verde.
 - **SC-006**: Os fluxos 16 e 17 e as alterações de 09–13 permitem ao painel e à área "Minha empresa" implementar a feature sem consultar o código.
 
