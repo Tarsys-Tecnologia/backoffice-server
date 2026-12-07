@@ -38,7 +38,8 @@
     "modulos": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^(CRM|BOT)\\.[A-Z_]+$" }
+      "items": { "type": "string", "pattern": "^(CRM|BOT)\\.[A-Z_]+$" },
+      "description": "Módulos efetivos na hora do provisionamento (spec 007): os do plano da licença com as exceções da empresa aplicadas, em ordem ordinal. Mudanças depois chegam por ConfiguracaoTenantAlterada; a configuração é a fonte da verdade."
     },
     "unidades": {
       "type": "array",

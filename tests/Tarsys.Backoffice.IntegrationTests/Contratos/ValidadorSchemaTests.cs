@@ -13,6 +13,7 @@ public sealed class ValidadorSchemaTests
     public static TheoryData<string, string> Exemplos() => new()
     {
         { "configuracao.v1.schema.json", "exemplos/configuracao.v1.json" },
+        { "configuracao.v1.schema.json", "exemplos/configuracao.com-plano.json" }, // spec 007, T030
         { "eventos/TenantProvisionado.v2.schema.json", "eventos/exemplos/TenantProvisionado.v2.json" },
         { "eventos/ConfiguracaoTenantAlterada.v1.schema.json", "eventos/exemplos/ConfiguracaoTenantAlterada.v1.json" },
         { "eventos/AcessoRevogado.v1.schema.json", "eventos/exemplos/AcessoRevogado.v1.json" },

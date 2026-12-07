@@ -37,13 +37,13 @@
       "type": "array",
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^(CRM|BOT)\\.[A-Z_]+$" },
-      "description": "Módulos ligados, já com as exceções (ModuloEmpresa) aplicadas."
+      "description": "Módulos ligados (spec 007): os do plano da licença, mais os ligados por exceção da empresa, menos os desligados por exceção; em ordem ordinal. O *.CORE nunca é desligado. Licença sem plano (banco sem a migração de dados da 007): todos os módulos do produto."
     },
     "limites": {
       "type": "object",
       "propertyNames": { "pattern": "^Max[A-Za-z]+$" },
       "additionalProperties": { "type": "integer", "minimum": 0 },
-      "description": "Limites da licença (do plano, com a sobrescrita da licença). Ex.: MaxUsuarios, MaxUnidades, MaxInstancias, MaxMensagensMes. Chave ausente = sem limite para ela; objeto vazio = nenhum limite (enquanto não houver catálogo de planos, a configuração vai vazia, spec 004 FR-006)."
+      "description": "Limites efetivos da licença (spec 007): os do plano, com a sobrescrita da licença por cima, chave a chave. Catálogo fixo: MaxUsuarios, MaxUnidades, MaxInstancias, MaxMensagensMes. Chave ausente = sem limite para ela; objeto vazio = nenhum limite (como nos planos legados criados pela migração). O Backoffice aplica MaxUsuarios e MaxUnidades; MaxInstancias e MaxMensagensMes são do produto."
     },
     "parametros": {
       "type": "array",
@@ -53,7 +53,7 @@
         "required": ["chave", "valor", "escoposPermitidos"],
         "properties": {
           "chave": { "type": "string", "pattern": "^[a-z]+(\\.[A-Za-z0-9]+)+$" },
-          "valor": { "description": "Valor resolvido, no tipo da definição (bool, int, decimal, string, enum ou json)." },
+          "valor": { "description": "Valor resolvido, no tipo da definição (bool, int, decimal, string, enum ou json): o da empresa (Tenant), senão o do plano da licença, senão o padrão (Sistema). O nível Unidade fica com o produto." },
           "escoposPermitidos": {
             "type": "array",
             "minItems": 1,

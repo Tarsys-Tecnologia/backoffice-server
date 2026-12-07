@@ -153,7 +153,7 @@ public sealed class PlanosTests(BackofficeFactory factory)
         (await Staff.PostAsync($"/api/v1/planos/{plano.Id}/reativar", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         deNovo.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await Staff.PostAsync($"/api/v1/planos/{plano.Id}/apagar", null, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Staff.PostAsync($"/api/v1/planos/{plano.Id}/apagar", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound, "a rota só aceita arquivar e reativar, como no contrato");
         (await Staff.PostAsync($"/api/v1/planos/{Guid.NewGuid()}/arquivar", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await factory.ConsultarAsync<long>($"select count(*) from comum.\"Auditoria\" where \"Entidade\" = 'Gestao.Plano' and \"EntidadeId\" = '{plano.Id}'"))
             .Should().Be(3, "criar, arquivar e reativar");

@@ -43,7 +43,7 @@ public sealed class StaffPlanosController(IDispatcher dispatcher) : ControllerBa
             request.Modulos ?? [], request.Limites, request.Versao ?? string.Empty), ct));
     }
 
-    [HttpPost("planos/{id:guid}/{acao}")]
+    [HttpPost("planos/{id:guid}/{acao:regex(^(arquivar|reativar)$)}")]
     public async Task<IActionResult> MudarSituacao(Guid id, string acao, CancellationToken ct) =>
         this.ToNoContent(await dispatcher.Send(new MudarSituacaoPlanoCommand(id, acao), ct));
 }

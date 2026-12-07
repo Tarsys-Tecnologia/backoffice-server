@@ -1,0 +1,39 @@
+{
+  "tenantId": "5b0e1f8a-3c2d-4e5f-8a9b-1c2d3e4f5a6b",
+  "produto": "TARSYSBOT",
+  "versao": "W/\"57\"",
+  "geradoEm": "2026-12-10T12:00:00Z",
+  "empresa": {
+    "codigo": "EXEMPLO",
+    "nome": "Depósito Exemplo",
+    "fusoHorario": "America/Araguaina",
+    "ativa": true
+  },
+  "licenca": {
+    "status": "Ativa",
+    "plano": "BOT_INICIAL",
+    "validaDe": "2026-12-01T00:00:00Z",
+    "validaAte": null
+  },
+  "modulos": ["BOT.AUTOMACOES", "BOT.CAMPANHAS", "BOT.CORE"],
+  "limites": {
+    "MaxInstancias": 1,
+    "MaxMensagensMes": 3000,
+    "MaxUsuarios": 2
+  },
+  "parametros": [
+    {
+      "chave": "bot.envios.bloqueioPercentual",
+      "valor": 120,
+      "escoposPermitidos": ["Sistema", "Plano", "Tenant"]
+    },
+    {
+      "chave": "bot.envios.janelaMinutos",
+      "valor": 45,
+      "escoposPermitidos": ["Sistema", "Tenant"]
+    }
+  ],
+  "unidades": [
+    { "id": "7c6b5a49-3827-4615-9e8d-7c6b5a493827", "nome": "Loja Centro", "ativa": true }
+  ]
+}
