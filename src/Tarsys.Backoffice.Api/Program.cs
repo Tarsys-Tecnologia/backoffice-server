@@ -129,6 +129,11 @@ if (mercadoPago.Validar(ambienteLocal).Concat(cobranca.Validar(ambienteLocal)).T
 
 builder.Services.Configure<MercadoPagoOpcoes>(builder.Configuration.GetSection(MercadoPagoOpcoes.Secao));
 builder.Services.Configure<CobrancaOpcoes>(builder.Configuration.GetSection(CobrancaOpcoes.Secao));
+if (cobranca.Ativa)
+{
+    builder.Services.AddHostedService<CobrancaWorker>();
+}
+
 builder.Services.AddHttpClient<GatewayMercadoPago>(http =>
 {
     http.BaseAddress = new Uri(mercadoPago.UrlApi);

@@ -116,7 +116,9 @@ public sealed class Faturamento(ICobrancaRepositorio repositorio, IParametros pa
         }
 
         licenca.AvancarCiclo();
-        if (licenca.EstaIsenta(hoje) || !conta.Cobravel)
+        // Fatura do ciclo já existente (ciclo reajustado, geração manual do staff): o ciclo anda e a etapa segue com as outras.
+        if (licenca.EstaIsenta(hoje) || !conta.Cobravel
+            || await repositorio.FaturaDoCicloExisteAsync(licenca.Id, vencimento, ct).ConfigureAwait(false))
         {
             return false;
         }

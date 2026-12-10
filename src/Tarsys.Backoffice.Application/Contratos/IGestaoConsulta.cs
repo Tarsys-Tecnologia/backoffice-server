@@ -31,6 +31,12 @@ public interface IGestaoConsulta
     /// licença não aparece; limite nulo = sem limite.
     /// </summary>
     Task<IReadOnlyDictionary<string, LimitesConsulta>> LimitesAsync(Guid empresaId, CancellationToken ct);
+
+    /// <summary>
+    /// Aviso de cobrança por produto (spec 008, FR-022): há fatura Vencida e, pela mais antiga, a data da suspensão
+    /// (vencimento + tolerância + 1). Produto sem fatura vencida não aparece. Sem valores: o Gerente também vê.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, DateOnly>> SuspensoesPrevistasAsync(Guid empresaId, CancellationToken ct);
 }
 
 /// <summary>Limites aplicados pelo Backoffice (spec 007, FR-019, FR-020); nulo = sem limite.</summary>
