@@ -50,6 +50,9 @@ public interface ICobrancaRepositorio
     /// <summary>Faturas com cobrança Pendente, as mais antigas primeiro, no máximo <paramref name="maximo"/>.</summary>
     Task<IReadOnlyList<Guid>> FaturasComCobrancaPendenteAsync(int maximo, CancellationToken ct);
 
+    /// <summary>Já há fatura da licença para o ciclo que começa nesta data (qualquer situação)?</summary>
+    Task<bool> FaturaDoCicloExisteAsync(Guid licencaId, DateOnly cicloInicio, CancellationToken ct);
+
     /// <summary>A licença tem outra fatura Vencida além de <paramref name="exceto"/>?</summary>
     Task<bool> TemOutraVencidaAsync(Guid licencaId, Guid exceto, CancellationToken ct);
 

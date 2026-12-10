@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Domain.Gestao.Cobranca;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Planos;
@@ -7,8 +9,24 @@ using Tarsys.Backoffice.Domain.Gestao.Planos;
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
 /// <summary>Implementa <see cref="IGestaoConsulta"/> com projeção e sem rastreamento (research R11 da spec 003).</summary>
-public sealed class GestaoConsulta(GestaoDbContext contexto) : IGestaoConsulta
+public sealed class GestaoConsulta(GestaoDbContext contexto, IParametros parametros) : IGestaoConsulta
 {
+    public async Task<IReadOnlyDictionary<string, DateOnly>> SuspensoesPrevistasAsync(Guid empresaId, CancellationToken ct)
+    {
+        var vencidas = await contexto.Set<Fatura>().AsNoTracking()
+            .Where(f => f.EmpresaId == empresaId && f.Situacao == SituacaoFatura.Vencida)
+            .GroupBy(f => f.Produto)
+            .Select(g => new { Produto = g.Key, Vencimento = g.Min(f => f.Vencimento) })
+            .ToListAsync(ct).ConfigureAwait(false);
+        if (vencidas.Count == 0)
+        {
+            return new Dictionary<string, DateOnly>(StringComparer.Ordinal);
+        }
+
+        var tolerancia = await parametros.ObterAsync<int>("cobranca.toleranciaDias", empresaId, ct).ConfigureAwait(false);
+        return vencidas.ToDictionary(v => v.Produto, v => Inadimplencia.SuspensaoPrevistaEm(v.Vencimento, tolerancia), StringComparer.Ordinal);
+    }
+
     public async Task<IReadOnlyDictionary<string, LimitesConsulta>> LimitesAsync(Guid empresaId, CancellationToken ct)
     {
         var licencas = await contexto.Set<Licenca>().AsNoTracking()

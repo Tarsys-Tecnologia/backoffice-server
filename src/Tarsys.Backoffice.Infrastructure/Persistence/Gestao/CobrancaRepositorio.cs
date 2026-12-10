@@ -72,6 +72,9 @@ public sealed class CobrancaRepositorio(GestaoDbContext contexto) : ICobrancaRep
             .OrderBy(l => l.ProximoVencimento).Select(l => l.Id)
             .ToListAsync(ct).ConfigureAwait(false);
 
+    public Task<bool> FaturaDoCicloExisteAsync(Guid licencaId, DateOnly cicloInicio, CancellationToken ct) =>
+        contexto.Set<Fatura>().AnyAsync(f => f.LicencaId == licencaId && f.CicloInicio == cicloInicio, ct);
+
     public async Task<IReadOnlyList<Guid>> FaturasAsync(SituacaoFatura situacao, DateOnly vencimentoAntesDe, CancellationToken ct) =>
         await contexto.Set<Fatura>().AsNoTracking()
             .Where(f => f.Situacao == situacao && f.Vencimento < vencimentoAntesDe)
