@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — cobrança e gateway (v1, spec 008)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff) e
+    Administrador do cliente (Bearer do conta-web com escopo backoffice.financeiro). Dinheiro sempre em centavos
+    (inteiro, BRL). Datas de vencimento em `date` no fuso da empresa. Toda gravação é auditada.
+    Fluxos: docs/front/18-staff-precos-e-extras.md, 19-staff-faturas.md, 20-minha-empresa-faturas.md.
+    O aviso do Mercado Pago está em contracts/aviso-mercadopago.md (rota anônima, fora deste arquivo de segurança).
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/planos/{id}/preco:
+    put:
+      summary: Define ou remove o preço mensal do plano (FR-001)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [precoMensal, versao]
+              properties:
+                precoMensal: { type: [integer, "null"], minimum: 0, examples: [14990] }
+                versao: { type: string }
+      responses:
+        "204": { description: Gravado; vale para a próxima fatura de cada licença }
+        "400": { description: VALIDACAO }
+        "404": { description: Plano não existe }
+        "409": { description: CONFLITO (versão) }
+
+  /api/v1/produtos/{produto}/precos-extras:
+    get:
+      summary: Catálogo de extras do produto (FR-002)
+      parameters: [ { $ref: "#/components/parameters/Produto" } ]
+      responses:
+        "200":
+          description: Catálogo e versão
+          content: { application/json: { schema: { $ref: "#/components/schemas/CatalogoExtras" } } }
+    put:
+      summary: Substitui o catálogo de extras do produto inteiro (FR-002)
+      parameters: [ { $ref: "#/components/parameters/Produto" } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CatalogoExtras" } } }
+      responses:
+        "204": { description: Gravado }
+        "400": { description: "VALIDACAO (item fora do catálogo de limites ou dos módulos do produto, preço negativo, item repetido)" }
+        "409": { description: CONFLITO (versão do catálogo) }
+
+  /api/v1/licencas/{id}/mensalidade:
+    get:
+      summary: Prévia da mensalidade da licença (FR-003, FR-004)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "200":
+          description: Itens, total e avisos
+          content: { application/json: { schema: { $ref: "#/components/schemas/Mensalidade" } } }
+        "404": { description: Licença não existe }
+
+  /api/v1/licencas/{id}/cobranca/iniciar:
+    post:
+      summary: Liga a cobrança de uma licença Ativa anterior à 008 (research R17)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [primeiroVencimento]
+              properties: { primeiroVencimento: { type: string, format: date } }
+      responses:
+        "204": { description: Ciclo gravado; a primeira fatura nasce na data de geração }
+        "404": { description: Licença não existe }
+        "409": { description: CONFLITO (licença já tem ciclo ou não está Ativa) }
+        "422": { description: "REGRA_NEGOCIO (mensalidade zero, isenta, empresa sem documento — errors.documento)" }
+
+  /api/v1/licencas/{id}/isencao:
+    put:
+      summary: Marca a licença como isenta (FR-020)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 3, maxLength: 200 }
+                ate: { type: [string, "null"], format: date }
+      responses:
+        "204": { description: Gravado }
+        "400": { description: VALIDACAO }
+        "404": { description: Licença não existe }
+    delete:
+      summary: Remove a isenção (FR-020)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "204": { description: Removida }
+        "404": { description: Licença não existe }
+
+  /api/v1/faturas:
+    get:
+      summary: Lista faturas (FR-018)
+      parameters:
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: produto, in: query, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+        - { name: situacao, in: query, schema: { type: string, enum: [Aberta, Vencida, Paga, Cancelada] } }
+        - { name: conferir, in: query, schema: { type: boolean } }
+        - { name: vencimentoDe, in: query, schema: { type: string, format: date } }
+        - { name: vencimentoAte, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanho, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: Página
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, total]
+                properties:
+                  itens: { type: array, items: { $ref: "#/components/schemas/FaturaResumo" } }
+                  total: { type: integer }
+
+  /api/v1/faturas/{id}:
+    get:
+      summary: Detalhe da fatura (FR-018)
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "200":
+          description: Fatura com itens, cobranças e pagamentos
+          content: { application/json: { schema: { $ref: "#/components/schemas/Fatura" } } }
+        "404": { description: Não existe }
+
+  /api/v1/faturas/{id}/{acao}:
+    post:
+      summary: Baixa manual, prorrogação ou cancelamento (FR-019)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: acao, in: path, required: true, schema: { type: string, enum: [baixar, prorrogar, cancelar] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - title: baixar
+                  type: object
+                  required: [pagoEm, observacao, versao]
+                  properties:
+                    pagoEm: { type: string, format: date-time }
+                    observacao: { type: string, minLength: 3, maxLength: 500 }
+                    versao: { type: string }
+                - title: prorrogar
+                  type: object
+                  required: [vencimento, motivo, versao]
+                  properties:
+                    vencimento: { type: string, format: date }
+                    motivo: { type: string, minLength: 3, maxLength: 200 }
+                    versao: { type: string }
+                - title: cancelar
+                  type: object
+                  required: [motivo, versao]
+                  properties:
+                    motivo: { type: string, minLength: 3, maxLength: 200 }
+                    versao: { type: string }
+      responses:
+        "204": { description: Feito; baixa pode reativar a licença suspensa por inadimplência }
+        "400": { description: VALIDACAO }
+        "404": { description: Não existe }
+        "409": { description: CONFLITO (fatura Paga ou Cancelada, ou versão) }
+
+  /api/v1/empresa/faturas:
+    get:
+      summary: Faturas da própria empresa (Administrador, FR-021)
+      security: [ { BearerContaWeb: [backoffice.financeiro] } ]
+      parameters:
+        - { name: situacao, in: query, schema: { type: string, enum: [Aberta, Vencida, Paga, Cancelada] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanho, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: Página
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [itens, total]
+                properties:
+                  itens: { type: array, items: { $ref: "#/components/schemas/FaturaResumo" } }
+                  total: { type: integer }
+        "401": { description: NAO_AUTORIZADO }
+        "403": { description: "PROIBIDO (sem o escopo ou cargo diferente de Administrador)" }
+
+  /api/v1/empresa/faturas/{id}:
+    get:
+      summary: Detalhe de uma fatura da própria empresa (FR-021)
+      security: [ { BearerContaWeb: [backoffice.financeiro] } ]
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "200":
+          description: Fatura (sem observações internas do staff)
+          content: { application/json: { schema: { $ref: "#/components/schemas/FaturaCliente" } } }
+        "403": { description: PROIBIDO }
+        "404": { description: Não existe ou é de outra empresa }
+
+  /api/v1/empresa/faturas/{id}/pix:
+    post:
+      summary: Cria ou devolve a cobrança Pix da fatura (FR-009)
+      security: [ { BearerContaWeb: [backoffice.financeiro] } ]
+      parameters: [ { $ref: "#/components/parameters/Id" } ]
+      responses:
+        "200":
+          description: Cobrança Pix
+          content: { application/json: { schema: { $ref: "#/components/schemas/CobrancaPix" } } }
+        "403": { description: PROIBIDO }
+        "404": { description: Não existe ou é de outra empresa }
+        "409": { description: CONFLITO (fatura Paga ou Cancelada) }
+        "422": { description: REGRA_NEGOCIO (licença cancelada) }
+        "503": { description: GATEWAY_INDISPONIVEL }
+
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+    BearerContaWeb: { type: http, scheme: bearer, bearerFormat: JWT, description: "conta-web, escopo backoffice.financeiro, cargo Administrador" }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Produto: { name: produto, in: path, required: true, schema: { type: string, enum: [CRM, TARSYSBOT] } }
+  schemas:
+    CatalogoExtras:
+      type: object
+      required: [itens]
+      properties:
+        versao: { type: string, description: "Obrigatória no PUT quando o catálogo já existe" }
+        itens:
+          type: array
+          items:
+            type: object
+            required: [tipo, item, precoUnitario]
+            properties:
+              tipo: { type: string, enum: [Limite, Modulo] }
+              item: { type: string, examples: [MaxInstancias, BOT.ATENDIMENTO] }
+              precoUnitario: { type: integer, minimum: 0, examples: [5990] }
+    Mensalidade:
+      type: object
+      required: [itens, total, avisos]
+      properties:
+        itens: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        total: { type: integer }
+        avisos:
+          type: array
+          items:
+            type: object
+            required: [codigo, item]
+            properties:
+              codigo: { type: string, enum: [ExtraSemPreco, ExtraIlimitado, PlanoSemPreco] }
+              item: { type: string }
+        isenta: { type: boolean }
+        proximoVencimento: { type: [string, "null"], format: date }
+    Item:
+      type: object
+      required: [tipo, descricao, quantidade, precoUnitario, total]
+      properties:
+        tipo: { type: string, enum: [Plano, Extra] }
+        descricao: { type: string }
+        quantidade: { type: integer, minimum: 1 }
+        precoUnitario: { type: integer }
+        total: { type: integer }
+    FaturaResumo:
+      type: object
+      required: [id, empresaId, licencaId, produto, vencimento, situacao, total, conferir]
+      properties:
+        id: { type: string, format: uuid }
+        empresaId: { type: string, format: uuid }
+        empresaCodigo: { type: string }
+        licencaId: { type: string, format: uuid }
+        produto: { type: string, enum: [CRM, TARSYSBOT] }
+        cicloInicio: { type: string, format: date }
+        cicloFim: { type: string, format: date }
+        vencimento: { type: string, format: date }
+        situacao: { type: string, enum: [Aberta, Vencida, Paga, Cancelada] }
+        total: { type: integer }
+        conferir: { type: boolean }
+        suspensaoPrevistaEm: { type: [string, "null"], format: date }
+    Fatura:
+      allOf:
+        - { $ref: "#/components/schemas/FaturaResumo" }
+        - type: object
+          properties:
+            vencimentoOriginal: { type: string, format: date }
+            itens: { type: array, items: { $ref: "#/components/schemas/Item" } }
+            cobrancas:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  provedor: { type: string }
+                  idExterno: { type: string }
+                  situacao: { type: string, enum: [Pendente, Paga, Expirada, Cancelada] }
+                  expiraEm: { type: string, format: date-time }
+            pagamentos:
+              type: array
+              items:
+                type: object
+                properties:
+                  forma: { type: string, enum: [Gateway, Manual] }
+                  valor: { type: integer }
+                  pagoEm: { type: string, format: date-time }
+                  observacao: { type: [string, "null"] }
+            motivoConferencia: { type: [string, "null"] }
+            motivoCancelamento: { type: [string, "null"] }
+            motivoProrrogacao: { type: [string, "null"] }
+            versao: { type: string }
+    FaturaCliente:
+      allOf:
+        - { $ref: "#/components/schemas/FaturaResumo" }
+        - type: object
+          properties:
+            itens: { type: array, items: { $ref: "#/components/schemas/Item" } }
+            pagaEm: { type: [string, "null"], format: date-time }
+    CobrancaPix:
+      type: object
+      required: [faturaId, codigoPix, expiraEm, valor]
+      properties:
+        faturaId: { type: string, format: uuid }
+        codigoPix: { type: string, description: Copia-e-cola }
+        qrBase64: { type: [string, "null"], description: "PNG em base64, quando o gateway mandar; senão o front gera o QR do codigoPix" }
+        expiraEm: { type: string, format: date-time }
+        valor: { type: integer }
+
+x-alteracoes:
+  - rota: GET /api/v1/empresa
+    mudanca: "produtos[].cobranca = { faturaVencida: bool, suspensaoPrevistaEm: date|null } (FR-022, Administrador e Gerente)"
+  - rota: "POST /api/v1/empresas/{id}/licencas e POST /api/v1/licencas/{id}/ativar"
+    mudanca: "422 REGRA_NEGOCIO com errors.documento quando a mensalidade > 0 e a empresa não tem CPF/CNPJ válido (FR-027); a ativação paga gera a primeira fatura (FR-005)"
+  - rota: "GET /api/v1/empresas/{id} (licencas[])"
+    mudanca: "proximoVencimento, isenta, isentaAte, motivoSuspensao"
+  - rota: "POST /api/v1/licencas/{id}/suspender"
+    mudanca: "grava motivoSuspensao = Staff; reativar limpa"
+  - rota: "GET /api/v1/planos e /api/v1/planos/{id}"
+    mudanca: "precoMensal (centavos ou null)"
