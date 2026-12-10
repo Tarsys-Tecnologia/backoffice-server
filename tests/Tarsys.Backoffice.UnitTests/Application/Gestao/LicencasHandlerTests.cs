@@ -3,6 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Application.Gestao.Cobranca;
 using Tarsys.Backoffice.Application.Gestao.Features.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
@@ -23,9 +24,15 @@ public sealed class LicencasHandlerTests
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
 
+    private readonly ICobrancaRepositorio _cobranca = Substitute.For<ICobrancaRepositorio>();
+
     private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio);
 
-    private RegistrarLicencaHandler Registrar => new(_repositorio, Avisos, _relogio);
+    /// <summary>Sem plano lido pelo repositório da cobrança: a ativação não cobra nada (os casos de cobrança estão na integração).</summary>
+    private Faturamento Faturamento => new(_cobranca, Substitute.For<IParametros>(), Substitute.For<IContatosDaEmpresa>(),
+        Substitute.For<IFilaEmail>(), Substitute.For<IEnderecosCobranca>(), Avisos);
+
+    private RegistrarLicencaHandler Registrar => new(_repositorio, Avisos, Faturamento, _relogio);
 
     private static Empresa NovaEmpresa() =>
         Empresa.Criar(new DadosEmpresa { Codigo = "exemplo", Nome = "Depósito Exemplo", Unidades = ["Loja Centro"] }, _agora).Value;
@@ -147,7 +154,7 @@ public sealed class LicencasHandlerTests
     [Fact]
     public async Task MudarStatus_LicencaInexistente_NaoEncontrado()
     {
-        var resultado = await new MudarStatusLicencaHandler(_repositorio, Avisos, _relogio)
+        var resultado = await new MudarStatusLicencaHandler(_repositorio, _cobranca, Avisos, Faturamento, _relogio)
             .Handle(new MudarStatusLicencaCommand(Guid.CreateVersion7(), "cancelar"), CancellationToken.None);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
@@ -160,7 +167,7 @@ public sealed class LicencasHandlerTests
         var licenca = Licenca.Registrar(Guid.CreateVersion7(),
             _bot, PlanosDeTeste.Piloto(_bot, _agora), StatusLicenca.Trial, _agora, null, null, _agora).Value;
         _repositorio.ObterAsync(licenca.Id, Arg.Any<CancellationToken>()).Returns(licenca);
-        var handler = new MudarStatusLicencaHandler(_repositorio, Avisos, _relogio);
+        var handler = new MudarStatusLicencaHandler(_repositorio, _cobranca, Avisos, Faturamento, _relogio);
 
         (await handler.Handle(new MudarStatusLicencaCommand(licenca.Id, "reativar"), CancellationToken.None)).IsSuccess.Should().BeFalse();
         _outbox.DidNotReceive().Gravar(Arg.Any<EventoIntegracao>());

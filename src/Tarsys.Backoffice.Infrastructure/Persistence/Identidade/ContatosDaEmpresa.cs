@@ -21,6 +21,10 @@ public sealed class ContatosDaEmpresa(IdentidadeDbContext contexto) : IContatosD
         return [.. linhas.DistinctBy(l => l.Email!.ToUpperInvariant()).Select(l => new DestinatarioEmail(l.Email!, l.Nome))];
     }
 
+    public Task<bool> AdministradorAtivoAsync(Guid empresaId, Guid acessoId, CancellationToken ct) =>
+        contexto.Set<Acesso>().AnyAsync(a => a.Id == acessoId && a.EmpresaId == empresaId && a.Cargo == Cargo.Administrador
+            && a.Situacao == SituacaoAcesso.Ativo, ct);
+
     public Task<string?> EmailDoAcessoAsync(Guid acessoId, CancellationToken ct) =>
         (from a in contexto.Set<Acesso>().AsNoTracking()
          join p in contexto.Set<Pessoa>().AsNoTracking() on a.PessoaId equals p.Id

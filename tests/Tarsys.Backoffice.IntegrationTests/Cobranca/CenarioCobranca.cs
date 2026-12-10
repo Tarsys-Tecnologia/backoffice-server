@@ -9,6 +9,7 @@ using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.IntegrationTests.Gestao;
 using Tarsys.Backoffice.IntegrationTests.Infra;
+using Tarsys.Backoffice.IntegrationTests.MinhaEmpresa;
 using Tarsys.Backoffice.IntegrationTests.Planos;
 
 namespace Tarsys.Backoffice.IntegrationTests.Cobranca;
@@ -181,4 +182,61 @@ public sealed class CenarioCobranca(BackofficeFactory factory)
         var linha = (await factory.LinhasAsync($"""select "DiaVencimento", "ProximoVencimento" from gestao."Licenca" where "Id" = '{licencaId}'""")).Single();
         return ((int?)linha[0], (DateOnly?)linha[1]);
     }
+
+    public CenarioMinhaEmpresa MinhaEmpresa { get; } = new(factory);
+
+    /// <summary>Empresa com documento, Administrador logado no conta-web e licença Ativa paga (a primeira fatura já existe).</summary>
+    public sealed record Pagante(Identidades.EmpresaTeste Empresa, Identidades.AcessoTeste Admin, HttpClient Cliente, Guid Licenca, Guid Fatura,
+        long Total);
+
+    public async Task<Pagante> PaganteAsync(long preco = 14990)
+    {
+        var plano = await PlanoComPrecoAsync(preco);
+        var empresa = await EmpresaAsync();
+        var admin = await AdministradorAsync(empresa);
+        var licenca = await LicencaAtivaAsync(empresa.Id, plano);
+        var fatura = (await FaturasAsync(licenca)).Single();
+        return new Pagante(empresa, admin, await MinhaEmpresa.ClienteAsync(admin), licenca, fatura.Id, fatura.Total);
+    }
+
+    public static Task<HttpResponseMessage> PedirPixAsync(HttpClient cliente, Guid faturaId) =>
+        cliente.PostAsync($"/api/v1/empresa/faturas/{faturaId}/pix", null, Ct);
+
+    /// <summary>Pix pedido pelo Administrador (200 esperado); devolve o id da order no gateway falso.</summary>
+    public async Task<string> PixAsync(Pagante pagante)
+    {
+        var resposta = await PedirPixAsync(pagante.Cliente, pagante.Fatura);
+        resposta.StatusCode.Should().Be(HttpStatusCode.OK, await resposta.Content.ReadAsStringAsync(Ct));
+        return await factory.ConsultarAsync<string>(
+            $"select \"IdExterno\" from gestao.\"CobrancaGateway\" where \"FaturaId\" = '{pagante.Fatura}' and \"Situacao\" = 'Pendente'");
+    }
+
+    /// <summary>O aviso do Mercado Pago como ele manda: query <c>type</c> e <c>data.id</c>, cabeçalhos assinados e o corpo.</summary>
+    public static async Task<HttpResponseMessage> AvisoAsync(HttpClient http, string idExterno, DateTimeOffset? quando = null,
+        string segredo = GatewayPagamentoFalso.SegredoAvisoTeste, string tipo = "order", bool assinar = true)
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/integracao/mercadopago/avisos?type={tipo}&data.id={idExterno}")
+        {
+            Content = JsonContent.Create(new { type = tipo, action = "order.processed", data = new { id = idExterno } }),
+        };
+        if (assinar)
+        {
+            var (assinatura, idRequisicao) = GatewayPagamentoFalso.Assinar(idExterno, quando ?? DateTimeOffset.UtcNow, segredo);
+            pedido.Headers.Add("x-signature", assinatura);
+            pedido.Headers.Add("x-request-id", idRequisicao);
+        }
+
+        return await http.SendAsync(pedido, Ct);
+    }
+
+    public Task<HttpResponseMessage> AvisoAsync(string idExterno, DateTimeOffset? quando = null, string segredo = GatewayPagamentoFalso.SegredoAvisoTeste,
+        string tipo = "order", bool assinar = true) =>
+        AvisoAsync(factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }),
+            idExterno, quando, segredo, tipo, assinar);
+
+    public Task<string> SituacaoFaturaAsync(Guid faturaId) =>
+        factory.ConsultarAsync<string>($"select \"Situacao\" from gestao.\"Fatura\" where \"Id\" = '{faturaId}'");
+
+    public Task<string> SituacaoCobrancaAsync(string idExterno) =>
+        factory.ConsultarAsync<string>($"select \"Situacao\" from gestao.\"CobrancaGateway\" where \"IdExterno\" = '{idExterno}'");
 }

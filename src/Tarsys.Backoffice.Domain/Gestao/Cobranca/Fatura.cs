@@ -1,4 +1,3 @@
-using System.Globalization;
 using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Cobranca;
@@ -123,7 +122,6 @@ public sealed class PagamentoFatura : Entity
 /// </summary>
 public sealed class Fatura : Entity
 {
-    private static readonly CultureInfo _ptBr = CultureInfo.GetCultureInfo("pt-BR");
     private readonly List<ItemFatura> _itens = [];
     private readonly List<CobrancaGateway> _cobrancas = [];
     private readonly List<PagamentoFatura> _pagamentos = [];
@@ -365,5 +363,5 @@ public sealed class Fatura : Entity
 
     private void MarcarConferencia(string motivo) => (Conferir, MotivoConferencia) = (true, motivo);
 
-    private static string Reais(long centavos) => (centavos / 100m).ToString("C", _ptBr);
+    private static string Reais(long centavos) => Dinheiro.Reais(centavos);
 }
