@@ -105,8 +105,10 @@
 
 ## Phase 8: Contratos e "Pronto quando"
 
-- [ ] T031 [P] Contrato: rotas de `contracts/cobranca-api.openapi.yaml` contra o OpenAPI gerado (`OperacoesOpenApi`), com os filtros dos contratos 002/004/005/007 excluindo as rotas novas; `ContratoStaffTests` e `ContratoMinhaEmpresa` sem regressão, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoCobrancaTests.cs` — FR-024
-- [ ] T032 Integração: "Pronto quando" (FR-026) de ponta a ponta com o falso, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/ProntoQuandoCobrancaTests.cs` — SC-001
+- [x] T031 [P] Contrato: rotas de `contracts/cobranca-api.openapi.yaml` contra o OpenAPI gerado (`OperacoesOpenApi`), com os filtros dos contratos 002/004/005/007 excluindo as rotas novas; `ContratoStaffTests` e `ContratoMinhaEmpresa` sem regressão, em `tests/Tarsys.Backoffice.IntegrationTests/Contratos/ContratoCobrancaTests.cs` — FR-024
+  > 15 operações (o `{acao}` vira baixar, prorrogar e cancelar) iguais às do OpenAPI gerado; contratos 002–007 sem regressão (todos os testes de `Contratos` verdes). Teste de verificação de código já pronto: passou de primeira, sem fase vermelha.
+- [x] T032 Integração: "Pronto quando" (FR-026) de ponta a ponta com o falso, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/ProntoQuandoCobrancaTests.cs` — SC-001
+  > Verde de primeira (verificação das US1–US5 juntas): preço no BOT_INICIAL e no extra, fatura do ciclo com dois itens, Pix pago pelo aviso, suspensão com evento assinado ao receptor do Bot e configuração `Suspensa`, baixa do staff reativa.
 
 ---
 
