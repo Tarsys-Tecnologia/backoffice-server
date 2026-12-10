@@ -227,6 +227,30 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         await using var comando = new NpgsqlCommand(sql, conexao);
         return (T)(await comando.ExecuteScalarAsync())!;
     }
+
+    /// <summary>Linhas de uma consulta direta ao banco de teste (spec 008: faturas e ciclos).</summary>
+    public async Task<List<object?[]>> LinhasAsync(string sql)
+    {
+        await using var conexao = new NpgsqlConnection(ConnectionString);
+        await conexao.OpenAsync();
+        await using var comando = new NpgsqlCommand(sql, conexao);
+        await using var leitor = await comando.ExecuteReaderAsync();
+        var linhas = new List<object?[]>();
+        while (await leitor.ReadAsync())
+        {
+            var valores = new object?[leitor.FieldCount];
+            for (var i = 0; i < leitor.FieldCount; i++)
+            {
+                valores[i] = leitor.IsDBNull(i) ? null : leitor.GetFieldValue<object>(i) is DateTime data && leitor.GetDataTypeName(i) == "date"
+                    ? DateOnly.FromDateTime(data)
+                    : leitor.GetValue(i);
+            }
+
+            linhas.Add(valores);
+        }
+
+        return linhas;
+    }
 }
 
 /// <summary>
