@@ -120,7 +120,7 @@ Filtros opcionais: `produto` (`CRM`, `TARSYSBOT`), `situacao` (`Ativo`, `Arquiva
 
 ```json
 [
-  { "id": "0193c0a1-...", "produto": "TARSYSBOT", "codigo": "BOT_INICIAL", "nome": "Bot inicial", "situacao": "Ativo", "licencas": 3 }
+  { "id": "0193c0a1-...", "produto": "TARSYSBOT", "codigo": "BOT_INICIAL", "nome": "Bot inicial", "situacao": "Ativo", "licencas": 3, "precoMensal": 14990 }
 ]
 ```
 
@@ -151,9 +151,12 @@ Resposta **201** com `Location: /api/v1/planos/{id}` e `{ "id": "..." }`.
   "modulos": ["BOT.AUTOMACOES", "BOT.CORE"],
   "limites": { "MaxInstancias": 1, "MaxUsuarios": 2 },
   "parametros": [ { "chave": "bot.envios.bloqueioPercentual", "valor": 120 } ],
-  "versao": "48211"
+  "versao": "48211",
+  "precoMensal": 14990
 }
 ```
+
+`precoMensal` (centavos; nulo = sem preço) também vem na lista. Para mudar, use `PUT /api/v1/planos/{id}/preco` ([18](18-staff-precos-e-extras.md)) **[Definido na 008]**.
 
 `licencas` = licenças não canceladas no plano (é o N do aviso). `parametros` = valores gravados no plano ([17](17-staff-parametros.md)).
 

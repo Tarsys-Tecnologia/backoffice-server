@@ -129,6 +129,13 @@ Resposta **204**. Mande sempre a `versao` lida: se outra pessoa salvou antes, a 
 
 `acao`: `ativar`, `suspender`, `reativar` ou `cancelar`. Sem corpo. Resposta **204**.
 
+### Cobrança na licença **[Definido na 008]**
+
+- **Ativação paga**: registrar já `Ativa` ou ativar uma licença com mensalidade > 0 exige CPF/CNPJ na empresa (sem ele, **422 `REGRA_NEGOCIO`** com `errors.documento`: leve o staff ao cadastro da empresa, [10](10-staff-empresas.md)). A ativação grava o dia de vencimento (o dia de hoje) e gera a **primeira fatura** (vencimento hoje + `cobranca.diasPrimeiroVencimento`, padrão 3 dias).
+- **Leitura** (`GET /api/v1/empresas/{id}`, `licencas[]`): `proximoVencimento` (nulo = sem ciclo de cobrança), `isenta`, `isentaAte` e `motivoSuspensao` (`Staff` ou `Inadimplencia`). Mostre "Suspensa por falta de pagamento" quando `Inadimplencia`: ela volta sozinha quando a fatura é paga; a suspensa pelo staff só volta pelo staff.
+- **Prévia da mensalidade**, **Iniciar cobrança** (licença Ativa antiga, sem `proximoVencimento`): [18](18-staff-precos-e-extras.md). **Isenção** e faturas da licença: [19](19-staff-faturas.md).
+- **Reativar** uma licença suspensa pelo staff não cobra os meses parados: o próximo vencimento pula para o primeiro dia de vencimento de hoje em diante.
+
 ### `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar`
 
 `produto`: `CRM` ou `TARSYSBOT`. Sem corpo. Reenvia o `TenantProvisionado` com os dados atuais da empresa (unidades, licença, módulos); a ação fica na auditoria.
@@ -152,7 +159,7 @@ Formato ProblemDetails ([00 §5](00-referencia-comum.md)).
 | 404 | `NAO_ENCONTRADO` | Empresa ou licença não existe | "Não encontrada." e volta para a lista |
 | 409 | `CONFLITO` | Já há licença não cancelada do produto; transição inválida (ex.: reativar uma cancelada); licença cancelada editada; `versao` desatualizada | Use o `detail` na mensagem; em versão desatualizada, ofereça **Recarregar** |
 | 400 | `VALIDACAO` | Plano que não existe no produto (`errors.plano`); limite fora do catálogo ou negativo (`errors["limites.MaxXxx"]`) **[007]** | Mensagem no campo |
-| 422 | `REGRA_NEGOCIO` | Plano arquivado na licença nova ou na troca de plano **[007]**; licença para `BACKOFFICE`; reenvio com a empresa desativada ou sem licença `Trial`/`Ativa` do produto | Não ofereça o Backoffice na lista de produtos; mostre **Reenviar provisionamento** só nas situações da tabela acima e use o `detail` na mensagem |
+| 422 | `REGRA_NEGOCIO` | Licença paga sem CPF/CNPJ na empresa (`errors.documento`) **[008]**; plano arquivado na licença nova ou na troca de plano **[007]**; licença para `BACKOFFICE`; reenvio com a empresa desativada ou sem licença `Trial`/`Ativa` do produto | Não ofereça o Backoffice na lista de produtos; mostre **Reenviar provisionamento** só nas situações da tabela acima e use o `detail` na mensagem |
 
 ```json
 {

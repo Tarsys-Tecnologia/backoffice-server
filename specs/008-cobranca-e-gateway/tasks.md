@@ -114,11 +114,11 @@
 
 ## Phase 9: Docs e polimento
 
-- [ ] T033 [P] `docs/front/18-staff-precos-e-extras.md` e `19-staff-faturas.md` (novos): preço do plano, catálogo de extras, prévia, lista e detalhe de faturas, baixa, prorrogar, cancelar, conferência, isenção, iniciar cobrança; diagramas, estados e todos os erros — SC-006
-- [ ] T034 [P] `docs/front/20-minha-empresa-faturas.md` (novo): lista e detalhe, "Pagar com Pix" (QR do `qrBase64` ou gerado do `codigoPix`, copia-e-cola, validade, aguardando confirmação consultando a fatura a cada 5 s por até 10 min), avisos de vencida e suspensão prevista, 503 — SC-006
-- [ ] T035 [P] `docs/front/00` (`GATEWAY_INDISPONIVEL`), `09` (aviso de cobrança em `GET /empresa`), `12` (prévia, próximo vencimento, isenção, motivo da suspensão, 422 do documento, iniciar cobrança), `16` (preço do plano) e `README` (18, 19, 20)
-- [ ] T036 [P] `docs/contratos/erros.md` (`GATEWAY_INDISPONIVEL`), `token.md` (escopo `backoffice.financeiro`), `README` (aviso de entrada do Mercado Pago); `docs/padroes/README.md` (seção 008: porta de gateway com falso, aviso com HMAC, worker que despacha commands com trava por etapa, dinheiro em centavos); `docs/processo/homologacao-render.md` (variáveis do R15, URL do aviso, `Cobranca__Ativa`, migração); visão §8.1 (preço no plano) e roadmap (008)
-- [ ] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração revisada, links dos docs, nenhum segredo nos arquivos (`git grep` por `APP_USR`, `TEST-` e `AccessToken` com valor); `revisao.md` com desvios, achados e o que depende do Lucas
+- [x] T033 [P] `docs/front/18-staff-precos-e-extras.md` e `19-staff-faturas.md` (novos): preço do plano, catálogo de extras, prévia, lista e detalhe de faturas, baixa, prorrogar, cancelar, conferência, isenção, iniciar cobrança; diagramas, estados e todos os erros — SC-006
+- [x] T034 [P] `docs/front/20-minha-empresa-faturas.md` (novo): lista e detalhe, "Pagar com Pix" (QR do `qrBase64` ou gerado do `codigoPix`, copia-e-cola, validade, aguardando confirmação consultando a fatura a cada 5 s por até 10 min), avisos de vencida e suspensão prevista, 503 — SC-006
+- [x] T035 [P] `docs/front/00` (`GATEWAY_INDISPONIVEL`), `09` (aviso de cobrança em `GET /empresa`), `12` (prévia, próximo vencimento, isenção, motivo da suspensão, 422 do documento, iniciar cobrança), `16` (preço do plano) e `README` (18, 19, 20)
+- [x] T036 [P] `docs/contratos/erros.md` (`GATEWAY_INDISPONIVEL`), `token.md` (escopo `backoffice.financeiro`), `README` (aviso de entrada do Mercado Pago); `docs/padroes/README.md` (seção 008: porta de gateway com falso, aviso com HMAC, worker que despacha commands com trava por etapa, dinheiro em centavos); `docs/processo/homologacao-render.md` (variáveis do R15, URL do aviso, `Cobranca__Ativa`, migração); visão §8.1 (preço no plano) e roadmap (008)
+- [x] T037 Checklist final (constituição §13): `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test` (suíte inteira, SC-005), migração revisada, links dos docs, nenhum segredo nos arquivos (`git grep` por `APP_USR`, `TEST-` e `AccessToken` com valor); `revisao.md` com desvios, achados e o que depende do Lucas
 
 ---
 

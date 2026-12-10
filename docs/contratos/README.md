@@ -10,6 +10,7 @@ O Backoffice é dono dos contratos que o CRM e o TarsysBot consomem (Art. VII). 
 | Configuração da empresa por produto (`GET /api/v1/tenants/{tenantId}/configuracao`) | [configuracao.v1.schema.json](configuracao.v1.schema.json) · [exemplo](exemplos/configuracao.v1.json) | CRM, Bot |
 | Eventos emitidos pelo Backoffice | [eventos/](eventos/README.md) | CRM, Bot |
 | Códigos de erro próprios do Backoffice | [erros.md](erros.md) | Fronts, integradores |
+| Aviso de entrada do Mercado Pago (`POST /api/v1/integracao/mercadopago/avisos`, formato do Mercado Pago, assinatura HMAC) | [spec 008](../../specs/008-cobranca-e-gateway/contracts/aviso-mercadopago.md) | Mercado Pago |
 
 **[Proposta]** Quem emite é dono: os schemas dos eventos do Backoffice e o da configuração são canônicos **neste** repositório. As cópias em `crm-server` e `tarsysbot-server` são sincronizadas a partir daqui.
 
