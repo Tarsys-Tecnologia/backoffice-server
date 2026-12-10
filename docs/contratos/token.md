@@ -96,7 +96,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `crm-web` | público | Authorization Code + PKCE | `CRM` | `openid crm offline_access` |
 | `bot-web` | público | Authorization Code + PKCE | `TARSYSBOT` | `openid bot offline_access` |
 | `backoffice-web` | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice offline_access` (só `StaffTarsys`) |
-| `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente) |
+| `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente); `backoffice.financeiro` para as faturas, só Administrador **[Definido na 008]** |
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
 | Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(feature 009)*
 

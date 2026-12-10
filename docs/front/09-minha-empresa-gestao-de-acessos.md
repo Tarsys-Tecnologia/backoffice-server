@@ -72,14 +72,16 @@ Dados para os seletores. Resposta 200:
 | `codigo` | string | Código da empresa |
 | `nome` | string | Nome |
 | `unidades[]` | `{ id: uuid, nome: string, ativa: boolean }` | Administrador: todas, na ordem de criação. Gerente: só as dele (ativas) |
-| `produtos[]` | `{ produto: "CRM" \| "TARSYSBOT", vagasUsadas: int, vagasTotal: int \| null }` | Produtos com licença não cancelada. `vagasUsadas` = acessos `Pendente` ou `Ativo` com o produto. `vagasTotal` = `MaxUsuarios` da licença (plano ou sobrescrita); `null` = sem limite **[Definido na 007]**. Com `vagasUsadas >= vagasTotal`, desabilite o produto ao criar, editar ou reativar ("Sem vaga no TarsysBot: 2 de 2.") |
+| `produtos[]` | `{ produto: "CRM" \| "TARSYSBOT", vagasUsadas: int, vagasTotal: int \| null, cobranca: { faturaVencida: boolean, suspensaoPrevistaEm: date \| null } }` | Produtos com licença não cancelada. `vagasUsadas` = acessos `Pendente` ou `Ativo` com o produto. `vagasTotal` = `MaxUsuarios` da licença (plano ou sobrescrita); `null` = sem limite **[Definido na 007]**. Com `vagasUsadas >= vagasTotal`, desabilite o produto ao criar, editar ou reativar ("Sem vaga no TarsysBot: 2 de 2.") |
 
 ```json
 { "codigo": "PADARIA", "nome": "Padaria Pão Quente",
   "unidades": [ { "id": "7c6b5a49-3827-4615-9e8d-7c6b5a493827", "nome": "Loja 1", "ativa": true } ],
-  "produtos": [ { "produto": "CRM", "vagasUsadas": 6, "vagasTotal": null },
-                { "produto": "TARSYSBOT", "vagasUsadas": 2, "vagasTotal": 2 } ] }
+  "produtos": [ { "produto": "CRM", "vagasUsadas": 6, "vagasTotal": null, "cobranca": { "faturaVencida": false, "suspensaoPrevistaEm": null } },
+                { "produto": "TARSYSBOT", "vagasUsadas": 2, "vagasTotal": 2, "cobranca": { "faturaVencida": true, "suspensaoPrevistaEm": "2026-12-21" } } ] }
 ```
+
+**Aviso de cobrança** **[Definido na 008]**: com `cobranca.faturaVencida`, mostre uma faixa vermelha no topo da Minha empresa, para o Administrador e para o Gerente: "Há fatura vencida do {produto}. A licença será suspensa em {suspensaoPrevistaEm}." Para o Administrador, com o link **Ver faturas** ([20](20-minha-empresa-faturas.md)); o Gerente não vê valores nem a tela de faturas. A data vem da fatura vencida mais antiga do produto; depois da suspensão ela fica no passado e a faixa continua até o pagamento.
 
 ### `GET /api/v1/acessos`
 

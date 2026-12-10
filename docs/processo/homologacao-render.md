@@ -126,6 +126,24 @@ Depois do deploy, confira pelo Scalar com a chave do staff:
 
 **Empresa do piloto cadastrada antes da 004:** ela não recebeu `TenantProvisionado`. Depois de configurar o destino, o staff chama `POST /api/v1/empresas/{id}/produtos/CRM/provisionar` (202). Evento que foi a `Falhou` (ex.: receptor fora do ar por mais de 7 h, ou 4xx): `GET /api/v1/outbox/falhas` e `POST /api/v1/outbox/{id}/reenviar` ([fluxo 14](../front/14-staff-entregas-com-falha.md)).
 
+### 3.3 Variáveis da cobrança (spec 008)
+
+Nada disso é segredo em arquivo: os valores vão só no painel do Render. Sem elas a API sobe e a cobrança fica desligada.
+
+| Variável | Valor |
+|---|---|
+| `MercadoPago__AccessToken` | o Access Token da aplicação no Mercado Pago (**de teste** na homologação). Sem ele, pedir Pix responde `503 GATEWAY_INDISPONIVEL` |
+| `MercadoPago__SegredoAviso` | a "assinatura secreta" dos webhooks no painel do Mercado Pago. Sem ela, todo aviso responde 401 e só a conciliação diária dá baixa |
+| `MercadoPago__UrlAviso` | `https://<endereço da API>/api/v1/integracao/mercadopago/avisos`, só para registro (validada como https). **Quem manda o aviso é o painel:** cadastre essa URL nos webhooks da aplicação, tópico **Order** |
+| `MercadoPago__PagadorTeste__Email` | opcional, só homologação: e-mail do usuário de teste comprador do Mercado Pago, usado como pagador |
+| `Cobranca__UrlFaturas` | link da área de faturas do `conta-web` nos e-mails (opcional; sem ele o e-mail vai sem link) |
+| `Cobranca__Ativa` | `false` até decidir ligar. Com `true`, o worker roda o processo diário (gerar, vencer, lembrar, suspender, conciliar) a cada `Cobranca__IntervaloMinutos` (padrão 60) |
+| `Oidc__Clientes__conta-web__Escopos__1` | `backoffice.financeiro` (o `__0` continua `backoffice.acessos`): a "Minha empresa" passa a pedir faturas |
+
+**Banco (008):** a migração `AdicionarCobranca` no schema `gestao` acrescenta `Plano.PrecoMensal` (nula) e as colunas de ciclo, isenção e motivo da suspensão em `Licenca`; cria `PrecoExtra`, `Fatura`, `ItemFatura`, `CobrancaGateway` e `PagamentoFatura`; semeia os quatro parâmetros `cobranca.*`; e marca `MotivoSuspensao = 'Staff'` nas licenças já suspensas. Nada é apagado e o `Down` desfaz. Nenhuma licença ganha ciclo na migração: planos ficam sem preço e nada é cobrado até o staff pôr preço e ativar ou **Iniciar cobrança** ([18](../front/18-staff-precos-e-extras.md)).
+
+Ordem sugerida para ligar: (1) deploy com `Cobranca__Ativa=false`; (2) variáveis do Mercado Pago de teste e o webhook no painel; (3) preço no plano e extras, CPF/CNPJ da empresa piloto; (4) **Iniciar cobrança** na licença do piloto; (5) `Cobranca__Ativa=true`; (6) pague um Pix de teste e confira a fatura `Paga` em `GET /api/v1/faturas`.
+
 ### 4. Conferir
 
 Rode a [verificação do quickstart](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6) contra `https://backoffice-homologacao.onrender.com` (ou o endereço que o Render mostrar). O contrato fica em `/openapi/v1.json`.

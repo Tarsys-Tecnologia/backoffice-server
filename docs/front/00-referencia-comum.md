@@ -148,6 +148,7 @@ Catálogo completo: [`docs/contratos/erros.md`](../contratos/erros.md). O header
 | `PROIBIDO` | 403 | "Você não tem permissão para isso." |
 | `LIMITE_LICENCA_ATINGIDO` | 422 | A licença não tem vaga (usuários ou unidades). Mostre o `detail` e marque o campo de `errors` (`produtos` ou `unidades`). Não tente de novo: só passa depois de liberar uma vaga ou de a Tarsys subir o limite **[Definido na 007]** |
 | `MUITAS_TENTATIVAS` | 429 | Ver seção 6 |
+| `GATEWAY_INDISPONIVEL` | 503 | O meio de pagamento (Mercado Pago) não respondeu ou recusou: "O meio de pagamento não respondeu. Tente de novo em alguns minutos." Botão **Tentar de novo**; nada mudou no Backoffice ([20](20-minha-empresa-faturas.md)) **[Definido na 008]** |
 | `ERRO_INTERNO` | 500 | "Algo deu errado. Informe este código ao suporte: <correlationId>." Botão **Tentar de novo** |
 | erro de rede / timeout | — | "Sem conexão com o servidor. Verifique a internet." Botão **Tentar de novo** |
 

@@ -12,7 +12,7 @@ O Backoffice segue os padrões do Tarsys CRM **por link, sem cópia** ([ADR-0012
 
 ## O que o Backoffice faz diferente
 
-Só o que muda em relação ao CRM (atualizado ao fim da feature 006).
+Só o que muda em relação ao CRM (atualizado ao fim da feature 008).
 
 - **Módulos:** dois módulos de negócio, `Identidade` e `Gestao`, mais `Comum` (auditoria e outbox), cada um com seu schema e seu contexto de banco, sem FK entre schemas ([ADR-0001](../adr/0001-monolito-modular-identidade-e-gestao.md)). As pastas de feature ficam dentro do módulo (definido na 001):
 
@@ -83,3 +83,14 @@ Só o que muda em relação ao CRM (atualizado ao fim da feature 006).
 - **Expand/contract na licença:** a 007 acrescentou `PlanoId` (nulo no banco) e manteve a coluna texto `Licenca.Plano`, agora com o código do plano. O domínio sempre grava os dois. Numa feature pequena depois da 007 em produção: `PlanoId` obrigatório e a coluna texto removida (dois deploys, Art. VIII). Até lá, não leia `Licenca.Plano` para decidir nada: use o plano.
 - **Evento só quando o efeito muda:** exceção de módulo e valor de parâmetro avisam (`ConfiguracaoTenantAlterada`) só as empresas cuja configuração efetiva mudou (ex.: exceção igual ao plano não avisa; valor de plano não avisa empresa com valor próprio). Editar um plano avisa todas as empresas com licença não cancelada dele, e só quando módulos ou limites mudaram (trocar o nome não avisa). Use os métodos do `AvisosProdutos` (`PlanoAlteradoAsync`, `DefinicaoAlteradaAsync`, `ValorDoPlanoAlteradoAsync`), que já fazem a conta.
 - **Índice único vira 409:** `TraducaoUnicidade.Registro(indice, erro)` para cada índice único novo (`IX_ModuloEmpresa_EmpresaId_Modulo`, `IX_ParametroDefinicao_Chave`, `IX_ParametroValor_DefinicaoId_Escopo_EscopoId`), com o nome do índice numa constante da configuração do EF.
+
+### Cobrança e gateway (spec 008)
+
+- **Gateway atrás de uma porta, com falso nos testes:** `IGatewayPagamento` (Application) com o adaptador `GatewayMercadoPago` (Infrastructure, `HttpClient` tipado registrado na API, sem SDK) e o `GatewayPagamentoFalso` nos testes de integração, registrado pela `BackofficeFactory`. Nenhum teste chama a internet; o adaptador real é testado com `HttpMessageHandler` falso e respostas gravadas em `Exemplos/*.json`. Falha do gateway vira `GATEWAY_INDISPONIVEL` (503), nunca exceção.
+- **Aviso de entrada assinado:** rota anônima em `Controllers/Integracao/`, com limite próprio por IP (`LimiteTentativas:AvisoGateway`). Confere a assinatura HMAC-SHA256 (comparação em tempo constante, janela de 10 min), **consulta a order no gateway** (o corpo do aviso nunca é a prova) e só então despacha o command. Idempotente pelo índice único do id externo. 401 sem tocar em nada; 500 quando a consulta falha, para o provedor reenviar.
+- **Worker que despacha commands:** o `CobrancaWorker` não tem regra; a cada ciclo despacha as cinco etapas (`GerarFaturasDoDia`, `MarcarVencidas`, `EnviarLembretes`, `SuspenderInadimplentes`, `ConciliarCobrancas`) pelo `IDispatcher`, cada uma no próprio escopo e transação, com `Agora` no command (o teste passa a data que quer simular). Cada etapa pega `pg_try_advisory_xact_lock(hashtext('cobranca:<etapa>'))`: quem não pega pula o ciclo (`ResultadoEtapa.Pulou`). Uma etapa que falha vai para o log e não para as outras. Ligado só por configuração (`Cobranca:Ativa`).
+- **Um item ruim não derruba a etapa:** antes de criar algo que um índice único recusaria no commit (ex.: fatura do mesmo ciclo), confira e pule; a violação no commit desfaz a transação da etapa inteira.
+- **Dinheiro em centavos:** `long` em centavos no domínio, no banco e na API; texto em reais só nos e-mails (`Dinheiro.Reais`, pt-BR). Para o Mercado Pago, o adaptador converte para reais com duas casas.
+- **Datas no fuso da empresa:** "hoje" de cada regra (vencida, suspensão, prorrogação, isenção) é `Ciclos.Hoje(agora, empresa.FusoHorario)`; a busca no banco usa uma margem sobre a data UTC e o filtro fino é por empresa.
+- **Regra compartilhada num serviço da Application:** `Faturamento` reúne o que vários casos de uso fazem (ativação paga, geração do ciclo, aplicação do que o gateway diz, reativação por pagamento, e-mails) e roda dentro da transação de quem chamou.
+

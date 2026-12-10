@@ -13,7 +13,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 005 | `gestao-de-acessos-minha-empresa` | Antes do piloto (janeiro) | 003 | §7.2, §7.8 (Minha empresa), §8.4 |
 | 006 | `modo-suporte-staff` | Antes do piloto (janeiro) | 003, 004 | §7.6 |
 | 007 | `planos-modulos-parametros` | Feita (dezembro) | 002, 004, 005 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2, §8.4 |
-| 008 | `cobranca-e-gateway` | Depois | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
+| 008 | `cobranca-e-gateway` | Implementada (dezembro, aguarda G3) | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
 | 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
@@ -99,6 +99,14 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - **Contract da licença** (feature pequena, depois da 007 em produção): `Licenca.PlanoId` obrigatório e a coluna texto `Licenca.Plano` removida (Art. VIII, dois deploys).
 - Módulo novo continua sendo migração (catálogo fixo, Q7); parâmetro por unidade no Backoffice continua previsto.
 - No CRM e no Bot: tratar `modulos` como lista real, aplicar `MaxInstancias` e `MaxMensagensMes`, ler os parâmetros `crm.*` e `bot.*` ([contratos](../contratos/README.md#pendências-nos-outros-repositórios)).
+
+## 008 — Cobrança e gateway
+
+**Entrou:** preço mensal do plano e catálogo de extras por produto (limite acima do plano e módulo por exceção), prévia da mensalidade, fatura mensal congelada por licença com primeira fatura na ativação paga, Pix pelo Mercado Pago (API de Orders, sem SDK) com aviso assinado e conciliação diária, processo diário (gerar, vencer, lembrar, suspender por inadimplência, reativar ao pagar), ações do staff (baixa manual, prorrogar, cancelar, isenção, iniciar cobrança de licença antiga), faturas e Pix na "Minha empresa" (Administrador, escopo `backoffice.financeiro`) e aviso de fatura vencida em `GET /empresa`. Detalhe: [spec](../../specs/008-cobranca-e-gateway/spec.md); telas [18](../front/18-staff-precos-e-extras.md), [19](../front/19-staff-faturas.md), [20](../front/20-minha-empresa-faturas.md).
+
+**Ficou fora:** nota fiscal; cartão recorrente; cobrança por excedente de envios medido pelo Bot; multa e juros; cupons e descontos; self-service de contratação; pró-rata na troca de plano (vale na próxima fatura, Q5); geração manual de fatura para um ciclo cancelado.
+
+**Depende do Lucas para ligar:** conta e credenciais do Mercado Pago, webhook registrado no painel e `Cobranca__Ativa=true` ([homologação §3.3](../processo/homologacao-render.md)).
 
 ## 009 — Consulta de auditoria e credenciais de integração [Lucas, 10/12]
 

@@ -23,7 +23,8 @@ Definidos no CRM; aqui só o que muda de sentido no Backoffice.
 |---|---|---|
 | `CREDENCIAIS_INVALIDAS` | 401 | Login recusado por **qualquer** motivo: empresa ou usuário inexistente, senha errada, acesso desativado ou bloqueado. Mesma resposta e mesmo tempo em todos os casos (Art. XI) |
 | `CODIGO_INVALIDO` | 401 | Código do 2FA errado ou vencido |
-| `MUITAS_TENTATIVAS` | 429 | Limite por IP nos endpoints de autenticação, ou reenvio de código antes de 60 s. Vem com header `Retry-After` |
+| `MUITAS_TENTATIVAS` | 429 | Limite por IP nos endpoints de autenticação (e no aviso do Mercado Pago, 008), ou reenvio de código antes de 60 s. Vem com header `Retry-After` |
+| `GATEWAY_INDISPONIVEL` | 503 | O gateway de pagamento (Mercado Pago) não respondeu, recusou ou não está configurado ao pedir o Pix. Nada mudou no Backoffice; o cliente tenta de novo **[Definido na 008]** |
 | `LINK_INVALIDO` | 410 | Convite ou link de redefinição vencido ou já usado |
 | `CODIGO_EMPRESA_DUPLICADO` | 409 | Código da empresa já existe |
 | `USUARIO_DUPLICADO` | 409 | Nome de usuário já existe na empresa |
