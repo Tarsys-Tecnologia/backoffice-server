@@ -15,11 +15,13 @@ using Tarsys.Backoffice.Api.Seguranca.Oidc;
 using Tarsys.Backoffice.Api.Workers;
 using Tarsys.Backoffice.Application;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Gestao.Cobranca;
 using Tarsys.Backoffice.Application.Identidade;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Infrastructure;
 using Tarsys.Backoffice.Infrastructure.Email;
 using Tarsys.Backoffice.Infrastructure.Outbox;
+using Tarsys.Backoffice.Infrastructure.Pagamentos;
 using Tarsys.Backoffice.Infrastructure.Persistence;
 using Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 using Tarsys.Backoffice.Infrastructure.Persistence.Identidade;
@@ -115,6 +117,25 @@ if (EnderecosSuporte.Validar(rotasSuporte, builder.Environment.IsDevelopment() |
 }
 
 builder.Services.AddSingleton<IEnderecosSuporte>(new EnderecosSuporte(rotasSuporte));
+
+// Cobrança (spec 008, research R6, R8, R15): Mercado Pago por HTTP sem SDK; token e segredo só por variável de ambiente.
+var ambienteLocal = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testes");
+var mercadoPago = builder.Configuration.GetSection(MercadoPagoOpcoes.Secao).Get<MercadoPagoOpcoes>() ?? new MercadoPagoOpcoes();
+var cobranca = builder.Configuration.GetSection(CobrancaOpcoes.Secao).Get<CobrancaOpcoes>() ?? new CobrancaOpcoes();
+if (mercadoPago.Validar(ambienteLocal).Concat(cobranca.Validar(ambienteLocal)).ToList() is { Count: > 0 } problemasCobranca)
+{
+    throw new InvalidOperationException(string.Join(" ", problemasCobranca));
+}
+
+builder.Services.Configure<MercadoPagoOpcoes>(builder.Configuration.GetSection(MercadoPagoOpcoes.Secao));
+builder.Services.Configure<CobrancaOpcoes>(builder.Configuration.GetSection(CobrancaOpcoes.Secao));
+builder.Services.AddHttpClient<GatewayMercadoPago>(http =>
+{
+    http.BaseAddress = new Uri(mercadoPago.UrlApi);
+    http.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddTransient<IGatewayPagamento>(sp => sp.GetRequiredService<GatewayMercadoPago>());
+builder.Services.AddSingleton<IEnderecosCobranca>(new EnderecosCobranca(cobranca.UrlFaturas));
 builder.Services.AddScoped<IOrigemRequest, OrigemDoRequest>();
 
 // Segurança da tela (spec 003, FR-026, FR-028): limite por IP, IP real só de proxy confiável e hosts aceitos.

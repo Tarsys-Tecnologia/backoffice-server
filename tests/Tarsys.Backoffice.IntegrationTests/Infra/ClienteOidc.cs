@@ -43,7 +43,7 @@ public sealed class ClienteOidc(Microsoft.AspNetCore.Mvc.Testing.WebApplicationF
         "crm-web" => "crm",
         "bot-web" => "bot",
         "backoffice-web" => "backoffice",
-        _ => "backoffice.acessos",
+        _ => "backoffice.acessos backoffice.financeiro",
     };
 
     public sealed record Pkce(string Verificador, string Desafio);

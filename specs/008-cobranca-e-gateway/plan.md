@@ -100,7 +100,7 @@ src/Tarsys.Backoffice.Application/Gestao/Features/Licencas/Licencas.cs          
 src/Tarsys.Backoffice.Infrastructure/Pagamentos/{GatewayMercadoPago,AvisoMercadoPago,MercadoPagoOpcoes}.cs
 src/Tarsys.Backoffice.Infrastructure/Persistence/Gestao/{Cobranca.cs,ConsultasCobranca.cs,Configurations/CobrancaConfiguration.cs,Migrations/...}
 src/Tarsys.Backoffice.Api/Controllers/Gestao/{StaffCobrancaController,StaffFaturasController}.cs
-src/Tarsys.Backoffice.Api/Controllers/Gestao/MinhaEmpresaFaturasController.cs
+src/Tarsys.Backoffice.Api/Controllers/Cobranca/MinhaEmpresaFaturasController.cs
 src/Tarsys.Backoffice.Api/Controllers/Integracao/AvisoMercadoPagoController.cs
 src/Tarsys.Backoffice.Api/Workers/CobrancaWorker.cs
 src/Tarsys.Backoffice.Api/Seguranca/{MinhaEmpresa.cs,Oidc/ServidorOidc.cs}                         # escopo e política

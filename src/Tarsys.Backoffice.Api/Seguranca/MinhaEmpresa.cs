@@ -17,7 +17,12 @@ public static class MinhaEmpresa
 {
     public const string Politica = "MinhaEmpresa";
 
+    /// <summary>Faturas da empresa (spec 008, research R11): escopo <c>backoffice.financeiro</c> e cargo Administrador.</summary>
+    public const string PoliticaFinanceiro = "MinhaEmpresaFinanceiro";
+
     private static readonly string[] _cargos = ["Administrador", "Gerente"];
+
+    private static readonly string[] _cargosFinanceiro = ["Administrador"];
 
     /// <summary>Quem pede e a empresa, das claims <c>sub</c> e <c>tenant_id</c> do token (FR-002).</summary>
     public static (Guid EmpresaId, Solicitante Solicitante) QuemPede(ClaimsPrincipal usuario)
@@ -33,35 +38,44 @@ public static class MinhaEmpresa
     {
         ArgumentNullException.ThrowIfNull(autorizacao);
         autorizacao.Services.AddSingleton<IAuthorizationHandler, MinhaEmpresaHandler>();
-        return autorizacao.AddPolicy(Politica, p => p
+        autorizacao.AddPolicy(Politica, p => p
             .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
-            .AddRequirements(new MinhaEmpresaRequisito()));
+            .AddRequirements(new MinhaEmpresaRequisito(EscoposOidc.BackofficeAcessos, _cargos)));
+        return autorizacao.AddPolicy(PoliticaFinanceiro, p => p
+            .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .AddRequirements(new MinhaEmpresaRequisito(EscoposOidc.BackofficeFinanceiro, _cargosFinanceiro)));
     }
 
-    internal static bool Atende(ClaimsPrincipal usuario) =>
+    internal static bool Atende(ClaimsPrincipal usuario, MinhaEmpresaRequisito requisito) =>
         usuario.HasClaim(OpenIddictConstants.Claims.Audience, AcessoStaff.AudienciaBackoffice)
         && ServicoConfiguracao.ClienteDe(usuario) == ClientesOidc.Conta
-        && TemEscopo(usuario)
-        && usuario.FindFirst(AcessoStaff.ClaimCargo)?.Value is { } cargo && _cargos.Contains(cargo, StringComparer.Ordinal)
+        && TemEscopo(usuario, requisito.Escopo)
+        && usuario.FindFirst(AcessoStaff.ClaimCargo)?.Value is { } cargo && requisito.Cargos.Contains(cargo, StringComparer.Ordinal)
         && Guid.TryParse(usuario.FindFirst("tenant_id")?.Value, out _)
         && Guid.TryParse(usuario.FindFirst(OpenIddictConstants.Claims.Subject)?.Value, out _);
 
-    private static bool TemEscopo(ClaimsPrincipal usuario) =>
-        usuario.HasScope(EscoposOidc.BackofficeAcessos)
+    private static bool TemEscopo(ClaimsPrincipal usuario, string escopo) =>
+        usuario.HasScope(escopo)
         || usuario.FindAll(OpenIddictConstants.Claims.Scope)
-            .Any(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(EscoposOidc.BackofficeAcessos, StringComparer.Ordinal));
+            .Any(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(escopo, StringComparer.Ordinal));
 }
 
-/// <summary>Requisito da política <see cref="MinhaEmpresa.Politica"/>.</summary>
-public sealed class MinhaEmpresaRequisito : IAuthorizationRequirement;
+/// <summary>Requisito das políticas da área "Minha empresa": escopo exigido e cargos aceitos no token.</summary>
+public sealed class MinhaEmpresaRequisito(string escopo, IReadOnlyList<string> cargos) : IAuthorizationRequirement
+{
+    public string Escopo { get; } = escopo;
+
+    public IReadOnlyList<string> Cargos { get; } = cargos;
+}
 
 public sealed class MinhaEmpresaHandler : AuthorizationHandler<MinhaEmpresaRequisito>
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, MinhaEmpresaRequisito requirement)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (MinhaEmpresa.Atende(context.User))
+        if (MinhaEmpresa.Atende(context.User, requirement))
         {
             context.Succeed(requirement);
         }

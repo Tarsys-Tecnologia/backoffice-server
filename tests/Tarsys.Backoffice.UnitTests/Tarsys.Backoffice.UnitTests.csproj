@@ -29,4 +29,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <None Include="Infrastructure\Exemplos\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

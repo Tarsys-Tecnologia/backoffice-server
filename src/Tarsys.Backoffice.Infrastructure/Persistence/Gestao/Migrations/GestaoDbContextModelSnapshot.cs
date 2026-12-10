@@ -23,6 +23,255 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.CobrancaGateway", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodigoPix")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FaturaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IdExterno")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Provedor")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("QrBase64")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Valor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FaturaId");
+
+                    b.HasIndex("Situacao")
+                        .HasFilter("\"Situacao\" = 'Pendente'");
+
+                    b.HasIndex("Provedor", "IdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CobrancaGateway_Provedor_IdExterno");
+
+                    b.ToTable("CobrancaGateway", "gestao");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CanceladaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("CicloFim")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("CicloInicio")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Conferir")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LembretesEnviados")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("LicencaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MotivoCancelamento")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("MotivoConferencia")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MotivoProrrogacao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("PagaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("Vencimento")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("VencimentoOriginal")
+                        .HasColumnType("date");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Vencimento");
+
+                    b.HasIndex("LicencaId", "CicloInicio")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Fatura_LicencaId_CicloInicio");
+
+                    b.HasIndex("Situacao", "Vencimento");
+
+                    b.ToTable("Fatura", "gestao");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.ItemFatura", b =>
+                {
+                    b.Property<Guid>("FaturaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("PrecoUnitario")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Quantidade")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("FaturaId", "Ordem");
+
+                    b.ToTable("ItemFatura", "gestao");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.PagamentoFatura", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FaturaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Forma")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("IdExterno")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("PagoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Provedor")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("RegistradoPor")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Valor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FaturaId");
+
+                    b.HasIndex("Provedor", "IdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PagamentoFatura_Provedor_IdExterno")
+                        .HasFilter("\"IdExterno\" is not null");
+
+                    b.ToTable("PagamentoFatura", "gestao");
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.PrecoExtra", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AlteradoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("PrecoUnitario")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Produto", "Tipo", "Item")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PrecoExtra_Produto_Tipo_Item");
+
+                    b.ToTable("PrecoExtra", "gestao");
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -156,14 +405,33 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("DiaVencimento")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("Isenta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly?>("IsentaAte")
+                        .HasColumnType("date");
 
                     b.Property<string>("LimitesSobrescritos")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
                         .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("MotivoIsencao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("MotivoSuspensao")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Plano")
                         .IsRequired()
@@ -177,6 +445,9 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly?>("ProximoVencimento")
+                        .HasColumnType("date");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -587,6 +858,58 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                             SomenteStaff = true,
                             Tipo = "int",
                             ValorPadrao = "60"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8001-000000000001"),
+                            Chave = "cobranca.antecedenciaDias",
+                            Descricao = "Quantos dias antes do vencimento a fatura é gerada.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 28m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.COBRANCA",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "5"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8001-000000000002"),
+                            Chave = "cobranca.toleranciaDias",
+                            Descricao = "Dias depois do vencimento até a licença ser suspensa por falta de pagamento.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 60m,
+                            Minimo = 0m,
+                            Modulo = "BACKOFFICE.COBRANCA",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "7"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8001-000000000003"),
+                            Chave = "cobranca.lembreteDias",
+                            Descricao = "Dias depois do vencimento em que vai o segundo lembrete.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 30m,
+                            Minimo = 1m,
+                            Modulo = "BACKOFFICE.COBRANCA",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "3"
+                        },
+                        new
+                        {
+                            Id = new Guid("0193a000-0000-7000-8001-000000000004"),
+                            Chave = "cobranca.diasPrimeiroVencimento",
+                            Descricao = "Prazo da primeira fatura, em dias, contado da ativação paga.",
+                            EscoposPermitidos = new[] { "Sistema", "Empresa" },
+                            Maximo = 30m,
+                            Minimo = 0m,
+                            Modulo = "BACKOFFICE.COBRANCA",
+                            SomenteStaff = true,
+                            Tipo = "int",
+                            ValorPadrao = "3"
                         });
                 });
 
@@ -652,6 +975,9 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<long?>("PrecoMensal")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Produto")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -671,7 +997,8 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Produto", "Codigo")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Plano_Produto_Codigo");
 
                     b.HasIndex("Produto", "Situacao");
 
@@ -834,6 +1161,57 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.CobrancaGateway", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", null)
+                        .WithMany("Cobrancas")
+                        .HasForeignKey("FaturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca", null)
+                        .WithMany()
+                        .HasForeignKey("LicencaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.ItemFatura", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", null)
+                        .WithMany("Itens")
+                        .HasForeignKey("FaturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.PagamentoFatura", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", null)
+                        .WithMany("Pagamentos")
+                        .HasForeignKey("FaturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.PrecoExtra", b =>
+                {
+                    b.HasOne("Tarsys.Backoffice.Domain.Gestao.Licencas.ProdutoTarsys", null)
+                        .WithMany()
+                        .HasForeignKey("Produto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Unidade", b =>
                 {
                     b.HasOne("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", null)
@@ -918,6 +1296,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasForeignKey("PlanoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Cobranca.Fatura", b =>
+                {
+                    b.Navigation("Cobrancas");
+
+                    b.Navigation("Itens");
+
+                    b.Navigation("Pagamentos");
                 });
 
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Empresas.Empresa", b =>
