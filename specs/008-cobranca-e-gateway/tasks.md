@@ -96,8 +96,10 @@
 
 ## Phase 7: User Story 5 — Staff acompanha e corrige (P2)
 
-- [ ] T029 [P] [US5] Integração: `GET /faturas` (filtros, paginação, ordem por vencimento) e `GET /faturas/{id}`; `POST /faturas/{id}/baixar` (observação obrigatória, reativa por inadimplência, cancela a cobrança pendente no falso), `/prorrogar` (data passada 400), `/cancelar`; ações em fatura final → 409; versão → 409; isenção (`PUT/DELETE /licencas/{id}/isencao`) impede a geração até a data; tudo auditado com o staff, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/FaturasStaffTests.cs` — FR-018–FR-020
-- [ ] T030 [US5] `ListarFaturasQuery`, `ObterFaturaQuery`, `BaixarFaturaCommand`, `ProrrogarFaturaCommand`, `CancelarFaturaCommand`, `IsentarLicencaCommand`, `RemoverIsencaoCommand`; `StaffFaturasController` (rota `{acao:regex(^(baixar|prorrogar|cancelar)$)}`) (T029 verde), em `src/Tarsys.Backoffice.Application/Gestao/Features/Cobranca/Faturas.cs` e `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffFaturasController.cs`
+- [x] T029 [P] [US5] Integração: `GET /faturas` (filtros, paginação, ordem por vencimento) e `GET /faturas/{id}`; `POST /faturas/{id}/baixar` (observação obrigatória, reativa por inadimplência, cancela a cobrança pendente no falso), `/prorrogar` (data passada 400), `/cancelar`; ações em fatura final → 409; versão → 409; isenção (`PUT/DELETE /licencas/{id}/isencao`) impede a geração até a data; tudo auditado com o staff, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/FaturasStaffTests.cs` — FR-018–FR-020
+  > Evidência red: 5/5 falharam (404 nas rotas de faturas, 405 na isenção). Depois: 5/5 verdes; suíte inteira 985/985. Auditoria do staff conferida por `UsuarioNome <> 'sistema'` (o staff entra pela chave, sem `UsuarioId`); a do processo diário por `UsuarioNome = 'sistema'`.
+- [x] T030 [US5] `ListarFaturasQuery`, `ObterFaturaQuery`, `BaixarFaturaCommand`, `ProrrogarFaturaCommand`, `CancelarFaturaCommand`, `IsentarLicencaCommand`, `RemoverIsencaoCommand`; `StaffFaturasController` (rota `{acao:regex(^(baixar|prorrogar|cancelar)$)}`) (T029 verde), em `src/Tarsys.Backoffice.Application/Gestao/Features/Cobranca/Faturas.cs` e `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffFaturasController.cs`
+  > A isenção ficou no `StaffCobrancaController` (rotas sob `licencas/`), as faturas no `StaffFaturasController`. `GET /empresas/{id}` ganhou em `licencas[]`: `proximoVencimento`, `isenta`, `isentaAte`, `motivoSuspensao`. Baixa e cancelamento pedem ao gateway o cancelamento das cobranças pendentes (melhor esforço).
 
 ---
 

@@ -16,7 +16,8 @@ public sealed record UnidadeDto(Guid Id, string Nome, bool Ativa);
 /// que vale (sobrescrita, senão o plano). <c>PlanoId</c> é nulo só em banco sem a migração de dados da 007.
 /// </summary>
 public sealed record LicencaDto(Guid Id, string Produto, string Plano, string Status, DateTimeOffset ValidaDe, DateTimeOffset? ValidaAte, string Versao,
-    Guid? PlanoId, string? PlanoNome, IReadOnlyDictionary<string, int> Limites, IReadOnlyDictionary<string, int> LimitesEfetivos);
+    Guid? PlanoId, string? PlanoNome, IReadOnlyDictionary<string, int> Limites, IReadOnlyDictionary<string, int> LimitesEfetivos,
+    DateOnly? ProximoVencimento, bool Isenta, DateOnly? IsentaAte, string? MotivoSuspensao);
 
 public sealed record EmpresaDetalheDto(
     Guid Id,

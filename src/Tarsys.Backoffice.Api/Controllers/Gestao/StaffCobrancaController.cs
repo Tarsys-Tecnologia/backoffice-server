@@ -31,6 +31,17 @@ public sealed class StaffCobrancaController(IDispatcher dispatcher) : Controller
             [.. (request.Itens ?? []).Select(i => new ItemPrecoExtraEntrada(i.Tipo, i.Item, i.PrecoUnitario))], request.Versao), ct));
     }
 
+    [HttpPut("licencas/{id:guid}/isencao")]
+    public async Task<IActionResult> Isentar(Guid id, IsencaoRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new IsentarLicencaCommand(id, request.Motivo, request.Ate), ct));
+    }
+
+    [HttpDelete("licencas/{id:guid}/isencao")]
+    public async Task<IActionResult> RemoverIsencao(Guid id, CancellationToken ct) =>
+        this.ToNoContent(await dispatcher.Send(new RemoverIsencaoCommand(id), ct));
+
     [HttpPost("licencas/{id:guid}/cobranca/iniciar")]
     public async Task<IActionResult> IniciarCobranca(Guid id, IniciarCobrancaRequest request, CancellationToken ct)
     {
@@ -50,3 +61,5 @@ public sealed record PrecoPlanoRequest(long? PrecoMensal, string? Versao);
 public sealed record ItemExtraRequest(string? Tipo, string? Item, long? PrecoUnitario);
 
 public sealed record CatalogoExtrasRequest(IReadOnlyList<ItemExtraRequest>? Itens, string? Versao);
+
+public sealed record IsencaoRequest(string? Motivo, DateOnly? Ate);
