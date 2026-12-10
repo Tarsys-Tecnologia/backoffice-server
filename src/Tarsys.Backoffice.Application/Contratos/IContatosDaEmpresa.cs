@@ -12,4 +12,7 @@ public interface IContatosDaEmpresa
     Task<IReadOnlyList<DestinatarioEmail>> AdministradoresAsync(Guid empresaId, CancellationToken ct);
 
     Task<string?> EmailDoAcessoAsync(Guid acessoId, CancellationToken ct);
+
+    /// <summary>O acesso é Administrador ativo da empresa agora (relido no banco a cada pedido, R11)?</summary>
+    Task<bool> AdministradorAtivoAsync(Guid empresaId, Guid acessoId, CancellationToken ct);
 }

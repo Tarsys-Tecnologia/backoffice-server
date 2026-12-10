@@ -31,10 +31,19 @@ public sealed class StaffCobrancaController(IDispatcher dispatcher) : Controller
             [.. (request.Itens ?? []).Select(i => new ItemPrecoExtraEntrada(i.Tipo, i.Item, i.PrecoUnitario))], request.Versao), ct));
     }
 
+    [HttpPost("licencas/{id:guid}/cobranca/iniciar")]
+    public async Task<IActionResult> IniciarCobranca(Guid id, IniciarCobrancaRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new IniciarCobrancaCommand(id, request.PrimeiroVencimento), ct));
+    }
+
     [HttpGet("licencas/{id:guid}/mensalidade")]
     public async Task<IActionResult> Mensalidade(Guid id, CancellationToken ct) =>
         this.ToHttp(await dispatcher.Query(new PreviaMensalidadeQuery(id), ct));
 }
+
+public sealed record IniciarCobrancaRequest(DateOnly? PrimeiroVencimento);
 
 public sealed record PrecoPlanoRequest(long? PrecoMensal, string? Versao);
 

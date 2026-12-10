@@ -1,9 +1,11 @@
 using System.Globalization;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Gestao.Cobranca;
 using Tarsys.Backoffice.Application.Gestao.Licencas;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Cobranca;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
@@ -90,7 +92,8 @@ public sealed class MudarStatusLicencaValidator : AbstractValidator<MudarStatusL
             .WithMessage("Ação deve ser ativar, suspender, reativar ou cancelar.");
 }
 
-public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
+/// <summary>Licença criada Ativa com mensalidade &gt; 0 exige documento e gera a primeira fatura (spec 008, FR-005, FR-027).</summary>
+public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, Faturamento faturamento, TimeProvider relogio)
     : ICommandHandler<RegistrarLicencaCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(RegistrarLicencaCommand command, CancellationToken ct)
@@ -123,11 +126,18 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Avi
             return RegrasLicenca.PlanoInexistente(produto.Codigo, command.Plano.Trim());
         }
 
+        var agora = relogio.GetUtcNow();
         var licenca = Licenca.Registrar(command.EmpresaId, produto, plano, Enum.Parse<StatusLicenca>(command.Status),
-            command.ValidaDe, command.ValidaAte, command.Limites, relogio.GetUtcNow());
+            command.ValidaDe, command.ValidaAte, command.Limites, agora);
         if (!licenca.IsSuccess)
         {
             return licenca.Error!;
+        }
+
+        if (licenca.Value.Status == StatusLicenca.Ativa
+            && await faturamento.AtivacaoPagaAsync(empresa, licenca.Value, agora, ct).ConfigureAwait(false) is { IsSuccess: false } cobranca)
+        {
+            return cobranca.Error!;
         }
 
         // Uma vigente por produto: garantida pelo índice IX_Licenca_Vigente, traduzido para CONFLITO (research R2, R3).
@@ -160,16 +170,39 @@ public sealed class EditarLicencaHandler(ILicencaRepositorio repositorio, Avisos
     }
 }
 
-/// <summary>Grava <c>ConfiguracaoTenantAlterada</c> só para o produto da licença, inclusive no cancelamento (spec 004, US4).</summary>
-public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)
+/// <summary>
+/// Grava <c>ConfiguracaoTenantAlterada</c> só para o produto da licença, inclusive no cancelamento (spec 004, US4). Spec 008:
+/// ativar com mensalidade &gt; 0 começa a cobrança (FR-005); reativar não cobra os meses suspensos (Q6).
+/// </summary>
+public sealed class MudarStatusLicencaHandler(ILicencaRepositorio repositorio, ICobrancaRepositorio cobranca, AvisosProdutos avisos,
+    Faturamento faturamento, TimeProvider relogio)
     : ICommandHandler<MudarStatusLicencaCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(MudarStatusLicencaCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         var licenca = await repositorio.ObterAsync(command.Id, ct).ConfigureAwait(false);
-        return licenca is null
-            ? RegrasLicenca.NaoEncontrada(command.Id)
-            : RegrasLicenca.Avisar(licenca.Aplicar(RegrasLicenca.Acoes[command.Acao], relogio.GetUtcNow()), licenca, avisos);
+        if (licenca is null)
+        {
+            return RegrasLicenca.NaoEncontrada(command.Id);
+        }
+
+        var agora = relogio.GetUtcNow();
+        var acao = RegrasLicenca.Acoes[command.Acao];
+        var aplicado = licenca.Aplicar(acao, agora);
+        if (aplicado.IsSuccess && acao is AcaoLicenca.Ativar or AcaoLicenca.Reativar
+            && await cobranca.LerEmpresaAsync(licenca.EmpresaId, ct).ConfigureAwait(false) is { } empresa)
+        {
+            if (acao == AcaoLicenca.Reativar)
+            {
+                licenca.ReajustarCiclo(Ciclos.Hoje(agora, empresa.FusoHorario));
+            }
+            else if (await faturamento.AtivacaoPagaAsync(empresa, licenca, agora, ct).ConfigureAwait(false) is { IsSuccess: false } paga)
+            {
+                return paga.Error!;
+            }
+        }
+
+        return RegrasLicenca.Avisar(aplicado, licenca, avisos);
     }
 }

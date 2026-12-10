@@ -38,6 +38,15 @@ public static class Ciclos
         ArgumentException.ThrowIfNullOrWhiteSpace(fuso);
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(agora, TimeZoneInfo.FindSystemTimeZoneById(fuso)).DateTime);
     }
+
+    /// <summary>Meia-noite do dia no fuso IANA da empresa, como instante.</summary>
+    public static DateTimeOffset InicioDoDia(DateOnly dia, string fuso)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fuso);
+        var zona = TimeZoneInfo.FindSystemTimeZoneById(fuso);
+        var local = dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return new DateTimeOffset(local, zona.GetUtcOffset(local));
+    }
 }
 
 /// <summary>Regra da suspensão por fatura vencida (spec 008, FR-015).</summary>

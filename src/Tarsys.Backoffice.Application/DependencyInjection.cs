@@ -18,6 +18,7 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(assembliesExtras);
         services.AddScoped<IDispatcher, Dispatcher>();
         services.AddScoped<Gestao.Produtos.AvisosProdutos>();
+        services.AddScoped<Gestao.Cobranca.Faturamento>();
         services.AddScoped<Identidade.IConvites, Identidade.Convites>();
         services.AddScoped<Identidade.Features.Acessos.ResolvedorAtor>();
         services.AddScoped<Identidade.Features.Acessos.VagasDeUsuario>();
