@@ -31,5 +31,8 @@ public sealed record Error(string Code, string Message)
         public const string ParametroForaDaFaixa = "PARAMETRO_FORA_DA_FAIXA";
         public const string LimiteLicencaAtingido = "LIMITE_LICENCA_ATINGIDO";
         public const string ErroInterno = "ERRO_INTERNO";
+
+        /// <summary>O gateway de pagamento não respondeu ou falhou (spec 008, research R13): 503.</summary>
+        public const string GatewayIndisponivel = "GATEWAY_INDISPONIVEL";
     }
 }

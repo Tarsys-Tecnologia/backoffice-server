@@ -1,0 +1,25 @@
+{
+  "id": "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3",
+  "type": "online",
+  "processing_mode": "automatic",
+  "external_reference": "0193f000-0000-7000-8000-000000000001",
+  "total_amount": "209.80",
+  "total_paid_amount": "209.80",
+  "status": "processed",
+  "status_detail": "accredited",
+  "currency": "BRL",
+  "created_date": "2026-12-10T15:00:00.000Z",
+  "last_updated_date": "2026-12-10T15:05:00.000Z",
+  "transactions": {
+    "payments": [
+      {
+        "id": "PAY01JQ4S4KY8HWQ6NA5PXB65B3D4",
+        "amount": "209.80",
+        "paid_amount": "209.80",
+        "status": "processed",
+        "status_detail": "accredited",
+        "payment_method": { "id": "pix", "type": "bank_transfer" }
+      }
+    ]
+  }
+}

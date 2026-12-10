@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Planos;
@@ -41,6 +42,9 @@ public sealed partial class Plano : Entity
     public string? Descricao { get; private set; }
     public SituacaoPlano Situacao { get; private set; }
 
+    /// <summary>Preço mensal em centavos (spec 008, R1); nulo = sem preço, as licenças do plano não geram fatura.</summary>
+    public long? PrecoMensal { get; private set; }
+
     /// <summary>Limites padrão (catálogo fixo), em ordem ordinal.</summary>
     public SortedDictionary<string, int> Limites { get; private set; } = new(StringComparer.Ordinal);
 
@@ -50,6 +54,18 @@ public sealed partial class Plano : Entity
 
     /// <summary>Token de concorrência otimista (no Postgres, a coluna de sistema <c>xmin</c>).</summary>
     public uint Versao { get; private set; }
+
+    /// <summary>Define ou remove o preço mensal (spec 008, FR-001); vale para a próxima fatura de cada licença.</summary>
+    public Result<Unit> DefinirPreco(long? centavos, DateTimeOffset agora)
+    {
+        if (centavos < 0)
+        {
+            return Erros.Campo("precoMensal", "O preço não pode ser negativo.");
+        }
+
+        (PrecoMensal, AlteradoEm) = (centavos, agora);
+        return Result<Unit>.Success(Unit.Value);
+    }
 
     /// <summary>Cria o plano Ativo; <c>modulosDoProduto</c> é o catálogo do produto, para conferir os escolhidos.</summary>
     public static Result<Plano> Criar(ProdutoTarsys produto, string codigo, string nome, string? descricao,

@@ -40,20 +40,22 @@ public sealed class AcessoAdministrativoTests
     /// <summary>
     /// Spec 004 (T009, research R4): todo controller da API é do staff (<c>[AdministrativeAccess]</c>), dos serviços dos
     /// produtos (política <c>ServicoConfiguracao</c>), da área "Minha empresa" (política <c>MinhaEmpresa</c>, spec 005) ou da
-    /// lista pública do login. Controller novo sem nada disso falha.
+    /// lista pública do login. Controller novo sem nada disso falha. Spec 008: as faturas da "Minha empresa" usam a política
+    /// <c>MinhaEmpresaFinanceiro</c>; o aviso do Mercado Pago é anônimo, autenticado pela assinatura HMAC (research R7).
     /// </summary>
     [Fact]
     public void TodoController_TemAcessoDefinido()
     {
-        string[] publicos = ["AutenticacaoController", "OidcController"];
+        string[] publicos = ["AutenticacaoController", "OidcController", "AvisoMercadoPagoController"];
+        string[] politicas = [ServicoConfiguracao.Politica, MinhaEmpresa.Politica, MinhaEmpresa.PoliticaFinanceiro];
         var semAcesso = typeof(Program).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract && !publicos.Contains(t.Name))
             .Where(t => !t.IsDefined(typeof(AdministrativeAccessAttribute), inherit: true)
                         && t.GetCustomAttributes<AuthorizeAttribute>(inherit: true)
-                            .All(a => a.Policy != ServicoConfiguracao.Politica && a.Policy != MinhaEmpresa.Politica))
+                            .All(a => !politicas.Contains(a.Policy)))
             .Select(t => t.FullName)
             .ToList();
 
-        semAcesso.Should().BeEmpty("todo controller precisa de [AdministrativeAccess] ou da política ServicoConfiguracao ou MinhaEmpresa (Art. II)");
+        semAcesso.Should().BeEmpty("todo controller precisa de [AdministrativeAccess] ou de uma política conhecida (Art. II)");
     }
 }

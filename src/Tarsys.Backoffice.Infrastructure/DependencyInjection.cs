@@ -51,6 +51,14 @@ public static class DependencyInjection
             new Error(Error.Codigos.Conflito, "O valor deste parâmetro mudou ao mesmo tempo por outro pedido; tente de novo.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ExcecaoModuloRepositorio.IndiceEmpresaModulo,
             new Error(Error.Codigos.Conflito, "A exceção deste módulo mudou ao mesmo tempo por outro pedido; tente de novo.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(FaturaConfiguration.IndiceCiclo,
+            new Error(Error.Codigos.Conflito, "A fatura deste ciclo já existe.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(PagamentoFaturaConfiguration.IndiceExterno,
+            new Error(Error.Codigos.Conflito, "Este pagamento já foi registrado.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(CobrancaGatewayConfiguration.IndiceExterno,
+            new Error(Error.Codigos.Conflito, "Esta cobrança já foi registrada.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(PrecoExtraConfiguration.IndiceItem,
+            new Error(Error.Codigos.Conflito, "Os preços de extras mudaram ao mesmo tempo por outro pedido; tente de novo.")));
         services.AddScoped<UnidadeDeTrabalho>();
         services.AddScoped<IUnidadeDeTrabalho>(sp => sp.GetRequiredService<UnidadeDeTrabalho>());
 
@@ -77,6 +85,9 @@ public static class DependencyInjection
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Modulos.IExcecaoModuloRepositorio, ExcecaoModuloRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Configuracao.IConsultaConfiguracao, ConsultaConfiguracao>();
         services.AddScoped<IGestaoConsulta, GestaoConsulta>();
+        // Cobrança (spec 008).
+        services.AddScoped<Tarsys.Backoffice.Application.Gestao.Cobranca.ICobrancaRepositorio, CobrancaRepositorio>();
+        services.AddScoped<Tarsys.Backoffice.Application.Contratos.IContatosDaEmpresa, Persistence.Identidade.ContatosDaEmpresa>();
         services.AddScoped<ITravaLimites, TravaLimites>();
         services.AddScoped<IAcessoRepositorio, AcessoRepositorio>();
         services.AddScoped<ISessaoRepositorio, SessaoRepositorio>();

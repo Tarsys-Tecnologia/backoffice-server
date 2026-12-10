@@ -11,6 +11,9 @@ public sealed class ParametroDefinicaoConfiguration : IEntityTypeConfiguration<P
 {
     public const string ModuloAuth = "BACKOFFICE.AUTH";
 
+    /// <summary>Módulo interno dos parâmetros de cobrança (spec 008, research R10).</summary>
+    public const string ModuloCobranca = "BACKOFFICE.COBRANCA";
+
     /// <summary>Índice único da chave (spec 007: duas criações juntas viram CONFLITO).</summary>
     public const string IndiceChave = "IX_ParametroDefinicao_Chave";
 
@@ -42,7 +45,7 @@ public sealed class ParametroDefinicaoConfiguration : IEntityTypeConfiguration<P
         builder.Property(x => x.ValoresPermitidos).HasColumnType("jsonb");
         builder.Property(x => x.SomenteStaff).IsRequired();
 
-        builder.HasData(SeedAuth());
+        builder.HasData([.. SeedAuth(), .. SeedCobranca()]);
     }
 
     /// <summary>Os 12 parâmetros <c>auth.*</c> da visão §7.5, com ids fixos (o seed é idempotente por natureza).</summary>
@@ -67,6 +70,23 @@ public sealed class ParametroDefinicaoConfiguration : IEntityTypeConfiguration<P
         return itens.Select((item, indice) => ParametroDefinicao.Criar(
             Guid.Parse(string.Create(CultureInfo.InvariantCulture, $"0193a000-0000-7000-8000-{indice + 1:D12}")),
             item.Chave, TipoParametro.Int, item.Padrao.ToString(CultureInfo.InvariantCulture), ModuloAuth,
+            [EscopoParametro.Sistema, EscopoParametro.Empresa], item.Descricao, item.Min, item.Max, somenteStaff: true));
+    }
+
+    /// <summary>Os quatro <c>cobranca.*</c> da spec 008 (research R10), com ids fixos.</summary>
+    public static IEnumerable<ParametroDefinicao> SeedCobranca()
+    {
+        (string Chave, int Padrao, int Min, int Max, string Descricao)[] itens =
+        [
+            ("cobranca.antecedenciaDias", 5, 1, 28, "Quantos dias antes do vencimento a fatura é gerada."),
+            ("cobranca.toleranciaDias", 7, 0, 60, "Dias depois do vencimento até a licença ser suspensa por falta de pagamento."),
+            ("cobranca.lembreteDias", 3, 1, 30, "Dias depois do vencimento em que vai o segundo lembrete."),
+            ("cobranca.diasPrimeiroVencimento", 3, 0, 30, "Prazo da primeira fatura, em dias, contado da ativação paga."),
+        ];
+
+        return itens.Select((item, indice) => ParametroDefinicao.Criar(
+            Guid.Parse(string.Create(CultureInfo.InvariantCulture, $"0193a000-0000-7000-8001-{indice + 1:D12}")),
+            item.Chave, TipoParametro.Int, item.Padrao.ToString(CultureInfo.InvariantCulture), ModuloCobranca,
             [EscopoParametro.Sistema, EscopoParametro.Empresa], item.Descricao, item.Min, item.Max, somenteStaff: true));
     }
 }

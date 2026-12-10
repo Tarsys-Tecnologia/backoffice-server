@@ -38,6 +38,9 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
 
     public const string UrlFrontLogin = "https://login.teste/entrar";
 
+    /// <summary>Link das faturas nos e-mails de cobrança (spec 008).</summary>
+    public const string UrlFaturasTeste = "https://conta.teste/faturas";
+
     public const string ChaveStaffTeste = "chave-staff-de-teste-0123456789abcdef";
 
     public Mailpit Mailpit { get; } = new();
@@ -47,6 +50,9 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     public const string SenhaSmtpTeste = "senha-smtp-de-teste-nao-usar";
 
     public ReceptorWebhookFalso Receptor { get; } = new();
+
+    /// <summary>Gateway de pagamento em memória (spec 008, T001).</summary>
+    public GatewayPagamentoFalso Gateway { get; } = new();
 
     /// <summary>Destino de webhook configurado no worker que roda em segundo plano nos testes.</summary>
     public const string DestinoTeste = "TESTE";
@@ -115,6 +121,10 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Oidc:Clientes:conta-web:PostLogoutRedirectUris:0", "https://conta.teste/");
         builder.UseSetting("Oidc:Clientes:conta-web:Origens:0", "https://conta.teste");
         builder.UseSetting("Oidc:Clientes:conta-web:Escopos:0", "backoffice.acessos");
+        builder.UseSetting("Oidc:Clientes:conta-web:Escopos:1", "backoffice.financeiro");
+        // Spec 008 (research R5, R17): worker da cobrança desligado; o teste roda cada etapa do processo diário à mão.
+        builder.UseSetting("Cobranca:Ativa", "false");
+        builder.UseSetting("Cobranca:UrlFaturas", UrlFaturasTeste);
         // Spec 006 (research R3): rota de entrada de suporte só do Bot; o CRM fica sem, para o caso urlEntrada = null.
         builder.UseSetting("Suporte:UrlEntrada:TARSYSBOT", UrlEntradaSuporteBot);
         builder.UseSetting("Oidc:Clientes:crm-api:Tipo", "confidencial");
@@ -147,6 +157,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, IpDaConexaoDeTeste>();
             services.AddSingleton<ILogEventSink>(Logs);
             services.AddHttpClient<EntregadorWebhook>().ConfigurePrimaryHttpMessageHandler(() => Receptor);
+            services.AddSingleton<Tarsys.Backoffice.Application.Gestao.Cobranca.IGatewayPagamento>(Gateway);
             services.AdicionarContexto<ExemploDbContext>(ExemploDbContext.Esquema);
             services.AddScoped<ContextoDeModulo>(sp => sp.GetRequiredService<ExemploDbContext>());
             services.AddScoped<ICommandHandler<CriarExemploCommand, Guid>, CriarExemploHandler>();

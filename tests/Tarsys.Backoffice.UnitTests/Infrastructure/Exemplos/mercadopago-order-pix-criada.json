@@ -1,0 +1,32 @@
+{
+  "id": "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3",
+  "type": "online",
+  "processing_mode": "automatic",
+  "external_reference": "0193f000-0000-7000-8000-000000000001",
+  "total_amount": "209.80",
+  "country_code": "BRA",
+  "status": "action_required",
+  "status_detail": "waiting_transfer",
+  "currency": "BRL",
+  "created_date": "2026-12-10T15:00:00.000Z",
+  "last_updated_date": "2026-12-10T15:00:00.000Z",
+  "transactions": {
+    "payments": [
+      {
+        "id": "PAY01JQ4S4KY8HWQ6NA5PXB65B3D4",
+        "amount": "209.80",
+        "status": "action_required",
+        "status_detail": "waiting_transfer",
+        "payment_method": {
+          "id": "pix",
+          "type": "bank_transfer",
+          "ticket_url": "https://www.mercadopago.com.br/sandbox/payments/1/ticket",
+          "qr_code": "00020126580014br.gov.bcb.pix0136exemplo-de-codigo-pix-de-teste5204000053039865406209.805802BR6304ABCD",
+          "qr_code_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        },
+        "expiration_time": "P3DT4H",
+        "date_of_expiration": "2026-12-13T19:00:00.000Z"
+      }
+    ]
+  }
+}

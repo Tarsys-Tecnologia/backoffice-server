@@ -44,6 +44,7 @@ public sealed class PlanoConfiguration : IEntityTypeConfiguration<Plano>
         builder.Property(x => x.Descricao).HasMaxLength(500);
         builder.Property(x => x.Situacao).HasMaxLength(20).IsRequired().HasConversion<string>();
         builder.Property(x => x.Limites).ComoJsonb();
+        builder.Property(x => x.PrecoMensal); // centavos, spec 008 (R1)
         builder.Property(x => x.CriadoEm).IsRequired();
         builder.Property(x => x.AlteradoEm).IsRequired();
         builder.Property(x => x.Versao).IsRowVersion();

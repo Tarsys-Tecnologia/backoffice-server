@@ -28,6 +28,7 @@ public static class Problemas
         [Error.Codigos.CargoNaoPermitido] = (StatusCodes.Status403Forbidden, "Cargo não permitido"),
         [Error.Codigos.ParametroForaDaFaixa] = (StatusCodes.Status422UnprocessableEntity, "Parâmetro fora da faixa"),
         [Error.Codigos.LimiteLicencaAtingido] = (StatusCodes.Status422UnprocessableEntity, "Limite da licença atingido"),
+        [Error.Codigos.GatewayIndisponivel] = (StatusCodes.Status503ServiceUnavailable, "Meio de pagamento indisponível"),
         [Error.Codigos.ErroInterno] = (StatusCodes.Status500InternalServerError, "Erro interno"),
     };
 

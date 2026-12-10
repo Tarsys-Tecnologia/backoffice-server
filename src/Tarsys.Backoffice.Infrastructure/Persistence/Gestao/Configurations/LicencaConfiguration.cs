@@ -27,6 +27,9 @@ public sealed class LicencaConfiguration : IEntityTypeConfiguration<Licenca>
         builder.Property(x => x.CriadaEm).IsRequired();
         builder.Property(x => x.AlteradaEm).IsRequired();
         builder.Property(x => x.Versao).IsRowVersion(); // xmin (research R4)
+        builder.Property(x => x.Isenta).IsRequired().HasDefaultValue(false); // spec 008, R3
+        builder.Property(x => x.MotivoIsencao).HasMaxLength(200);
+        builder.Property(x => x.MotivoSuspensao).HasMaxLength(20).HasConversion<string>();
         builder.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProdutoTarsys>().WithMany().HasForeignKey(x => x.Produto).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.EmpresaId, x.Produto }).IsUnique()

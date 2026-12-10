@@ -1,4 +1,5 @@
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Cobranca;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Planos;
 
@@ -10,6 +11,13 @@ public enum StatusLicenca
     Ativa,
     Suspensa,
     Cancelada,
+}
+
+/// <summary>Por que a licença está suspensa (spec 008, research R9): só a por inadimplência volta sozinha com o pagamento.</summary>
+public enum MotivoSuspensao
+{
+    Staff,
+    Inadimplencia,
 }
 
 /// <summary>Ações de mudança de situação (endpoints <c>POST /licencas/{id}/{acao}</c>, research R3).</summary>
@@ -61,6 +69,22 @@ public sealed class Licenca : Entity
 
     /// <summary>Token de concorrência otimista (no Postgres, a coluna de sistema <c>xmin</c>).</summary>
     public uint Versao { get; private set; }
+
+    /// <summary>Dia do vencimento (1–31), gravado na primeira ativação paga (spec 008, R3). Nulo = sem ciclo de cobrança.</summary>
+    public int? DiaVencimento { get; private set; }
+
+    /// <summary>Próximo vencimento a gerar, no fuso da empresa.</summary>
+    public DateOnly? ProximoVencimento { get; private set; }
+
+    public bool Isenta { get; private set; }
+
+    /// <summary>Último dia da isenção; nulo com <see cref="Isenta"/> = sem fim.</summary>
+    public DateOnly? IsentaAte { get; private set; }
+
+    public string? MotivoIsencao { get; private set; }
+
+    /// <summary>Só com <see cref="StatusLicenca.Suspensa"/>.</summary>
+    public MotivoSuspensao? MotivoSuspensao { get; private set; }
 
     public static Result<Licenca> Registrar(Guid empresaId, ProdutoTarsys produto, Planos.Plano plano, StatusLicenca status,
         DateTimeOffset validaDe, DateTimeOffset? validaAte, IReadOnlyDictionary<string, int>? limites, DateTimeOffset agora)
@@ -127,7 +151,90 @@ public sealed class Licenca : Entity
         }
 
         (Status, AlteradaEm) = (novo, agora);
+        MotivoSuspensao = novo == StatusLicenca.Suspensa ? Licencas.MotivoSuspensao.Staff : null;
         return Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Liga o ciclo de cobrança (ativação paga ou staff, spec 008, R3, R17). Só licença Ativa e uma vez.</summary>
+    public Result<Unit> IniciarCiclo(int dia, DateOnly proximoVencimento)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(dia, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(dia, 31);
+        if (DiaVencimento is not null)
+        {
+            return new Error(Error.Codigos.Conflito, "A licença já tem ciclo de cobrança.");
+        }
+
+        if (Status != StatusLicenca.Ativa)
+        {
+            return new Error(Error.Codigos.Conflito, $"Só licença Ativa tem cobrança; esta está {Status}.");
+        }
+
+        (DiaVencimento, ProximoVencimento) = (dia, proximoVencimento);
+        return Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Depois de gerar a fatura do ciclo: o próximo vencimento é o mesmo dia no mês seguinte.</summary>
+    public void AvancarCiclo()
+    {
+        if (DiaVencimento is { } dia && ProximoVencimento is { } proximo)
+        {
+            ProximoVencimento = Ciclos.Seguinte(dia, proximo);
+        }
+    }
+
+    /// <summary>Ao voltar de uma suspensão (Q6): vencimento que ficou no passado pula para o primeiro de hoje em diante.</summary>
+    public void ReajustarCiclo(DateOnly hoje)
+    {
+        if (DiaVencimento is { } dia && ProximoVencimento is { } proximo && proximo < hoje)
+        {
+            ProximoVencimento = Ciclos.Proximo(dia, hoje.AddDays(-1));
+        }
+    }
+
+    public Result<Unit> Isentar(string motivo, DateOnly? ate, DateOnly hoje)
+    {
+        var texto = motivo?.Trim() ?? string.Empty;
+        if (texto.Length is < 3 or > 200)
+        {
+            return Erros.Campo("motivo", "Escreva o motivo da isenção (3 a 200 caracteres).");
+        }
+
+        if (ate < hoje)
+        {
+            return Erros.Campo("ate", "A isenção não pode terminar no passado.");
+        }
+
+        (Isenta, IsentaAte, MotivoIsencao) = (true, ate, texto);
+        return Result<Unit>.Success(Unit.Value);
+    }
+
+    public void RemoverIsencao() => (Isenta, IsentaAte, MotivoIsencao) = (false, null, null);
+
+    public bool EstaIsenta(DateOnly hoje) => Isenta && (IsentaAte is not { } ate || hoje <= ate);
+
+    /// <summary>Suspensão automática por fatura vencida além da tolerância (spec 008, FR-015). Só licença Ativa.</summary>
+    public Result<Unit> SuspenderPorInadimplencia(DateTimeOffset agora)
+    {
+        if (Status != StatusLicenca.Ativa)
+        {
+            return new Error(Error.Codigos.Conflito, $"Não é possível suspender uma licença {Status}.");
+        }
+
+        (Status, MotivoSuspensao, AlteradaEm) = (StatusLicenca.Suspensa, Licencas.MotivoSuspensao.Inadimplencia, agora);
+        return Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Pagamento da pendência: reativa só a suspensão por inadimplência (R9). Devolve se reativou.</summary>
+    public bool ReativarPorPagamento(DateTimeOffset agora)
+    {
+        if (Status != StatusLicenca.Suspensa || MotivoSuspensao != Licencas.MotivoSuspensao.Inadimplencia)
+        {
+            return false;
+        }
+
+        (Status, MotivoSuspensao, AlteradaEm) = (StatusLicenca.Ativa, null, agora);
+        return true;
     }
 
     /// <summary>Limites efetivos: a sobrescrita, senão o plano (research R2).</summary>
