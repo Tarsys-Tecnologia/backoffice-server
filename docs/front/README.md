@@ -2,7 +2,9 @@
 
 O back e o front são projetos separados. Esta pasta descreve, **para quem implementa as telas e nunca leu o código do back**, todos os fluxos que dependem do Backoffice, do schema ao detalhe técnico: sequência, URLs e headers, schema completo de pedido e resposta, cookies, CORS, OIDC, claims, tempos de sessão, cada erro com o que a tela deve fazer, limites de tentativa, diagramas e estados de tela. A regra está na [constituição, Art. VII](../../.specify/memory/constitution.md): **toda feature que cria ou muda um fluxo atualiza o arquivo dele no mesmo PR**, nesse nível de detalhe. **[Lucas, 26/11]**
 
-**Comece pelo [Guia rápido](#guia-rápido-do-convite-ao-token)** (o processo inteiro, na ordem) e depois pela **[00 — Referência técnica comum](00-referencia-comum.md)**: endereços, cookies, CSRF, CORS, formato de erro, limites, OIDC (PKCE, armazenamento de tokens) e leitura do token. Cada fluxo repete o que é dele e aponta para lá o que é comum.
+**Para entender o login de ponta a ponta** (o que é `login.tarsys.com.br`, o que acontece depois que a pessoa entra e o dia a dia de quem já tem cadastro), leia o [**Em resumo** do fluxo 02](02-login-codigo-empresa-usuario-senha.md#em-resumo-leia-isto-primeiro).
+
+**Depois, passe pelo [Guia rápido](#guia-rápido-do-convite-ao-token)** (o processo inteiro, na ordem) e depois pela **[00 — Referência técnica comum](00-referencia-comum.md)**: endereços, cookies, CSRF, CORS, formato de erro, limites, OIDC (PKCE, armazenamento de tokens) e leitura do token. Cada fluxo repete o que é dele e aponta para lá o que é comum.
 
 Os fronts que usam estes fluxos:
 
@@ -37,7 +39,7 @@ Endereço da API: produção `https://login.tarsys.com.br`; homologação `https
 | B3 | Front de login | `POST <api>/api/v1/autenticacao/entrar` `{ "codigoEmpresa": "EXEMPLO", "usuario": "joana", "senha": "..." }` ([02](02-login-codigo-empresa-usuario-senha.md)) | `200 { "etapa": "Concluido" \| "CodigoEmail" \| "TrocarSenha", "emailMascarado", "reenvioEmSegundos" }` + cookie `tarsys.sessao` |
 | B4 | Front de login, se `CodigoEmail` | `POST <api>/api/v1/autenticacao/codigo` `{ "codigo": "048392" }` ([03](03-codigo-por-email-2fa.md)) | `200 { "etapa": "Concluido" \| "TrocarSenha" }` |
 | B5 | Front de login, se `TrocarSenha` | `POST <api>/api/v1/autenticacao/trocar-senha` `{ "novaSenha": "..." }` ([05](05-senha-provisoria-e-troca-obrigatoria.md)) | `200 { "etapa": "Concluido" }` |
-| B6 | Front de login | Navega o navegador para o `retorno` (`/connect/authorize?...`). Sem `retorno`: estado `entrou` ([02](02-login-codigo-empresa-usuario-senha.md#passo-a-passo)) | `302` para `redirect_uri?code=...&state=...` (ou `?error=access_denied`) |
+| B6 | Front de login | Navega o navegador para o `retorno` (`/connect/authorize?...`). Sem `retorno`: estado `entrou` ([02](02-login-codigo-empresa-usuario-senha.md#sem-retorno-a-página-você-entrou)) | `302` para `redirect_uri?code=...&state=...` (ou `?error=access_denied`) |
 | B7 | Front do produto (`/callback`) | Confere `state`; `POST <api>/connect/token` (form) `grant_type=authorization_code&client_id=crm-web&code=...&redirect_uri=...&code_verifier=...` | `200 { "access_token", "token_type": "Bearer", "expires_in": 600, "refresh_token", "id_token", "scope" }`; conferir `nonce` |
 | B8 | Front do produto | Chama a API do produto com `Authorization: Bearer <access_token>` | — |
 
