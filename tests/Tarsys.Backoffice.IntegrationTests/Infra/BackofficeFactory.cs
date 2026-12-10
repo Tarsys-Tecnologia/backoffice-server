@@ -147,7 +147,7 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Outbox:Destinos:TARSYSBOT:Url", $"https://{HostBot}/webhooks/backoffice");
         builder.UseSetting("Outbox:Destinos:TARSYSBOT:Segredo", SegredoBotTeste);
         // Todos os testes saem do mesmo "IP": o limite por IP (FR-026) fica alto aqui e é testado com limites baixos à parte.
-        foreach (var limite in new[] { "Entrar", "Codigo", "CodigoReenviar", "EsqueciSenha", "Links", "Token" })
+        foreach (var limite in new[] { "Entrar", "Codigo", "CodigoReenviar", "EsqueciSenha", "Links", "Token", "AvisoGateway" })
         {
             builder.UseSetting($"LimiteTentativas:{limite}", "100000");
         }

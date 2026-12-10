@@ -20,6 +20,9 @@ public sealed class LimiteTentativasOpcoes
     /// <summary>Links do e-mail: consultar o convite, ativar e redefinir a senha.</summary>
     public int Links { get; init; } = 10;
     public int Token { get; init; } = 30;
+
+    /// <summary>Avisos do gateway de pagamento (spec 008, research R7): rota anônima, limite próprio por IP.</summary>
+    public int AvisoGateway { get; init; } = 120;
     public int JanelaSegundos { get; init; } = 60;
 }
 
@@ -40,6 +43,7 @@ public static class LimiteTentativas
         ("/api/v1/autenticacao/ativar", o => o.Links),
         ("/api/v1/autenticacao/redefinir-senha", o => o.Links),
         ("/connect/token", o => o.Token),
+        ("/api/v1/integracao/mercadopago/avisos", o => o.AvisoGateway),
     ];
 
     public static IServiceCollection AddLimiteTentativas(this IServiceCollection services, IConfiguration configuracao)
