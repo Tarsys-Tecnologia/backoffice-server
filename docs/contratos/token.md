@@ -87,7 +87,7 @@ Exemplo (access token de uma gerente no CRM):
 }
 ```
 
-Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa e produto está **prevista, sem feature com número** (não entrou na 006, que trata só do modo suporte).
+Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa e produto entra na **feature 009** ([roadmap](../produto/roadmap-features.md#009--consulta-de-auditoria-e-credenciais-de-integração-lucas-1012)) [Lucas, 10/12].
 
 ## Clientes, audiências e escopos
 
@@ -98,7 +98,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `backoffice-web` | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice offline_access` (só `StaffTarsys`) |
 | `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente) |
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
-| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(prevista, sem número)*
+| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(feature 009)*
 
 Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
 

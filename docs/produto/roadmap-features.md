@@ -14,6 +14,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 006 | `modo-suporte-staff` | Antes do piloto (janeiro) | 003, 004 | §7.6 |
 | 007 | `planos-modulos-parametros` | Feita (dezembro) | 002, 004, 005 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2, §8.4 |
 | 008 | `cobranca-e-gateway` | Depois | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
+| 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
 
@@ -98,6 +99,16 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - **Contract da licença** (feature pequena, depois da 007 em produção): `Licenca.PlanoId` obrigatório e a coluna texto `Licenca.Plano` removida (Art. VIII, dois deploys).
 - Módulo novo continua sendo migração (catálogo fixo, Q7); parâmetro por unidade no Backoffice continua previsto.
 - No CRM e no Bot: tratar `modulos` como lista real, aplicar `MaxInstancias` e `MaxMensagensMes`, ler os parâmetros `crm.*` e `bot.*` ([contratos](../contratos/README.md#pendências-nos-outros-repositórios)).
+
+## 009 — Consulta de auditoria e credenciais de integração [Lucas, 10/12]
+
+**Entra:**
+- **Consulta de auditoria pelo staff** (§8.3): lista paginada de `comum.Auditoria` com filtros por entidade (tipo e id), período, quem fez (acesso, e `act` na sessão de suporte) e empresa; detalhe com o antes e o depois. Só leitura, só staff.
+- **Credenciais de integração por empresa e produto** (§7.4): o staff cria uma credencial `client_credentials` para uma empresa e um produto, com escopo (ex.: `bot.integracao`); o segredo aparece **uma vez**; listar, revogar e trocar o segredo. O token leva `tenant_id` da empresa dona e `aud` do produto chamado ([token.md](../contratos/token.md)). Credencial revogada ou empresa desativada → `invalid_client`.
+
+**Não entra:** tela do cliente para ver a auditoria ou as sessões de suporte; credencial criada pelo próprio cliente; exportação da auditoria.
+
+**Pronto quando:** o staff cria a credencial do CRM do piloto para chamar o Bot, recebe o segredo uma vez, troca-o por um token com `tenant_id` do piloto e `aud = TARSYSBOT`; depois de revogar, a troca é recusada. A consulta de auditoria mostra a criação e a revogação da credencial, filtrada pela empresa e pelo staff que fez.
 
 ## Fora deste repositório (front, outro projeto) [Lucas]
 
