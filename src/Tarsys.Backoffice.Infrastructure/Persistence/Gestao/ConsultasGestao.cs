@@ -92,6 +92,10 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
                     l.Versao,
                     l.PlanoId,
                     l.LimitesSobrescritos,
+                    l.ProximoVencimento,
+                    l.Isenta,
+                    l.IsentaAte,
+                    l.MotivoSuspensao,
                     PlanoNome = p == null ? null : p.Nome,
                     LimitesDoPlano = p == null ? null : p.Limites,
                 })
@@ -103,7 +107,8 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
             empresa.FusoHorario, empresa.Segmento, empresa.Status.ToString(), empresa.CriadaEm, empresa.Unidades,
             licencas.ConvertAll(l => new LicencaDto(l.Id, l.Produto, l.Plano, l.Status.ToString(), l.ValidaDe, l.ValidaAte, Texto(l.Versao),
                 l.PlanoId, l.PlanoNome, l.LimitesSobrescritos,
-                CatalogoLimites.Efetivos(l.LimitesDoPlano ?? new SortedDictionary<string, int>(StringComparer.Ordinal), l.LimitesSobrescritos))),
+                CatalogoLimites.Efetivos(l.LimitesDoPlano ?? new SortedDictionary<string, int>(StringComparer.Ordinal), l.LimitesSobrescritos),
+                l.ProximoVencimento, l.Isenta, l.IsentaAte, l.MotivoSuspensao?.ToString())),
             Texto(empresa.Versao));
     }
 

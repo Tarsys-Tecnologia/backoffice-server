@@ -66,7 +66,7 @@ public sealed class InadimplenciaTests(BackofficeFactory factory)
         }
 
         (await factory.ConsultarAsync<long>($"""
-            select count(*) from comum."Auditoria" where "Entidade" = 'Gestao.Licenca' and "EntidadeId" = '{pagante.Licenca}' and "UsuarioId" is null
+            select count(*) from comum."Auditoria" where "Entidade" = 'Gestao.Licenca' and "EntidadeId" = '{pagante.Licenca}' and "UsuarioNome" = 'sistema'
             """)).Should().BeGreaterThan(0L, "a suspensão é ação do sistema");
         (await factory.Mailpit.AguardarMensagemParaAsync($"{pagante.Admin.Usuario}@exemplo.test", ModelosEmailCobranca.AssuntoSuspensa,
             TimeSpan.FromSeconds(15), Ct)).Should().NotBeNull();
