@@ -11,12 +11,16 @@ namespace Tarsys.Backoffice.IntegrationTests.Contratos;
 [Collection(ColecaoBackoffice.Nome)]
 public sealed class ContratoPlanosTests(BackofficeFactory factory)
 {
+    /// <summary>Rotas da 008 sob os mesmos prefixos (preço e extras) ficam no contrato da 008.</summary>
+    private static bool DaApi008(string caminho) =>
+        caminho.EndsWith("/preco", StringComparison.Ordinal) || caminho.EndsWith("/precos-extras", StringComparison.Ordinal);
+
     private static bool DaApi007(string caminho) =>
-        caminho.StartsWith("/api/v1/planos", StringComparison.Ordinal)
+        !DaApi008(caminho) && (caminho.StartsWith("/api/v1/planos", StringComparison.Ordinal)
         || caminho.StartsWith("/api/v1/parametros", StringComparison.Ordinal)
         || caminho.StartsWith("/api/v1/produtos/", StringComparison.Ordinal)
         || (caminho.StartsWith("/api/v1/empresas/{id}/", StringComparison.Ordinal)
-            && (caminho.Contains("/modulos", StringComparison.Ordinal) || caminho.EndsWith("/parametros", StringComparison.Ordinal)));
+            && (caminho.Contains("/modulos", StringComparison.Ordinal) || caminho.EndsWith("/parametros", StringComparison.Ordinal))));
 
     [Fact]
     public async Task OpenApiGerado_TemExatamenteAsOperacoesDoContrato()

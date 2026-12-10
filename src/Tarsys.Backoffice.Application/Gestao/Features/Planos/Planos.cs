@@ -12,7 +12,8 @@ namespace Tarsys.Backoffice.Application.Gestao.Features.Planos;
 
 public sealed record ModuloDto(string Codigo, string Nome, int Ordem);
 
-public sealed record PlanoResumoDto(Guid Id, string Produto, string Codigo, string Nome, string Situacao, int Licencas);
+/// <summary><c>PrecoMensal</c> em centavos; nulo = licenças do plano não geram fatura (spec 008, FR-001).</summary>
+public sealed record PlanoResumoDto(Guid Id, string Produto, string Codigo, string Nome, string Situacao, int Licencas, long? PrecoMensal);
 
 public sealed record ParametroDoPlanoDto(string Chave, JsonElement Valor);
 
@@ -27,7 +28,8 @@ public sealed record PlanoDetalheDto(
     IReadOnlyList<string> Modulos,
     IReadOnlyDictionary<string, int> Limites,
     IReadOnlyList<ParametroDoPlanoDto> Parametros,
-    string Versao);
+    string Versao,
+    long? PrecoMensal);
 
 /// <summary>Leitura dos planos e do catálogo de módulos por projeção (porta; AsNoTracking na Infrastructure).</summary>
 public interface IConsultasPlanos

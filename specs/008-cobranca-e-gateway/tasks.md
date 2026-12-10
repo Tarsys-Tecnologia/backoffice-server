@@ -1,5 +1,5 @@
 # Tasks: Cobrança e gateway de pagamento
-  > Adiada para o começo da US1: os helpers dependem das rotas de preço, ativação e Pix, que ainda não existem.
+  > Começa na US1 (preços, extras, mensalidade) e cresce a cada história (empresa com documento, ativação, processo diário, Pix).
 
 **Input**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
@@ -15,7 +15,7 @@
 
 - [x] T001 [P] `GatewayPagamentoFalso` (implementa `IGatewayPagamento` em memória): cria cobranças com id previsível, permite "pagar" (valor e data), expirar e falhar (indisponível); gera o aviso assinado (`x-signature`, `x-request-id`, query `data.id`) com um segredo de teste; registrado pela `BackofficeFactory` no lugar do real, com `Cobranca:Ativa=false` (worker desligado), em `tests/Tarsys.Backoffice.IntegrationTests/Infra/GatewayPagamentoFalso.cs` — R5
   > Feito: `Provedor` = `MercadoPago`, ids `ORDTST000001…`; `Pagar`, `Expirar`, `Indisponivel`, `Assinar` (segredo de teste); a fábrica liga também `backoffice.financeiro` no `conta-web` e `Cobranca:UrlFaturas`.
-- [ ] T002 [P] Cenário `CenarioCobranca`: staff (chave), empresa com documento e Administrador (token `conta-web` com `backoffice.financeiro`), Gerente, segunda empresa, plano `BOT_INICIAL` com preço, licença no plano; helpers para pôr preço e extras, ativar a licença, rodar cada command do processo diário com `FakeTimeProvider` avançado, pedir o Pix e mandar o aviso do falso, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/CenarioCobranca.cs` — plan "Testing"
+- [x] T002 [P] Cenário `CenarioCobranca`: staff (chave), empresa com documento e Administrador (token `conta-web` com `backoffice.financeiro`), Gerente, segunda empresa, plano `BOT_INICIAL` com preço, licença no plano; helpers para pôr preço e extras, ativar a licença, rodar cada command do processo diário com `FakeTimeProvider` avançado, pedir o Pix e mandar o aviso do falso, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/CenarioCobranca.cs` — plan "Testing"
 
 ---
 
@@ -53,8 +53,10 @@
 
 ## Phase 3: User Story 1 — Preços dos planos e dos extras (P1)
 
-- [ ] T015 [P] [US1] Integração: `PUT /planos/{id}/preco` (grava, remove, versão 409, negativo 400, plano inexistente 404); `GET/PUT /produtos/{produto}/precos-extras` (troca total, item fora 400, repetido 400, versão 409); `GET /licencas/{id}/mensalidade` com o exemplo da spec (149,90 + 59,90 + 39,90 = 249,70) e os avisos; auditoria de preço e extras, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/PrecosTests.cs` — US1, FR-001–FR-004
-- [ ] T016 [US1] Commands/queries `DefinirPrecoPlanoCommand`, `SubstituirPrecosExtrasCommand`, `ObterPrecosExtrasQuery`, `PreviaMensalidadeQuery` com validators; `StaffCobrancaController`; `precoMensal` na leitura do plano, em `src/Tarsys.Backoffice.Application/Gestao/Features/Cobranca/Precos.cs` e `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffCobrancaController.cs` (T015 verde)
+- [x] T015 [P] [US1] Integração: `PUT /planos/{id}/preco` (grava, remove, versão 409, negativo 400, plano inexistente 404); `GET/PUT /produtos/{produto}/precos-extras` (troca total, item fora 400, repetido 400, versão 409); `GET /licencas/{id}/mensalidade` com o exemplo da spec (149,90 + 59,90 + 39,90 = 249,70) e os avisos; auditoria de preço e extras, em `tests/Tarsys.Backoffice.IntegrationTests/Cobranca/PrecosTests.cs` — US1, FR-001–FR-004
+  > Evidência red: `dotnet test … --filter-class "*Cobranca.PrecosTests"` → 6 falharam (404/405: rotas inexistentes). Depois: 6/6 verdes; suíte inteira 945/945.
+- [x] T016 [US1] Commands/queries `DefinirPrecoPlanoCommand`, `SubstituirPrecosExtrasCommand`, `ObterPrecosExtrasQuery`, `PreviaMensalidadeQuery` com validators; `StaffCobrancaController`; `precoMensal` na leitura do plano, em `src/Tarsys.Backoffice.Application/Gestao/Features/Cobranca/Precos.cs` e `src/Tarsys.Backoffice.Api/Controllers/Gestao/StaffCobrancaController.cs` (T015 verde)
+  > Os contratos da 002 e da 007 passam a ignorar as rotas da 008 sob os mesmos prefixos (`/preco`, `/precos-extras`, `/mensalidade`, `/cobranca`, `/isencao`), que ficam no contrato da 008 (T031).
 
 ---
 

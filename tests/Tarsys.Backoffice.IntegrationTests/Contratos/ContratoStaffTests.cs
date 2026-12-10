@@ -57,6 +57,8 @@ public sealed partial class ContratoStaffTests(BackofficeFactory factory)
             .Where(p => !p.Name.Contains("/produtos/", StringComparison.Ordinal)) // provisionar: contrato da 004 (staff-produtos-api, T037)
             .Where(p => !p.Name.Contains("/modulos", StringComparison.Ordinal) && !p.Name.Contains("/parametros", StringComparison.Ordinal)) // 007 (planos-parametros-api, T029)
             .Where(p => p.Name is not ("/api/v1/empresas/{id}/desativar" or "/api/v1/empresas/{id}/reativar")) // situação da empresa: 004
+            .Where(p => !p.Name.EndsWith("/mensalidade", StringComparison.Ordinal) && !p.Name.Contains("/cobranca", StringComparison.Ordinal)
+                        && !p.Name.EndsWith("/isencao", StringComparison.Ordinal)) // cobrança: contrato da 008 (cobranca-api)
             .SelectMany(p => p.Value.EnumerateObject().Select(m => $"{m.Name.ToUpperInvariant()} {p.Name}"))
             .ToHashSet(StringComparer.Ordinal);
 

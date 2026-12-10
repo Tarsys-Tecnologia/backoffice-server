@@ -49,9 +49,9 @@ public sealed class ConsultasPlanos(GestaoDbContext contexto) : IConsultasPlanos
 
         var licencas = contexto.Set<Licenca>().AsNoTracking().Where(l => l.Status != StatusLicenca.Cancelada);
         var linhas = await planos.OrderBy(p => p.Produto).ThenBy(p => p.Codigo)
-            .Select(p => new { p.Id, p.Produto, p.Codigo, p.Nome, p.Situacao, Licencas = licencas.Count(l => l.PlanoId == p.Id) })
+            .Select(p => new { p.Id, p.Produto, p.Codigo, p.Nome, p.Situacao, Licencas = licencas.Count(l => l.PlanoId == p.Id), p.PrecoMensal })
             .ToListAsync(ct).ConfigureAwait(false);
-        return [.. linhas.Select(p => new PlanoResumoDto(p.Id, p.Produto, p.Codigo, p.Nome, p.Situacao.ToString(), p.Licencas))];
+        return [.. linhas.Select(p => new PlanoResumoDto(p.Id, p.Produto, p.Codigo, p.Nome, p.Situacao.ToString(), p.Licencas, p.PrecoMensal))];
     }
 
     public async Task<PlanoDetalheDto?> ObterAsync(Guid id, CancellationToken ct)
@@ -74,7 +74,7 @@ public sealed class ConsultasPlanos(GestaoDbContext contexto) : IConsultasPlanos
         return new PlanoDetalheDto(plano.Id, plano.Produto, plano.Codigo, plano.Nome, plano.Situacao.ToString(), licencas, plano.Descricao,
             plano.Modulos, plano.Limites,
             [.. parametros.Select(p => new ParametroDoPlanoDto(p.Chave, JsonDocument.Parse(p.Valor).RootElement.Clone()))],
-            plano.Versao.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            plano.Versao.ToString(System.Globalization.CultureInfo.InvariantCulture), plano.PrecoMensal);
     }
 
     public async Task<IReadOnlyList<ModuloDto>> ModulosAsync(string produto, CancellationToken ct) =>
