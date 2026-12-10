@@ -239,4 +239,19 @@ public sealed class CenarioCobranca(BackofficeFactory factory)
 
     public Task<string> SituacaoCobrancaAsync(string idExterno) =>
         factory.ConsultarAsync<string>($"select \"Situacao\" from gestao.\"CobrancaGateway\" where \"IdExterno\" = '{idExterno}'");
+
+    public Task<string> StatusLicencaAsync(Guid licencaId) =>
+        factory.ConsultarAsync<string>($"select \"Status\" || ' ' || coalesce(\"MotivoSuspensao\", '-') from gestao.\"Licenca\" where \"Id\" = '{licencaId}'");
+
+    public Task<int> LembretesAsync(Guid faturaId) =>
+        factory.ConsultarAsync<int>($"select \"LembretesEnviados\" from gestao.\"Fatura\" where \"Id\" = '{faturaId}'");
+
+    /// <summary>Roda uma etapa do processo diário no instante dado; devolve quantos itens ela tratou.</summary>
+    public async Task<int> EtapaAsync(ICommand<Application.Gestao.Features.Cobranca.ResultadoEtapa> etapa)
+    {
+        var resultado = await ExecutarAsync(etapa);
+        resultado.IsSuccess.Should().BeTrue(resultado.Error?.Message);
+        resultado.Value!.Executou.Should().BeTrue();
+        return resultado.Value.Quantidade;
+    }
 }

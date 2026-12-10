@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<ILicencaRepositorio, LicencaRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Planos.IPlanoRepositorio, PlanoRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Planos.IConsultasPlanos, ConsultasPlanos>();
+        services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Cobranca.IConsultasCobranca, ConsultasCobranca>();
         services.AddScoped<IConsultasGestao, ConsultasGestao>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Parametros.IConsultasParametros, ConsultasParametros>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Modulos.IExcecaoModuloRepositorio, ExcecaoModuloRepositorio>();
