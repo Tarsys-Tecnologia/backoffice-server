@@ -16,7 +16,7 @@ namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 public sealed class AvisosProdutosTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
-    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "CRM", licenciavel: true);
+    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "CRM", licenciavel: true, "CRM.");
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IProdutosDaEmpresa _produtos = Substitute.For<IProdutosDaEmpresa>();
     private readonly List<EventoIntegracao> _gravados = [];

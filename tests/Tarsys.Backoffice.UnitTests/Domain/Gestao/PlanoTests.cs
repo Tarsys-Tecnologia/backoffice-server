@@ -9,9 +9,9 @@ namespace Tarsys.Backoffice.UnitTests.Domain.Gestao;
 public sealed class PlanoTests
 {
     internal static readonly DateTimeOffset Agora = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
-    internal static readonly ProdutoTarsys Bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true);
-    internal static readonly ProdutoTarsys Crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true);
-    private static readonly ProdutoTarsys _backoffice = new(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false);
+    internal static readonly ProdutoTarsys Bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true, "BOT.");
+    internal static readonly ProdutoTarsys Crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true, "CRM.");
+    private static readonly ProdutoTarsys _backoffice = new(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false, "BACKOFFICE.");
 
     internal static readonly string[] ModulosBot = ["BOT.CORE", "BOT.ATENDIMENTO", "BOT.AUTOMACOES", "BOT.CAMPANHAS", "BOT.FLUXOS"];
 

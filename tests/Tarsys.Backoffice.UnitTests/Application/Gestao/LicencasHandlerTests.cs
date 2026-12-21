@@ -17,8 +17,8 @@ namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 public sealed class LicencasHandlerTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
-    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true);
-    private static readonly ProdutoTarsys _bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true);
+    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true, "CRM.");
+    private static readonly ProdutoTarsys _bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true, "BOT.");
     private readonly ILicencaRepositorio _repositorio = Substitute.For<ILicencaRepositorio>();
     private readonly FakeTimeProvider _relogio = new(_agora);
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
@@ -70,7 +70,7 @@ public sealed class LicencasHandlerTests
     {
         _repositorio.ObterEmpresaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(NovaEmpresa());
         _repositorio.ObterProdutoAsync(ProdutoTarsys.Backoffice, Arg.Any<CancellationToken>())
-            .Returns(new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false));
+            .Returns(new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false, "BACKOFFICE."));
 
         var resultado = await Registrar.Handle(Comando(ProdutoTarsys.Backoffice), CancellationToken.None);
 

@@ -9,8 +9,8 @@ namespace Tarsys.Backoffice.UnitTests.Domain.Gestao;
 public sealed class LicencaTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
-    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true);
-    private static readonly ProdutoTarsys _backoffice = new(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false);
+    private static readonly ProdutoTarsys _crm = new(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true, "CRM.");
+    private static readonly ProdutoTarsys _backoffice = new(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false, "BACKOFFICE.");
     private static readonly Plano _piloto = PlanoCrm("PILOTO");
     private static readonly Plano _estendido = PlanoCrm("PILOTO_ESTENDIDO");
 

@@ -625,7 +625,16 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("PrefixoModulo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Codigo");
+
+                    b.HasIndex("PrefixoModulo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProdutoTarsys_PrefixoModulo");
 
                     b.ToTable("ProdutoTarsys", "gestao");
 
@@ -634,19 +643,22 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         {
                             Codigo = "BACKOFFICE",
                             Licenciavel = false,
-                            Nome = "Backoffice"
+                            Nome = "Backoffice",
+                            PrefixoModulo = "BACKOFFICE."
                         },
                         new
                         {
                             Codigo = "CRM",
                             Licenciavel = true,
-                            Nome = "Tarsys CRM"
+                            Nome = "Tarsys CRM",
+                            PrefixoModulo = "CRM."
                         },
                         new
                         {
                             Codigo = "TARSYSBOT",
                             Licenciavel = true,
-                            Nome = "TarsysBot"
+                            Nome = "TarsysBot",
+                            PrefixoModulo = "BOT."
                         });
                 });
 

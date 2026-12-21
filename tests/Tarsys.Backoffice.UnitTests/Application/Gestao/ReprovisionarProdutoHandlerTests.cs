@@ -15,7 +15,7 @@ namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 public sealed class ReprovisionarProdutoHandlerTests
 {
     private static readonly DateTimeOffset _agora = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
-    private static readonly ProdutoTarsys _bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true);
+    private static readonly ProdutoTarsys _bot = new(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true, "BOT.");
     private readonly ILicencaRepositorio _repositorio = Substitute.For<ILicencaRepositorio>();
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IAuditoria _auditoria = Substitute.For<IAuditoria>();

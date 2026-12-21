@@ -79,6 +79,8 @@ public sealed class UnidadeConfiguration : IEntityTypeConfiguration<Unidade>
 
 public sealed class ProdutoTarsysConfiguration : IEntityTypeConfiguration<ProdutoTarsys>
 {
+    public const string IndicePrefixo = "IX_ProdutoTarsys_PrefixoModulo";
+
     public void Configure(EntityTypeBuilder<ProdutoTarsys> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -87,9 +89,11 @@ public sealed class ProdutoTarsysConfiguration : IEntityTypeConfiguration<Produt
         builder.Property(x => x.Codigo).HasMaxLength(20);
         builder.Property(x => x.Nome).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Licenciavel).IsRequired();
+        builder.Property(x => x.PrefixoModulo).HasMaxLength(20).IsRequired();
+        builder.HasIndex(x => x.PrefixoModulo).IsUnique().HasDatabaseName(IndicePrefixo);
         builder.HasData(
-            new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false),
-            new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true),
-            new ProdutoTarsys(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true));
+            new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false, "BACKOFFICE."),
+            new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true, "CRM."),
+            new ProdutoTarsys(ProdutoTarsys.TarsysBot, "TarsysBot", licenciavel: true, "BOT."));
     }
 }
