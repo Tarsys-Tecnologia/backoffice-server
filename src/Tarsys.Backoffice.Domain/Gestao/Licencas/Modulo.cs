@@ -33,7 +33,6 @@ public sealed class Modulo
         if (codigo is null || !codigo.StartsWith(produto.PrefixoModulo, StringComparison.Ordinal)
             || codigo.Length == produto.PrefixoModulo.Length || codigo.Length > 50
             || codigo.Any(c => !(char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c is '_' or '.')))
-
         {
             erros["codigo"] = [$"O código deve começar com {produto.PrefixoModulo}, ter algo depois dele e usar só maiúsculas, números, _ e ponto."];
         }

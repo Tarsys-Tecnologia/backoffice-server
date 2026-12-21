@@ -26,6 +26,8 @@ public sealed class ProdutoTarsysTests
     [InlineData("AGRO-X", "Tarsys Agro", "AGRO.", "codigo")]
     [InlineData("AGRO", "Tarsys Agro", "AGRO", "prefixoModulo")]
     [InlineData("AGRO", "Tarsys Agro", "agro.", "prefixoModulo")]
+    [InlineData("AGRO\n", "Tarsys Agro", "AGRO.", "codigo")]
+    [InlineData("AGRO", "Tarsys Agro", "AGRO.\n", "prefixoModulo")]
     [InlineData("AGRO", "", "AGRO.", "nome")]
     public void Criar_FormatoInvalido_Recusa(string codigo, string nome, string prefixo, string campo)
     {

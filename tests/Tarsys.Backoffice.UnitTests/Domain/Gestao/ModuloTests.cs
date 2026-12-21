@@ -24,6 +24,7 @@ public sealed class ModuloTests
     [InlineData("CRM.X")]
     [InlineData("AGRO.")]
     [InlineData("agro.core")]
+    [InlineData("AGRO.CORE\n")]
     public void ModuloCriar_CodigoForaDoPrefixo_Recusa(string codigo)
     {
         var resultado = Modulo.Criar(_agro, codigo, "Núcleo", 1);

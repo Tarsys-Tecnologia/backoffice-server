@@ -66,9 +66,9 @@ public sealed partial class ProdutoTarsys
     internal static string? ValidarNome(string? nome) =>
         string.IsNullOrWhiteSpace(nome) || nome.Trim().Length > 100 ? "O nome é obrigatório, com até 100 caracteres." : null;
 
-    [GeneratedRegex("^[A-Z][A-Z0-9_]{1,19}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]{1,19}\z", RegexOptions.CultureInvariant)]
     private static partial Regex PadraoCodigo();
 
-    [GeneratedRegex(@"^[A-Z][A-Z0-9_]*\.$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]*\.\z", RegexOptions.CultureInvariant)]
     private static partial Regex PadraoPrefixo();
 }
