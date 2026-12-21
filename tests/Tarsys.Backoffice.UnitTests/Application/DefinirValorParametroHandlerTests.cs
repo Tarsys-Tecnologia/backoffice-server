@@ -30,7 +30,7 @@ public sealed class DefinirValorParametroHandlerTests
         _repositorio.EmpresaExisteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private DefinirValorParametroHandler Handler() => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio), _relogio);
+    private DefinirValorParametroHandler Handler() => new(_repositorio, new AvisosProdutos(_outbox, _produtos, _relogio, new UnitTests.Application.Gestao.CatalogoDeTeste()), _relogio);
 
     private static ParametroDefinicao DefinicaoDe(string modulo) => ParametroDefinicao.Criar(
         Guid.NewGuid(), "crm.funil.etapas", TipoParametro.Int, "5", modulo,

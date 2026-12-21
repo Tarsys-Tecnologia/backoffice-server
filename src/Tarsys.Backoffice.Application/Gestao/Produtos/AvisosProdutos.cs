@@ -50,7 +50,7 @@ public sealed record DadosConfiguracaoAlterada(string Produto, DateTimeOffset Al
 /// Grava na outbox, na transação do command, os avisos da Gestao aos produtos (spec 004, research R2): provisionamento
 /// e configuração alterada. Quem recebe: data-model "Regras de quem recebe".
 /// </summary>
-public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, TimeProvider relogio)
+public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, TimeProvider relogio, ICatalogoProdutos catalogo)
 {
     /// <summary>Configuração mudou para todos os produtos com licença não cancelada (empresa, unidades, parâmetro).</summary>
     public async Task ConfiguracaoAlteradaAsync(Guid empresaId, CancellationToken ct)
@@ -62,24 +62,22 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
     }
 
     /// <summary>
-    /// Valor de parâmetro mudou (research R12): avisa o produto dono do módulo (<c>CRM.</c> → CRM, <c>BOT.</c> → TARSYSBOT)
+    /// Valor de parâmetro mudou (research R12): avisa o produto dono do módulo (pelo prefixo do catálogo; <c>CRM.</c> → CRM)
     /// se ele tem licença não cancelada; parâmetro de outro módulo (ex.: <c>auth.*</c>) não avisa ninguém.
     /// </summary>
     public async Task ParametroAlteradoAsync(Guid empresaId, string modulo, CancellationToken ct)
     {
-        if (ProdutoDoModulo(modulo) is { } produto && (await produtos.LicenciadosAsync(empresaId, ct).ConfigureAwait(false)).Contains(produto, StringComparer.Ordinal))
+        if (await ProdutoDoModuloAsync(modulo, ct).ConfigureAwait(false) is { } produto && (await produtos.LicenciadosAsync(empresaId, ct).ConfigureAwait(false)).Contains(produto, StringComparer.Ordinal))
         {
             ConfiguracaoAlterada(empresaId, produto);
         }
     }
 
-    /// <summary><c>CRM.</c> → CRM, <c>BOT.</c> → TARSYSBOT; outro módulo (ex.: <c>BACKOFFICE.AUTH</c>) → nulo.</summary>
-    public static string? ProdutoDoModulo(string modulo)
+    /// <summary>Código do produto licenciável dono do módulo (<c>CRM.</c> → CRM); outro módulo (ex.: <c>BACKOFFICE.AUTH</c>) → nulo.</summary>
+    public async Task<string?> ProdutoDoModuloAsync(string modulo, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(modulo);
-        return modulo.StartsWith("CRM.", StringComparison.Ordinal) ? ProdutoTarsys.Crm
-            : modulo.StartsWith("BOT.", StringComparison.Ordinal) ? ProdutoTarsys.TarsysBot
-            : null;
+        return (await catalogo.DoModuloAsync(modulo, ct).ConfigureAwait(false))?.Codigo;
     }
 
     /// <summary>
@@ -88,7 +86,7 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
     /// </summary>
     public async Task DefinicaoAlteradaAsync(Guid definicaoId, string modulo, bool criadaOuEscopos, bool padraoMudou, CancellationToken ct)
     {
-        if (ProdutoDoModulo(modulo) is not { } produto || (!criadaOuEscopos && !padraoMudou))
+        if ((!criadaOuEscopos && !padraoMudou) || await ProdutoDoModuloAsync(modulo, ct).ConfigureAwait(false) is not { } produto)
         {
             return;
         }
@@ -105,7 +103,7 @@ public sealed class AvisosProdutos(IOutbox outbox, IProdutosDaEmpresa produtos, 
     /// <summary>Valor no plano gravado ou removido (spec 007, R10): as empresas do plano sem valor próprio.</summary>
     public async Task ValorDoPlanoAlteradoAsync(Guid planoId, Guid definicaoId, string modulo, CancellationToken ct)
     {
-        if (ProdutoDoModulo(modulo) is not { } produto)
+        if (await ProdutoDoModuloAsync(modulo, ct).ConfigureAwait(false) is not { } produto)
         {
             return;
         }

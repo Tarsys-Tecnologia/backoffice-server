@@ -77,11 +77,11 @@ public sealed class PlanoTests
     {
         var plano = Inicial();
 
-        var soNome = plano.Editar("Bot inicial 2", "x", ["BOT.CORE", "BOT.AUTOMACOES"], ModulosBot,
+        var soNome = plano.Editar(Bot, "Bot inicial 2", "x", ["BOT.CORE", "BOT.AUTOMACOES"], ModulosBot,
             new Dictionary<string, int> { [CatalogoLimites.MaxUsuarios] = 2 }, Agora.AddHours(1));
-        var limites = plano.Editar("Bot inicial 2", "x", ["BOT.CORE", "BOT.AUTOMACOES"], ModulosBot,
+        var limites = plano.Editar(Bot, "Bot inicial 2", "x", ["BOT.CORE", "BOT.AUTOMACOES"], ModulosBot,
             new Dictionary<string, int> { [CatalogoLimites.MaxUsuarios] = 3 }, Agora.AddHours(2));
-        var modulos = plano.Editar("Bot inicial 2", "x", ["BOT.CORE"], ModulosBot,
+        var modulos = plano.Editar(Bot, "Bot inicial 2", "x", ["BOT.CORE"], ModulosBot,
             new Dictionary<string, int> { [CatalogoLimites.MaxUsuarios] = 3 }, Agora.AddHours(3));
 
         soNome.Value.Should().BeFalse("nome e descrição não vão na configuração");
@@ -99,7 +99,7 @@ public sealed class PlanoTests
     {
         var plano = Inicial();
 
-        plano.Editar("Outro", null, ["BOT.AUTOMACOES"], ModulosBot, null, Agora).IsSuccess.Should().BeFalse();
+        plano.Editar(Bot, "Outro", null, ["BOT.AUTOMACOES"], ModulosBot, null, Agora).IsSuccess.Should().BeFalse();
 
         plano.Nome.Should().Be("Bot inicial");
         plano.Modulos.Should().Equal("BOT.AUTOMACOES", "BOT.CORE");

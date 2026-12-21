@@ -23,7 +23,7 @@ public sealed class ReprovisionarProdutoHandlerTests
         Empresa.Criar(new DadosEmpresa { Codigo = "exemplo", Nome = "Depósito Exemplo", Unidades = ["Loja Centro"] }, _agora).Value;
 
     private ReprovisionarProdutoHandler Handler =>
-        new(_repositorio, new AvisosProdutos(_outbox, Substitute.For<IProdutosDaEmpresa>(), new FakeTimeProvider(_agora)), _auditoria);
+        new(_repositorio, new AvisosProdutos(_outbox, Substitute.For<IProdutosDaEmpresa>(), new FakeTimeProvider(_agora), new CatalogoDeTeste()), _auditoria);
 
     private Licenca Licenca(StatusLicenca status = StatusLicenca.Trial) =>
         global::Tarsys.Backoffice.Domain.Gestao.Licencas.Licenca.Registrar(_empresa.Id, _bot, PlanosDeTeste.Piloto(_bot, _agora), status, _agora, null, null, _agora).Value;
@@ -87,6 +87,6 @@ public sealed class ReprovisionarProdutoHandlerTests
     [InlineData("TARSYSBOT", true)]
     [InlineData("BACKOFFICE", false)]
     [InlineData("xpto", false)]
-    public void Validator_SoProdutosDeCliente(string produto, bool valido) =>
-        new ReprovisionarProdutoValidator().Validate(new ReprovisionarProdutoCommand(Guid.CreateVersion7(), produto)).IsValid.Should().Be(valido);
+    public async Task Validator_SoProdutosDeCliente(string produto, bool valido) =>
+        (await new ReprovisionarProdutoValidator(new CatalogoDeTeste()).ValidateAsync(new ReprovisionarProdutoCommand(Guid.CreateVersion7(), produto), TestContext.Current.CancellationToken)).IsValid.Should().Be(valido);
 }

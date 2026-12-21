@@ -54,9 +54,8 @@ public sealed record ObterConfiguracaoQuery(Guid TenantId, string? Produto) : IQ
 
 public sealed class ObterConfiguracaoValidator : AbstractValidator<ObterConfiguracaoQuery>
 {
-    public ObterConfiguracaoValidator() =>
-        RuleFor(x => x.Produto).Must(p => p is not null && EventosProdutos.ProdutosDeCliente.Contains(p, StringComparer.Ordinal))
-            .WithMessage("Informe o produto: CRM ou TARSYSBOT.");
+    public ObterConfiguracaoValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage("Produto desconhecido.");
 }
 
 public sealed class ObterConfiguracaoHandler(IConsultaConfiguracao consulta, TimeProvider relogio)

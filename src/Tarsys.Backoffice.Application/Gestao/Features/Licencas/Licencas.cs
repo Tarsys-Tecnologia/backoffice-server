@@ -112,7 +112,7 @@ public sealed class RegistrarLicencaHandler(ILicencaRepositorio repositorio, Avi
         var produto = await repositorio.ObterProdutoAsync(command.Produto, ct).ConfigureAwait(false);
         if (produto is null)
         {
-            return Error.Validacao(new Dictionary<string, string[]> { ["produto"] = ["Produto desconhecido. Use CRM ou TARSYSBOT."] });
+            return Error.Validacao(new Dictionary<string, string[]> { ["produto"] = ["Produto desconhecido."] });
         }
 
         // Produto não vendido não tem plano: a recusa vem antes de procurar o plano.

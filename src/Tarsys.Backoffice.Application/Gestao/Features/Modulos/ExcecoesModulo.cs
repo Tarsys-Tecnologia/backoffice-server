@@ -1,5 +1,6 @@
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Features.Planos;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
@@ -74,8 +75,8 @@ public sealed class RemoverExcecaoModuloValidator : AbstractValidator<RemoverExc
 
 public sealed class ListarModulosEmpresaValidator : AbstractValidator<ListarModulosEmpresaQuery>
 {
-    public ListarModulosEmpresaValidator() =>
-        RuleFor(x => x.Produto).Must(RegrasPlano.ProdutoValido).WithMessage(RegrasPlano.MensagemProduto);
+    public ListarModulosEmpresaValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage(RegrasPlano.MensagemProduto);
 }
 
 public sealed class DefinirExcecaoModuloHandler(IExcecaoModuloRepositorio repositorio, AvisosProdutos avisos, TimeProvider relogio)

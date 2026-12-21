@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Cobranca;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Cobranca;
@@ -138,12 +139,12 @@ public sealed record RemoverIsencaoCommand(Guid LicencaId) : ICommand<Unit>;
 
 public sealed class ListarFaturasValidator : AbstractValidator<ListarFaturasQuery>
 {
-    public ListarFaturasValidator()
+    public ListarFaturasValidator(ICatalogoProdutos catalogo)
     {
         RuleFor(x => x.Situacao).Must(s => Enum.GetNames<SituacaoFatura>().Contains(s, StringComparer.Ordinal)).When(x => x.Situacao is not null)
             .WithMessage("Situação deve ser Aberta, Vencida, Paga ou Cancelada.");
-        RuleFor(x => x.Produto).Must(p => RegrasCobranca.Produtos.Contains(p, StringComparer.Ordinal)).When(x => x.Produto is not null)
-            .WithMessage("Produto deve ser CRM ou TARSYSBOT.");
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).When(x => x.Produto is not null)
+            .WithMessage(RegrasCobranca.MensagemProduto);
         RuleFor(x => x.VencimentoAte).GreaterThanOrEqualTo(x => x.VencimentoDe).When(x => x.VencimentoDe is not null && x.VencimentoAte is not null)
             .WithMessage("O fim do período vem depois do início.");
         RuleFor(x => x.Pagina).GreaterThanOrEqualTo(1);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Tarsys.Backoffice.Domain.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Domain.Gestao.Parametros;
 
@@ -94,20 +95,21 @@ public sealed partial class ParametroDefinicao : Entity
     }
 
     /// <summary>
-    /// Definição de módulo de produto (<c>CRM.*</c>, <c>BOT.*</c>) criada pelo staff (spec 007, FR-013, research R7). A chave
-    /// começa com <c>crm.</c> ou <c>bot.</c> conforme o módulo; <c>Sistema</c> está sempre nos escopos; só o staff altera.
+    /// Definição de módulo de produto criada pelo staff (spec 007, FR-013, research R7). <c>prefixoProduto</c> é o prefixo do
+    /// produto dono do módulo (<c>CRM.</c>); a chave começa com ele em minúsculas (<c>crm.</c>). Nulo = módulo que não é de
+    /// produto. <c>Sistema</c> está sempre nos escopos; só o staff altera.
     /// </summary>
     public static Result<ParametroDefinicao> CriarDeProduto(string chave, TipoParametro tipo, string valorPadrao, string modulo,
-        IReadOnlyList<EscopoParametro> escoposPermitidos, string descricao, decimal? minimo, decimal? maximo, string? valoresPermitidos)
+        string? prefixoProduto, IReadOnlyList<EscopoParametro> escoposPermitidos, string descricao, decimal? minimo, decimal? maximo,
+        string? valoresPermitidos)
     {
         ArgumentNullException.ThrowIfNull(escoposPermitidos);
-        var prefixo = modulo?.StartsWith("CRM.", StringComparison.Ordinal) == true ? "crm."
-            : modulo?.StartsWith("BOT.", StringComparison.Ordinal) == true ? "bot."
-            : null;
-        if (prefixo is null)
+        if (prefixoProduto is null)
         {
-            return new Error(Error.Codigos.RegraNegocio, "Só os módulos dos produtos (CRM.*, BOT.*) recebem definição pela API.");
+            return new Error(Error.Codigos.RegraNegocio, "Só os módulos dos produtos recebem definição pela API.");
         }
+
+        var prefixo = prefixoProduto.ToLowerInvariant();
 
         var erros = new Dictionary<string, string[]>();
         if (chave is null || chave.Length > 150 || !PadraoChave().IsMatch(chave) || !chave.StartsWith(prefixo, StringComparison.Ordinal))
@@ -146,7 +148,8 @@ public sealed partial class ParametroDefinicao : Entity
     {
         ArgumentNullException.ThrowIfNull(escoposPermitidos);
         ArgumentNullException.ThrowIfNull(valores);
-        if (!Modulo.StartsWith("CRM.", StringComparison.Ordinal) && !Modulo.StartsWith("BOT.", StringComparison.Ordinal))
+        // Só o Backoffice é "da casa": os módulos de qualquer produto (inclusive os criados pela API) são editáveis.
+        if (Modulo.StartsWith($"{ProdutoTarsys.Backoffice}.", StringComparison.Ordinal))
         {
             return new Error(Error.Codigos.RegraNegocio, $"{Chave} é do Backoffice e não muda pela API.");
         }
@@ -220,7 +223,7 @@ public sealed partial class ParametroDefinicao : Entity
         return JsonElement.DeepEquals(x.RootElement, y.RootElement);
     }
 
-    [GeneratedRegex(@"^[a-z]+(\.[A-Za-z0-9]+)+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z][a-z0-9_]*(\.[A-Za-z0-9]+)+$", RegexOptions.CultureInvariant)]
     private static partial Regex PadraoChave();
 
     public bool PermiteEscopo(EscopoParametro escopo) => _escoposPermitidos.Contains(escopo);

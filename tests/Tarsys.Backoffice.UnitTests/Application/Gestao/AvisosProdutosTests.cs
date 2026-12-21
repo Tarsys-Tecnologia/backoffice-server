@@ -24,7 +24,7 @@ public sealed class AvisosProdutosTests
     public AvisosProdutosTests() =>
         _outbox.Gravar(Arg.Do<EventoIntegracao>(_gravados.Add)).Returns(_ => Guid.CreateVersion7());
 
-    private AvisosProdutos Avisos => new(_outbox, _produtos, new FakeTimeProvider(_agora));
+    private AvisosProdutos Avisos => new(_outbox, _produtos, new FakeTimeProvider(_agora), new CatalogoDeTeste());
 
     [Fact]
     public async Task ConfiguracaoAlterada_DaEmpresa_UmEventoPorProdutoComLicencaNaoCancelada()

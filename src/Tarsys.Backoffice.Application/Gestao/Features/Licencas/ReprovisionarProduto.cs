@@ -17,9 +17,8 @@ public sealed record ReprovisionarProdutoCommand(Guid EmpresaId, string Produto)
 
 public sealed class ReprovisionarProdutoValidator : AbstractValidator<ReprovisionarProdutoCommand>
 {
-    public ReprovisionarProdutoValidator() =>
-        RuleFor(x => x.Produto).Must(p => EventosProdutos.ProdutosDeCliente.Contains(p, StringComparer.Ordinal))
-            .WithMessage("Produto deve ser CRM ou TARSYSBOT.");
+    public ReprovisionarProdutoValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage("Produto desconhecido.");
 }
 
 public sealed class ReprovisionarProdutoHandler(ILicencaRepositorio repositorio, AvisosProdutos avisos, IAuditoria auditoria)

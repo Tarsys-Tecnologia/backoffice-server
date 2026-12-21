@@ -47,7 +47,7 @@ public sealed class ExcecaoModuloRepositorio(GestaoDbContext contexto) : IExceca
 
     public async Task<IReadOnlyList<(string Modulo, bool Ligado)>> DoProdutoAsync(Guid empresaId, string produto, CancellationToken ct)
     {
-        var prefixo = Plano.PrefixoModulo(produto);
+        var prefixo = await new EfetivoDaEmpresa(contexto).PrefixoDoProdutoAsync(produto, ct).ConfigureAwait(false);
         var linhas = await contexto.Set<ModuloEmpresa>().AsNoTracking()
             .Where(e => e.EmpresaId == empresaId && e.Modulo.StartsWith(prefixo))
             .Select(e => new { e.Modulo, e.Ligado })

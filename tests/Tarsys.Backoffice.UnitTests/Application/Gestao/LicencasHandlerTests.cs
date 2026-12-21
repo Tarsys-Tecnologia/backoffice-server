@@ -26,7 +26,7 @@ public sealed class LicencasHandlerTests
 
     private readonly ICobrancaRepositorio _cobranca = Substitute.For<ICobrancaRepositorio>();
 
-    private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio);
+    private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio, new CatalogoDeTeste());
 
     /// <summary>Sem plano lido pelo repositório da cobrança: a ativação não cobra nada (os casos de cobrança estão na integração).</summary>
     private Faturamento Faturamento => new(_cobranca, Substitute.For<IParametros>(), Substitute.For<IContatosDaEmpresa>(),

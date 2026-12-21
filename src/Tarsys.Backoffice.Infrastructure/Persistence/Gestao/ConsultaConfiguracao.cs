@@ -4,7 +4,6 @@ using Tarsys.Backoffice.Application.Gestao.Features.Configuracao;
 using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Parametros;
-using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 
@@ -58,13 +57,10 @@ public sealed class ConsultaConfiguracao(GestaoDbContext contexto) : IConsultaCo
             [.. empresa.Unidades.OrderBy(u => u.Nome, StringComparer.Ordinal).ThenBy(u => u.Id)]);
     }
 
-    /// <summary>Prefixo dos módulos do produto (catálogo da research R5).</summary>
-    public static string PrefixoModulo(string produto) => Plano.PrefixoModulo(produto);
-
     /// <summary>Definições de módulo do produto com o valor resolvido: Empresa → Plano da licença → Sistema (spec 007, R7, R11).</summary>
     private static async Task<IReadOnlyList<ParametroConfiguracaoDto>> ParametrosAsync(EfetivoDaEmpresa efetivo, Guid tenantId, Guid? planoId,
         string produto, CancellationToken ct) =>
-        [.. (await efetivo.ParametrosAsync(tenantId, planoId, PrefixoModulo(produto), ct).ConfigureAwait(false))
+        [.. (await efetivo.ParametrosAsync(tenantId, planoId, await efetivo.PrefixoDoProdutoAsync(produto, ct).ConfigureAwait(false), ct).ConfigureAwait(false))
             .Select(p => new ParametroConfiguracaoDto(
                 p.Definicao.Chave,
                 Json(p.Resolvido.Valor),

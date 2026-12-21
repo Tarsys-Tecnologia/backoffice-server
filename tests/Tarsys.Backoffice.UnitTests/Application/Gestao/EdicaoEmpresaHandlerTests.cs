@@ -26,7 +26,7 @@ public sealed class EdicaoEmpresaHandlerTests
     public EdicaoEmpresaHandlerTests() =>
         _produtos.LicenciadosAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([ProdutoTarsys.Crm, ProdutoTarsys.TarsysBot]);
 
-    private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio);
+    private AvisosProdutos Avisos => new(_outbox, _produtos, _relogio, new CatalogoDeTeste());
 
     private static IGestaoConsulta SemLimites()
     {

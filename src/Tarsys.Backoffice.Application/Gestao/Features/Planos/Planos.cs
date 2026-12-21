@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Planos;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
-using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Gestao.Planos;
 
 namespace Tarsys.Backoffice.Application.Gestao.Features.Planos;
@@ -58,15 +58,11 @@ public sealed record ListarModulosQuery(string Produto) : IQuery<IReadOnlyList<M
 
 internal static class RegrasPlano
 {
-    internal static readonly string[] Produtos = [ProdutoTarsys.Crm, ProdutoTarsys.TarsysBot];
-
     internal static readonly string[] Situacoes = [nameof(SituacaoPlano.Ativo), nameof(SituacaoPlano.Arquivado)];
 
     internal static readonly string[] Acoes = ["arquivar", "reativar"];
 
-    internal const string MensagemProduto = "Produto deve ser CRM ou TARSYSBOT.";
-
-    internal static bool ProdutoValido(string? produto) => produto is not null && Produtos.Contains(produto, StringComparer.Ordinal);
+    internal const string MensagemProduto = "Produto desconhecido.";
 
     internal static bool VersaoValida(string? versao) =>
         uint.TryParse(versao, NumberStyles.None, CultureInfo.InvariantCulture, out _);
@@ -104,9 +100,10 @@ public sealed class MudarSituacaoPlanoValidator : AbstractValidator<MudarSituaca
 
 public sealed class ListarPlanosValidator : AbstractValidator<ListarPlanosQuery>
 {
-    public ListarPlanosValidator()
+    public ListarPlanosValidator(ICatalogoProdutos catalogo)
     {
-        RuleFor(x => x.Produto).Must(RegrasPlano.ProdutoValido).When(x => x.Produto is not null).WithMessage(RegrasPlano.MensagemProduto);
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).When(x => x.Produto is not null)
+            .WithMessage(RegrasPlano.MensagemProduto);
         RuleFor(x => x.Situacao).Must(s => RegrasPlano.Situacoes.Contains(s, StringComparer.Ordinal)).When(x => x.Situacao is not null)
             .WithMessage("Situação deve ser Ativo ou Arquivado.");
     }
@@ -114,7 +111,8 @@ public sealed class ListarPlanosValidator : AbstractValidator<ListarPlanosQuery>
 
 public sealed class ListarModulosValidator : AbstractValidator<ListarModulosQuery>
 {
-    public ListarModulosValidator() => RuleFor(x => x.Produto).Must(RegrasPlano.ProdutoValido).WithMessage(RegrasPlano.MensagemProduto);
+    public ListarModulosValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage(RegrasPlano.MensagemProduto);
 }
 
 public sealed class CriarPlanoHandler(IPlanoRepositorio repositorio, TimeProvider relogio) : ICommandHandler<CriarPlanoCommand, Guid>
@@ -160,7 +158,12 @@ public sealed class EditarPlanoHandler(IPlanoRepositorio repositorio, AvisosProd
 
         repositorio.DefinirVersaoEsperada(plano, uint.Parse(command.Versao, CultureInfo.InvariantCulture));
         var modulosDoProduto = await repositorio.ModulosDoProdutoAsync(plano.Produto, ct).ConfigureAwait(false);
-        var editado = plano.Editar(command.Nome, command.Descricao, command.Modulos, modulosDoProduto, command.Limites, relogio.GetUtcNow());
+        if (await repositorio.ObterProdutoAsync(plano.Produto, ct).ConfigureAwait(false) is not { } produto)
+        {
+            return Error.Validacao(new Dictionary<string, string[]> { ["produto"] = [RegrasPlano.MensagemProduto] });
+        }
+
+        var editado = plano.Editar(produto, command.Nome, command.Descricao, command.Modulos, modulosDoProduto, command.Limites, relogio.GetUtcNow());
         if (!editado.IsSuccess)
         {
             return editado.Error!;

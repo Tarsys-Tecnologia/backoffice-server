@@ -25,7 +25,7 @@ public sealed class MudarSituacaoEmpresaHandlerTests
     public MudarSituacaoEmpresaHandlerTests() =>
         _produtos.LicenciadosAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([ProdutoTarsys.Crm, ProdutoTarsys.TarsysBot]);
 
-    private MudarSituacaoEmpresaHandler Handler => new(_repositorio, _sessoes, new AvisosProdutos(_outbox, _produtos, _relogio));
+    private MudarSituacaoEmpresaHandler Handler => new(_repositorio, _sessoes, new AvisosProdutos(_outbox, _produtos, _relogio, new CatalogoDeTeste()));
 
     private Empresa Existente()
     {

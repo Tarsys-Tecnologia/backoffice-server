@@ -84,7 +84,7 @@ public sealed partial class Plano : Entity
             erros["codigo"] = ["Use de 2 a 50 caracteres: letras maiúsculas, dígitos e _, começando por letra."];
         }
 
-        if (Validar(produto.Codigo, nome, descricao, modulos, modulosDoProduto, limites, erros) is { } erro)
+        if (Validar(produto, nome, descricao, modulos, modulosDoProduto, limites, erros) is { } erro)
         {
             return erro;
         }
@@ -105,10 +105,11 @@ public sealed partial class Plano : Entity
     }
 
     /// <summary>Edita nome, descrição, módulos e limites. Devolve se o que vai na configuração (módulos, limites) mudou.</summary>
-    public Result<bool> Editar(string nome, string? descricao, IReadOnlyCollection<string> modulos, IReadOnlyCollection<string> modulosDoProduto,
+    public Result<bool> Editar(ProdutoTarsys produto, string nome, string? descricao, IReadOnlyCollection<string> modulos, IReadOnlyCollection<string> modulosDoProduto,
         IReadOnlyDictionary<string, int>? limites, DateTimeOffset agora)
     {
-        if (Validar(Produto, nome, descricao, modulos, modulosDoProduto, limites, []) is { } erro)
+        ArgumentNullException.ThrowIfNull(produto);
+        if (Validar(produto, nome, descricao, modulos, modulosDoProduto, limites, []) is { } erro)
         {
             return erro;
         }
@@ -147,7 +148,7 @@ public sealed partial class Plano : Entity
         }
     }
 
-    private static Error? Validar(string produto, string nome, string? descricao, IReadOnlyCollection<string> modulos,
+    private static Error? Validar(ProdutoTarsys produto, string nome, string? descricao, IReadOnlyCollection<string> modulos,
         IReadOnlyCollection<string> modulosDoProduto, IReadOnlyDictionary<string, int>? limites, Dictionary<string, string[]> erros)
     {
         ArgumentNullException.ThrowIfNull(modulos);
@@ -162,10 +163,10 @@ public sealed partial class Plano : Entity
             erros["descricao"] = ["A descrição tem até 500 caracteres."];
         }
 
-        var core = $"{PrefixoModulo(produto)}CORE";
+        var core = $"{produto.PrefixoModulo}CORE";
         if (modulos.Any(m => !modulosDoProduto.Contains(m, StringComparer.Ordinal)))
         {
-            erros["modulos"] = [$"Use só módulos do {produto}: {string.Join(", ", modulosDoProduto)}."];
+            erros["modulos"] = [$"Use só módulos do {produto.Codigo}: {string.Join(", ", modulosDoProduto)}."];
         }
         else if (!modulos.Contains(core, StringComparer.Ordinal))
         {
@@ -183,8 +184,6 @@ public sealed partial class Plano : Entity
         return erros.Count == 0 ? null : Error.Validacao(erros);
     }
 
-    /// <summary>Prefixo dos módulos do produto (<c>CRM.</c> ou <c>BOT.</c>, catálogo da 004).</summary>
-    public static string PrefixoModulo(string produto) => produto == ProdutoTarsys.Crm ? "CRM." : "BOT.";
 
     private static string? Limpar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 

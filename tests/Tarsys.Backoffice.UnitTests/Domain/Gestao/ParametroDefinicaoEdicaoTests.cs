@@ -12,7 +12,12 @@ public sealed class ParametroDefinicaoEdicaoTests
 
     private static Result<ParametroDefinicao> Criar(string chave = "bot.envios.bloqueioPercentual", string modulo = "BOT.CAMPANHAS",
         string padrao = "100", EscopoParametro[]? escopos = null, decimal? minimo = 50, decimal? maximo = 200) =>
-        ParametroDefinicao.CriarDeProduto(chave, TipoParametro.Int, padrao, modulo, escopos ?? _todos, "Bloqueio de envios", minimo, maximo, null);
+        ParametroDefinicao.CriarDeProduto(chave, TipoParametro.Int, padrao, modulo, PrefixoDoProduto(modulo), escopos ?? _todos,
+            "Bloqueio de envios", minimo, maximo, null);
+
+    /// <summary>O que o catÃ¡logo devolve para o mÃ³dulo: o prefixo do produto, ou nulo para o Backoffice.</summary>
+    private static string? PrefixoDoProduto(string modulo) =>
+        modulo.StartsWith("BACKOFFICE.", StringComparison.Ordinal) ? null : modulo[..(modulo.IndexOf('.', StringComparison.Ordinal) + 1)];
 
     [Fact]
     public void CriarDeProduto_GravaOsDados_SomenteStaff()
@@ -33,6 +38,13 @@ public sealed class ParametroDefinicaoEdicaoTests
     [InlineData("auth.envios.x", "BOT.CAMPANHAS")]
     public void CriarDeProduto_ChaveForaDoPadraoOuDoPrefixo_ValidacaoNaChave(string chave, string modulo) =>
         Criar(chave, modulo).Error!.Campos.Should().ContainKey("chave");
+
+    [Fact]
+    public void CriarDeProduto_ProdutoNovo_ChaveComOPrefixoEmMinusculo()
+    {
+        Criar("agro.colheita.limite", "AGRO.CORE").Value.Chave.Should().Be("agro.colheita.limite");
+        Criar("bot.colheita.limite", "AGRO.CORE").Error!.Campos.Should().ContainKey("chave");
+    }
 
     [Fact]
     public void CriarDeProduto_ModuloDoBackoffice_RegraNegocio() =>

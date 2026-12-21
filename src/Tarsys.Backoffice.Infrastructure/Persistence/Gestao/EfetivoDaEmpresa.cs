@@ -11,6 +11,9 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao;
 /// </summary>
 internal sealed class EfetivoDaEmpresa(GestaoDbContext contexto)
 {
+    public Task<string> PrefixoDoProdutoAsync(string produto, CancellationToken ct) =>
+        contexto.Set<ProdutoTarsys>().AsNoTracking().Where(p => p.Codigo == produto).Select(p => p.PrefixoModulo).SingleAsync(ct);
+
     /// <summary>(plano ∪ ligados) − desligados, em ordem ordinal. Licença sem plano (banco sem a migração de dados): todos os do produto.</summary>
     public async Task<IReadOnlyList<string>> ModulosAsync(Guid empresaId, Guid? planoId, string produto, CancellationToken ct)
     {
@@ -19,7 +22,7 @@ internal sealed class EfetivoDaEmpresa(GestaoDbContext contexto)
                 .ToListAsync(ct).ConfigureAwait(false)
             : await contexto.Set<Modulo>().AsNoTracking().Where(m => m.Produto == produto).Select(m => m.Codigo)
                 .ToListAsync(ct).ConfigureAwait(false);
-        var prefixo = Plano.PrefixoModulo(produto);
+        var prefixo = await PrefixoDoProdutoAsync(produto, ct).ConfigureAwait(false);
         var excecoes = await contexto.Set<ModuloEmpresa>().AsNoTracking()
             .Where(e => e.EmpresaId == empresaId && e.Modulo.StartsWith(prefixo))
             .Select(e => new { e.Modulo, e.Ligado })

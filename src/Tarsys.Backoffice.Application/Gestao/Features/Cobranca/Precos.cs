@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Cobranca;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Cobranca;
@@ -35,11 +36,7 @@ public sealed record PreviaMensalidadeQuery(Guid LicencaId) : IQuery<Mensalidade
 
 internal static class RegrasCobranca
 {
-    internal static readonly string[] Produtos = [ProdutoTarsys.Crm, ProdutoTarsys.TarsysBot];
-
-    internal const string MensagemProduto = "Produto deve ser CRM ou TARSYSBOT.";
-
-    internal static bool ProdutoValido(string? produto) => produto is not null && Produtos.Contains(produto, StringComparer.Ordinal);
+    internal const string MensagemProduto = "Produto desconhecido.";
 
     internal static bool VersaoValida(string? versao) => uint.TryParse(versao, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
@@ -77,9 +74,9 @@ public sealed class DefinirPrecoPlanoValidator : AbstractValidator<DefinirPrecoP
 
 public sealed class SubstituirPrecosExtrasValidator : AbstractValidator<SubstituirPrecosExtrasCommand>
 {
-    public SubstituirPrecosExtrasValidator()
+    public SubstituirPrecosExtrasValidator(ICatalogoProdutos catalogo)
     {
-        RuleFor(x => x.Produto).Must(RegrasCobranca.ProdutoValido).WithMessage(RegrasCobranca.MensagemProduto);
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage(RegrasCobranca.MensagemProduto);
         RuleFor(x => x.Itens).NotNull();
         RuleForEach(x => x.Itens).ChildRules(item =>
         {
@@ -93,8 +90,8 @@ public sealed class SubstituirPrecosExtrasValidator : AbstractValidator<Substitu
 
 public sealed class ObterPrecosExtrasValidator : AbstractValidator<ObterPrecosExtrasQuery>
 {
-    public ObterPrecosExtrasValidator() =>
-        RuleFor(x => x.Produto).Must(RegrasCobranca.ProdutoValido).WithMessage(RegrasCobranca.MensagemProduto);
+    public ObterPrecosExtrasValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct)).WithMessage(RegrasCobranca.MensagemProduto);
 }
 
 public sealed class DefinirPrecoPlanoHandler(ICobrancaRepositorio repositorio, TimeProvider relogio) : ICommandHandler<DefinirPrecoPlanoCommand, Unit>

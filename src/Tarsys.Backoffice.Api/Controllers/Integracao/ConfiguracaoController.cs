@@ -17,13 +17,13 @@ namespace Tarsys.Backoffice.Api.Controllers.Integracao;
 [ApiController]
 [Authorize(Policy = ServicoConfiguracao.Politica)]
 [Route("api/v1/tenants/{tenantId:guid}/configuracao")]
-public sealed class ConfiguracaoController(IDispatcher dispatcher) : ControllerBase
+public sealed class ConfiguracaoController(IDispatcher dispatcher, ICatalogoProdutos catalogo) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Obter(Guid tenantId, [FromQuery] string? produto, CancellationToken ct)
     {
         // Produto conhecido de outro serviço: 403 antes de ler (FR-002). Ausente ou desconhecido: 400 pelo validator.
-        if (produto is not null && EventosProdutos.ProdutosDeCliente.Contains(produto, StringComparer.Ordinal)
+        if (await catalogo.DeClienteAsync(produto, ct)
             && produto != ServicoConfiguracao.ProdutoDoCliente(ServicoConfiguracao.ClienteDe(User)))
         {
             return this.ToHttp(Result<ConfiguracaoDto>.Failure(

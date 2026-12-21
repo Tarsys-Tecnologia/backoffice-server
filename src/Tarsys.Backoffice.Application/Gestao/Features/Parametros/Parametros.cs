@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Parametros;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
 using Tarsys.Backoffice.Domain.Abstractions;
@@ -66,14 +67,8 @@ internal static class RegrasParametro
 
     internal static readonly string[] Escopos = [.. Enum.GetNames<EscopoParametro>()];
 
-    internal static readonly string[] Produtos = ["CRM", "TARSYSBOT", "BACKOFFICE"];
-
-    internal static string PrefixoModulo(string produto) => produto switch
-    {
-        "CRM" => "CRM.",
-        "TARSYSBOT" => "BOT.",
-        _ => "BACKOFFICE.",
-    };
+    internal static Error ProdutoDesconhecido() =>
+        Error.Validacao(new Dictionary<string, string[]> { ["produto"] = ["Produto desconhecido."] });
 
     internal static Error DefinicaoNaoEncontrada(string chave) => new(Error.Codigos.NaoEncontrado, $"Parâmetro {chave} não existe.");
 
@@ -126,34 +121,33 @@ public sealed class DefinirValorParametroPlanoValidator : AbstractValidator<Defi
 
 public sealed class ListarDefinicoesValidator : AbstractValidator<ListarDefinicoesQuery>
 {
-    public ListarDefinicoesValidator() =>
-        RuleFor(x => x.Produto).Must(p => p is null || RegrasParametro.Produtos.Contains(p, StringComparer.Ordinal))
-            .WithMessage("Produto deve ser CRM, TARSYSBOT ou BACKOFFICE.");
+    public ListarDefinicoesValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => p is null ? Task.FromResult(true) : catalogo.ExisteAsync(p, ct))
+            .WithMessage("Produto desconhecido.");
 }
 
 public sealed class ParametrosDaEmpresaValidator : AbstractValidator<ParametrosDaEmpresaQuery>
 {
-    public ParametrosDaEmpresaValidator() =>
-        RuleFor(x => x.Produto).Must(p => RegrasParametro.Produtos.Contains(p, StringComparer.Ordinal))
-            .WithMessage("Produto deve ser CRM, TARSYSBOT ou BACKOFFICE.");
+    public ParametrosDaEmpresaValidator(ICatalogoProdutos catalogo) =>
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.ExisteAsync(p, ct)).WithMessage("Produto desconhecido.");
 }
 
-public sealed class CriarDefinicaoParametroHandler(IParametroRepositorio repositorio, AvisosProdutos avisos)
+public sealed class CriarDefinicaoParametroHandler(IParametroRepositorio repositorio, AvisosProdutos avisos, ICatalogoProdutos catalogo)
     : ICommandHandler<CriarDefinicaoParametroCommand, string>
 {
     public async Task<Result<string>> Handle(CriarDefinicaoParametroCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         // Módulo de produto inexistente é erro de entrada; módulo de fora dos produtos é a regra do domínio (422).
-        if (AvisosProdutos.ProdutoDoModulo(command.Modulo) is not null
-            && await repositorio.ObterModuloAsync(command.Modulo, ct).ConfigureAwait(false) is null)
+        var dono = await catalogo.DoModuloAsync(command.Modulo, ct).ConfigureAwait(false);
+        if (dono is not null && await repositorio.ObterModuloAsync(command.Modulo, ct).ConfigureAwait(false) is null)
         {
             return Error.Validacao(new Dictionary<string, string[]> { ["modulo"] = [$"Módulo {command.Modulo} não existe."] });
         }
 
         var definicao = ParametroDefinicao.CriarDeProduto(command.Chave, RegrasParametro.Tipo(command.Tipo), command.ValorPadrao,
-            command.Modulo, RegrasParametro.ParaEscopos(command.Escopos), command.Descricao, command.Minimo, command.Maximo,
-            RegrasParametro.Lista(command.ValoresPermitidos));
+            command.Modulo, dono?.PrefixoModulo, RegrasParametro.ParaEscopos(command.Escopos), command.Descricao, command.Minimo,
+            command.Maximo, RegrasParametro.Lista(command.ValoresPermitidos));
         if (!definicao.IsSuccess)
         {
             return definicao.Error!;
@@ -233,7 +227,7 @@ public sealed class DefinirValorParametroPlanoHandler(IParametroRepositorio repo
             return new Error(Error.Codigos.RegraNegocio, $"{definicao.Chave} não aceita valor no plano.");
         }
 
-        if (AvisosProdutos.ProdutoDoModulo(definicao.Modulo) != produtoDoPlano)
+        if (await avisos.ProdutoDoModuloAsync(definicao.Modulo, ct).ConfigureAwait(false) != produtoDoPlano)
         {
             return new Error(Error.Codigos.RegraNegocio, $"{definicao.Chave} é de outro produto; o plano é do {produtoDoPlano}.");
         }
@@ -301,12 +295,22 @@ public sealed class RemoverValorParametroHandler(IParametroRepositorio repositor
     }
 }
 
-public sealed class ListarDefinicoesHandler(IConsultasParametros consultas) : IQueryHandler<ListarDefinicoesQuery, IReadOnlyList<DefinicaoDto>>
+public sealed class ListarDefinicoesHandler(IConsultasParametros consultas, ICatalogoProdutos catalogo) : IQueryHandler<ListarDefinicoesQuery, IReadOnlyList<DefinicaoDto>>
 {
     public async Task<Result<IReadOnlyList<DefinicaoDto>>> Handle(ListarDefinicoesQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var prefixo = query.Produto is { } produto ? RegrasParametro.PrefixoModulo(produto) : null;
+        string? prefixo = null;
+        if (query.Produto is { } codigo)
+        {
+            if (await catalogo.ObterAsync(codigo, ct).ConfigureAwait(false) is not { } produto)
+            {
+                return RegrasParametro.ProdutoDesconhecido();
+            }
+
+            prefixo = produto.PrefixoModulo;
+        }
+
         return Result<IReadOnlyList<DefinicaoDto>>.Success(await consultas.ListarAsync(prefixo, query.Modulo, ct).ConfigureAwait(false));
     }
 }
@@ -322,13 +326,18 @@ public sealed class ObterDefinicaoHandler(IConsultasParametros consultas) : IQue
     }
 }
 
-public sealed class ParametrosDaEmpresaHandler(IConsultasParametros consultas)
+public sealed class ParametrosDaEmpresaHandler(IConsultasParametros consultas, ICatalogoProdutos catalogo)
     : IQueryHandler<ParametrosDaEmpresaQuery, IReadOnlyList<ParametroResolvidoDto>>
 {
     public async Task<Result<IReadOnlyList<ParametroResolvidoDto>>> Handle(ParametrosDaEmpresaQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return await consultas.DaEmpresaAsync(query.EmpresaId, query.Produto, RegrasParametro.PrefixoModulo(query.Produto), ct)
+        if (await catalogo.ObterAsync(query.Produto, ct).ConfigureAwait(false) is not { } produto)
+        {
+            return RegrasParametro.ProdutoDesconhecido();
+        }
+
+        return await consultas.DaEmpresaAsync(query.EmpresaId, query.Produto, produto.PrefixoModulo, ct)
                 .ConfigureAwait(false) is { } parametros
             ? Result<IReadOnlyList<ParametroResolvidoDto>>.Success(parametros)
             : new Error(Error.Codigos.NaoEncontrado, $"Empresa {query.EmpresaId} não encontrada.");

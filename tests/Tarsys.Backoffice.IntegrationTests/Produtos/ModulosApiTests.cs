@@ -27,8 +27,6 @@ public sealed class ModulosApiTests(BackofficeFactory factory)
     private Task<HttpResponseMessage> PostarAsync(string produto, string codigo, string nome = "Núcleo", int ordem = 1) =>
         _staff.PostAsJsonAsync($"/api/v1/produtos/{produto}/modulos", new { codigo, nome, ordem }, Ct);
 
-    // Lê direto do banco: o GET /api/v1/produtos/{produto}/modulos (007) só aceita CRM e TARSYSBOT até a Task 5 do plano
-    // (Gestão lê o catálogo); então o "aparece no GET" fica para lá.
     private async Task<(string Nome, int Ordem)> LerAsync(string codigo) =>
         (await factory.ConsultarAsync<string>($"select \"Nome\" from gestao.\"Modulo\" where \"Codigo\" = '{codigo}'"),
             await factory.ConsultarAsync<int>($"select \"Ordem\" from gestao.\"Modulo\" where \"Codigo\" = '{codigo}'"));
@@ -46,6 +44,19 @@ public sealed class ModulosApiTests(BackofficeFactory factory)
         (await factory.ConsultarAsync<long>(
                 $"select count(*) from comum.\"Auditoria\" where \"Entidade\" = 'Gestao.Modulo' and \"EntidadeId\" = '{produto}.CORE'"))
             .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Criar_NoProdutoNovo_AparecenoGetModulos()
+    {
+        var produto = await CriarProdutoAsync();
+        (await PostarAsync(produto, $"{produto}.CORE", "NÃºcleo", 1)).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var resposta = await _staff.GetAsync($"/api/v1/produtos/{produto}/modulos", Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var json = await CenarioPlanos.JsonAsync(resposta);
+        json.RootElement.EnumerateArray().Select(m => m.GetProperty("codigo").GetString()).Should().Equal($"{produto}.CORE");
     }
 
     [Fact]

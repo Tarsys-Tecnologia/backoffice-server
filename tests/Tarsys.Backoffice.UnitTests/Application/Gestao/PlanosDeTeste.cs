@@ -8,7 +8,7 @@ internal static class PlanosDeTeste
 {
     public static Plano Piloto(ProdutoTarsys produto, DateTimeOffset agora, string codigo = "PILOTO")
     {
-        string[] core = [$"{Plano.PrefixoModulo(produto.Codigo)}CORE"];
+        string[] core = [$"{produto.PrefixoModulo}CORE"];
         return Plano.Criar(produto, codigo, codigo, null, core, core, null, agora).Value;
     }
 }
