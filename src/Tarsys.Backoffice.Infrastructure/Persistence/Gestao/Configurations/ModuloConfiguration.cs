@@ -7,16 +7,19 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Configurations;
 /// <summary>Mapeamento e seed de <c>gestao.Modulo</c> (spec 004, data-model.md, research R5).</summary>
 public sealed class ModuloConfiguration : IEntityTypeConfiguration<Modulo>
 {
+    public const string IndiceCodigo = "PK_Modulo";
+    public const string IndiceOrdem = "IX_Modulo_Produto_Ordem";
+
     public void Configure(EntityTypeBuilder<Modulo> builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.ToTable("Modulo", Esquemas.Gestao, t => t.HasCheckConstraint("CK_Modulo_Codigo", "\"Codigo\" ~ '^(CRM|BOT)[.][A-Z_]+$'"));
+        builder.ToTable("Modulo", Esquemas.Gestao);
         builder.HasKey(x => x.Codigo);
-        builder.Property(x => x.Codigo).HasMaxLength(40);
+        builder.Property(x => x.Codigo).HasMaxLength(50);
         builder.Property(x => x.Produto).HasMaxLength(20).IsRequired();
         builder.Property(x => x.Nome).HasMaxLength(100).IsRequired();
         builder.HasOne<ProdutoTarsys>().WithMany().HasForeignKey(x => x.Produto).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(x => new { x.Produto, x.Ordem }).IsUnique();
+        builder.HasIndex(x => new { x.Produto, x.Ordem }).IsUnique().HasDatabaseName(IndiceOrdem);
         builder.HasData(
             new Modulo("CRM.CORE", ProdutoTarsys.Crm, "Núcleo", 1),
             new Modulo("CRM.VENDA_RAPIDA", ProdutoTarsys.Crm, "Venda rápida", 2),

@@ -6,7 +6,8 @@ info:
     Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff).
     Toda gravação é auditada (Entidade Gestao.ProdutoTarsys). Código e prefixo de módulo não mudam depois de criados;
     não existe exclusão de produto. A API só cria produto licenciável (de cliente). Sem cache: toda leitura vai ao banco.
-    Os módulos do produto continuam em GET /api/v1/produtos/{produto}/modulos (planos-parametros-api.openapi.yaml, spec 007).
+    Módulo: código e produto não mudam depois de criados; não existe exclusão de módulo; um módulo novo não entra sozinho em nenhum plano
+    e não emite evento. A listagem continua em GET /api/v1/produtos/{produto}/modulos (planos-parametros-api.openapi.yaml, spec 007).
 security:
   - Bearer: []
   - ChaveStaff: []
@@ -27,7 +28,7 @@ paths:
         "201":
           description: "Criado; Location: /api/v1/produtos/{codigo}"
           content: { application/json: { schema: { type: object, required: [codigo], properties: { codigo: { type: string } } } } }
-        "409": { description: "CONFLITO (código já existe, ou prefixo igual a um existente)" }
+        "409": { description: "CONFLITO (já existe produto com este código ou com este prefixo de módulo)" }
         "400": { description: "VALIDACAO (codigo, prefixoModulo ou nome fora do formato; campos no corpo)" }
 
   /api/v1/produtos/{codigo}:
@@ -42,6 +43,38 @@ paths:
         "204": { description: Renomeado }
         "404": { description: NAO_ENCONTRADO }
         "400": { description: "VALIDACAO (nome obrigatório, até 100 caracteres)" }
+
+  /api/v1/produtos/{produto}/modulos:
+    post:
+      summary: Cria um módulo no produto (só produto licenciável; o BACKOFFICE não tem módulos)
+      parameters:
+        - { name: produto, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CriarModulo" } } }
+      responses:
+        "201":
+          description: "Criado; Location: /api/v1/produtos/{produto}/modulos/{codigo}"
+          content: { application/json: { schema: { type: object, required: [codigo], properties: { codigo: { type: string } } } } }
+        "404": { description: NAO_ENCONTRADO (produto) }
+        "409": { description: "CONFLITO (código ou ordem já existe no produto)" }
+        "422": { description: "REGRA_NEGOCIO (produto não licenciável)" }
+        "400": { description: "VALIDACAO (codigo fora do prefixo do produto ou do formato, nome ou ordem inválidos; campos no corpo)" }
+
+  /api/v1/produtos/{produto}/modulos/{codigo}:
+    patch:
+      summary: Edita nome e ordem do módulo
+      parameters:
+        - { name: produto, in: path, required: true, schema: { type: string } }
+        - { name: codigo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EditarModulo" } } }
+      responses:
+        "204": { description: Editado }
+        "404": { description: NAO_ENCONTRADO (módulo inexistente neste produto) }
+        "409": { description: "CONFLITO (ordem já usada por outro módulo do produto)" }
+        "400": { description: "VALIDACAO (nome obrigatório até 100 caracteres; ordem 1 ou maior)" }
 
 components:
   securitySchemes:
@@ -68,3 +101,16 @@ components:
       required: [nome]
       properties:
         nome: { type: string, maxLength: 100 }
+    CriarModulo:
+      type: object
+      required: [codigo, nome, ordem]
+      properties:
+        codigo: { type: string, maxLength: 50, description: "Começa com o prefixoModulo do produto, com algo depois; só A-Z, 0-9, _ e ." }
+        nome: { type: string, maxLength: 100 }
+        ordem: { type: integer, minimum: 1 }
+    EditarModulo:
+      type: object
+      required: [nome, ordem]
+      properties:
+        nome: { type: string, maxLength: 100 }
+        ordem: { type: integer, minimum: 1 }

@@ -49,6 +49,10 @@ public static class DependencyInjection
             new Error(Error.Codigos.Conflito, "Já existe um produto com este código.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ProdutoTarsysConfiguration.IndicePrefixo,
             new Error(Error.Codigos.Conflito, "Já existe um produto com este prefixo de módulo.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ModuloConfiguration.IndiceCodigo,
+            new Error(Error.Codigos.Conflito, "Já existe um módulo com este código.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ModuloConfiguration.IndiceOrdem,
+            new Error(Error.Codigos.Conflito, "Já existe um módulo com esta ordem no produto.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ParametroDefinicaoConfiguration.IndiceChave,
             new Error(Error.Codigos.Conflito, "Já existe um parâmetro com esta chave.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ParametroValorConfiguration.IndiceEscopo,

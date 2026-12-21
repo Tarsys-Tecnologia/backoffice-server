@@ -483,8 +483,8 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Gestao.Licencas.Modulo", b =>
                 {
                     b.Property<string>("Codigo")
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -502,12 +502,10 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                     b.HasKey("Codigo");
 
                     b.HasIndex("Produto", "Ordem")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Modulo_Produto_Ordem");
 
-                    b.ToTable("Modulo", "gestao", t =>
-                        {
-                            t.HasCheckConstraint("CK_Modulo_Codigo", "\"Codigo\" ~ '^(CRM|BOT)[.][A-Z_]+$'");
-                        });
+                    b.ToTable("Modulo", "gestao");
 
                     b.HasData(
                         new
@@ -598,8 +596,8 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
 
                     b.Property<string>("Modulo")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("Id");
 
@@ -1023,8 +1021,8 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Modulo")
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("PlanoId", "Modulo");
 

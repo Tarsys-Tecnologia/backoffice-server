@@ -64,7 +64,10 @@ public sealed class ProdutosApiTests(BackofficeFactory factory)
     [Fact]
     public async Task Criar_PrefixoRepetido_409()
     {
-        var resposta = await PostarAsync($"P{Sufixo()}", "CRM.");
+        var existente = $"P{Sufixo()}";
+        (await PostarAsync(existente, $"{existente}.")).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var resposta = await PostarAsync($"P{Sufixo()}", $"{existente}.");
 
         resposta.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await CenarioPlanos.CodigoErroAsync(resposta)).Should().Be("CONFLITO");

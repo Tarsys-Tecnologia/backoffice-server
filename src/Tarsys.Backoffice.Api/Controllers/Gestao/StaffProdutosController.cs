@@ -32,9 +32,31 @@ public sealed class StaffProdutosController(IDispatcher dispatcher) : Controller
         ArgumentNullException.ThrowIfNull(request);
         return this.ToNoContent(await dispatcher.Send(new RenomearProdutoCommand(codigo, request.Nome ?? string.Empty), ct));
     }
+
+    [HttpPost("{produto}/modulos")]
+    public async Task<IActionResult> CriarModulo(string produto, CriarModuloRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var resultado = await dispatcher.Send(new CriarModuloCommand(produto, request.Codigo ?? string.Empty, request.Nome ?? string.Empty,
+            request.Ordem ?? 0), ct);
+        return resultado.IsSuccess
+            ? Created($"/api/v1/produtos/{produto}/modulos/{resultado.Value}", new CodigoCriado(resultado.Value))
+            : this.ToHttp(resultado);
+    }
+
+    [HttpPatch("{produto}/modulos/{codigo}")]
+    public async Task<IActionResult> EditarModulo(string produto, string codigo, EditarModuloRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new EditarModuloCommand(produto, codigo, request.Nome ?? string.Empty, request.Ordem ?? 0), ct));
+    }
 }
 
 public sealed record CriarProdutoRequest(string? Codigo, string? Nome, string? PrefixoModulo);
+
+public sealed record CriarModuloRequest(string? Codigo, string? Nome, int? Ordem);
+
+public sealed record EditarModuloRequest(string? Nome, int? Ordem);
 
 public sealed record RenomearProdutoRequest(string? Nome);
 

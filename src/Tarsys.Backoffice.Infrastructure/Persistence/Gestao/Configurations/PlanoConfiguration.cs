@@ -64,7 +64,7 @@ public sealed class PlanoModuloConfiguration : IEntityTypeConfiguration<PlanoMod
         ArgumentNullException.ThrowIfNull(builder);
         builder.ToTable("PlanoModulo", Esquemas.Gestao);
         builder.HasKey(x => new { x.PlanoId, x.Modulo });
-        builder.Property(x => x.Modulo).HasMaxLength(40);
+        builder.Property(x => x.Modulo).HasMaxLength(50);
         builder.HasOne<Modulo>().WithMany().HasForeignKey(x => x.Modulo).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -78,7 +78,7 @@ public sealed class ModuloEmpresaConfiguration : IEntityTypeConfiguration<Modulo
         builder.ToTable("ModuloEmpresa", Esquemas.Gestao);
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.Modulo).HasMaxLength(40).IsRequired();
+        builder.Property(x => x.Modulo).HasMaxLength(50).IsRequired();
         builder.Property(x => x.AlteradoEm).IsRequired();
         builder.HasOne<Domain.Gestao.Empresas.Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Modulo>().WithMany().HasForeignKey(x => x.Modulo).OnDelete(DeleteBehavior.Restrict);

@@ -23,7 +23,7 @@ internal static partial class OperacoesOpenApi
     [GeneratedRegex(@"\{acao\}")]
     private static partial Regex ParametroAcao();
 
-    private static string PastaContratos(string spec)
+    private static string Raiz()
     {
         var pasta = new DirectoryInfo(AppContext.BaseDirectory);
         while (pasta is not null && !File.Exists(Path.Combine(pasta.FullName, "Tarsys.Backoffice.sln")))
@@ -31,17 +31,24 @@ internal static partial class OperacoesOpenApi
             pasta = pasta.Parent;
         }
 
-        return Path.Combine(pasta!.FullName, "specs", spec, "contracts");
+        return pasta!.FullName;
     }
 
+    private static string PastaContratos(string spec) => Path.Combine(Raiz(), "specs", spec, "contracts");
+
     /// <summary>Operações do contrato <paramref name="arquivo"/> em <c>specs/{spec}/contracts</c>.</summary>
-    public static HashSet<string> DoContrato(string spec, string arquivo)
+    public static HashSet<string> DoContrato(string spec, string arquivo) => Ler(Path.Combine(PastaContratos(spec), arquivo));
+
+    /// <summary>Operações do contrato em <c>docs/contratos/{arquivo}</c>.</summary>
+    public static HashSet<string> DosDocs(string arquivo) => Ler(Path.Combine(Raiz(), "docs", "contratos", arquivo));
+
+    private static HashSet<string> Ler(string caminhoDoArquivo)
     {
         // O enum de acao pode vir antes do método (parâmetro do caminho) ou depois (parâmetro da operação): expande no fim.
         var lidas = new List<(string Verbo, string Caminho)>();
         var acoes = new Dictionary<string, string[]>(StringComparer.Ordinal);
         string? atual = null;
-        foreach (var linha in File.ReadLines(Path.Combine(PastaContratos(spec), arquivo)))
+        foreach (var linha in File.ReadLines(caminhoDoArquivo))
         {
             if (Caminho().Match(linha) is { Success: true } caminho)
             {

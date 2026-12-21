@@ -12,7 +12,27 @@ public sealed record CriarProdutoCommand(string Codigo, string Nome, string Pref
 
 public sealed record RenomearProdutoCommand(string Codigo, string Nome) : ICommand<Unit>;
 
+/// <summary>Cria um módulo num produto licenciável; devolve o código. Não entra em nenhum plano.</summary>
+public sealed record CriarModuloCommand(string Produto, string Codigo, string Nome, int Ordem) : ICommand<string>;
+
+public sealed record EditarModuloCommand(string Produto, string Codigo, string Nome, int Ordem) : ICommand<Unit>;
+
 public sealed record ListarProdutosQuery : IQuery<IReadOnlyList<ProdutoCatalogo>>;
+
+// Formato do código, nome e ordem são validados no domínio (Modulo.Criar/Editar); aqui só a presença.
+public sealed class CriarModuloValidator : AbstractValidator<CriarModuloCommand>
+{
+    public CriarModuloValidator()
+    {
+        RuleFor(x => x.Codigo).NotEmpty();
+        RuleFor(x => x.Nome).NotEmpty();
+    }
+}
+
+public sealed class EditarModuloValidator : AbstractValidator<EditarModuloCommand>
+{
+    public EditarModuloValidator() => RuleFor(x => x.Nome).NotEmpty();
+}
 
 // Formato e tamanhos são validados no domínio (ProdutoTarsys.Criar/Renomear); aqui só a presença.
 public sealed class CriarProdutoValidator : AbstractValidator<CriarProdutoCommand>
@@ -41,10 +61,10 @@ public sealed class CriarProdutoHandler(IProdutoRepositorio repositorio) : IComm
             return produto.Error!;
         }
 
-        // Os índices únicos (código e prefixo) cobrem a corrida; aqui ficam a mensagem do caso comum e a sobreposição de prefixos.
+        // Os índices únicos (código e prefixo) cobrem a corrida; aqui fica a mensagem do caso comum.
         if (await repositorio.CodigoOuPrefixoExisteAsync(command.Codigo, command.PrefixoModulo, ct).ConfigureAwait(false))
         {
-            return new Error(Error.Codigos.Conflito, "Já existe um produto com este código ou com um prefixo igual ou sobreposto ao informado.");
+            return new Error(Error.Codigos.Conflito, "Já existe um produto com este código ou com este prefixo de módulo.");
         }
 
         repositorio.Adicionar(produto.Value);
@@ -60,6 +80,45 @@ public sealed class RenomearProdutoHandler(IProdutoRepositorio repositorio) : IC
         return await repositorio.ObterParaEditarAsync(command.Codigo, ct).ConfigureAwait(false) is { } produto
             ? produto.Renomear(command.Nome)
             : new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Codigo} não encontrado.");
+    }
+}
+
+public sealed class CriarModuloHandler(IProdutoRepositorio repositorio) : ICommandHandler<CriarModuloCommand, string>
+{
+    public async Task<Result<string>> Handle(CriarModuloCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (await repositorio.ObterParaEditarAsync(command.Produto, ct).ConfigureAwait(false) is not { } produto)
+        {
+            return new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Produto} não encontrado.");
+        }
+
+        var modulo = Modulo.Criar(produto, command.Codigo, command.Nome, command.Ordem);
+        if (!modulo.IsSuccess)
+        {
+            return modulo.Error!;
+        }
+
+        // Os índices únicos (código e ordem no produto) cobrem a corrida; aqui fica a mensagem do caso comum.
+        if (await repositorio.ModuloExisteAsync(command.Codigo, ct).ConfigureAwait(false))
+        {
+            return new Error(Error.Codigos.Conflito, "Já existe um módulo com este código.");
+        }
+
+        repositorio.AdicionarModulo(modulo.Value);
+        return Result<string>.Success(modulo.Value.Codigo);
+    }
+}
+
+public sealed class EditarModuloHandler(IProdutoRepositorio repositorio) : ICommandHandler<EditarModuloCommand, Unit>
+{
+    public async Task<Result<Unit>> Handle(EditarModuloCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return await repositorio.ObterModuloParaEditarAsync(command.Codigo, ct).ConfigureAwait(false) is { } modulo
+            && modulo.Produto == command.Produto
+            ? modulo.Editar(command.Nome, command.Ordem)
+            : new Error(Error.Codigos.NaoEncontrado, $"Módulo {command.Codigo} não encontrado no produto {command.Produto}.");
     }
 }
 

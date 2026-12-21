@@ -27,6 +27,7 @@ public sealed class ContratoPlanosTests(BackofficeFactory factory)
     {
         var contrato = OperacoesOpenApi.DoContrato("007-planos-modulos-parametros", "planos-parametros-api.openapi.yaml");
         var geradas = await OperacoesOpenApi.GeradasAsync(factory, DaApi007);
+        geradas.Remove("POST /api/v1/produtos/{produto}/modulos"); // criar módulo: docs/contratos/produtos-api.openapi.yaml
 
         contrato.Should().HaveCount(19);
         geradas.Should().BeEquivalentTo(contrato);
