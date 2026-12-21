@@ -134,7 +134,9 @@ public sealed class ConsultasTests(BackofficeFactory factory)
     {
         using var json = await JsonAsync(await _cliente.GetAsync("/api/v1/produtos", Ct));
 
-        json.RootElement.EnumerateArray().Select(p => (p.GetProperty("codigo").GetString(), p.GetProperty("licenciavel").GetBoolean()))
+        string?[] doSeed = ["BACKOFFICE", "CRM", "TARSYSBOT"];
+        json.RootElement.EnumerateArray().Where(p => doSeed.Contains(p.GetProperty("codigo").GetString()))
+            .Select(p => (p.GetProperty("codigo").GetString(), p.GetProperty("licenciavel").GetBoolean()))
             .Should().Equal(("BACKOFFICE", false), ("CRM", true), ("TARSYSBOT", true));
     }
 

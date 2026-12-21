@@ -112,12 +112,6 @@ public sealed class ConsultasGestao(GestaoDbContext contexto) : IConsultasGestao
             Texto(empresa.Versao));
     }
 
-    public async Task<IReadOnlyList<ProdutoDto>> ListarProdutosAsync(CancellationToken ct) =>
-        await contexto.Set<ProdutoTarsys>().AsNoTracking()
-            .OrderBy(p => p.Codigo)
-            .Select(p => new ProdutoDto(p.Codigo, p.Nome, p.Licenciavel))
-            .ToListAsync(ct).ConfigureAwait(false);
-
     private static string Texto(uint versao) => versao.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A busca é texto, não padrão: <c>%</c>, <c>_</c> e <c>\</c> valem como eles mesmos.</summary>

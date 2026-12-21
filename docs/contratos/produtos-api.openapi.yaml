@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — cadastro de produtos (v1)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff).
+    Toda gravação é auditada (Entidade Gestao.ProdutoTarsys). Código e prefixo de módulo não mudam depois de criados;
+    não existe exclusão de produto. A API só cria produto licenciável (de cliente). Sem cache: toda leitura vai ao banco.
+    Os módulos do produto continuam em GET /api/v1/produtos/{produto}/modulos (planos-parametros-api.openapi.yaml, spec 007).
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/produtos:
+    get:
+      summary: Lista os produtos (inclui o BACKOFFICE, não licenciável), por código
+      responses:
+        "200":
+          description: Lista
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Produto" } } } }
+    post:
+      summary: Cria um produto de cliente
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CriarProduto" } } }
+      responses:
+        "201":
+          description: "Criado; Location: /api/v1/produtos/{codigo}"
+          content: { application/json: { schema: { type: object, required: [codigo], properties: { codigo: { type: string } } } } }
+        "409": { description: "CONFLITO (código já existe, ou prefixo igual a um existente)" }
+        "400": { description: "VALIDACAO (codigo, prefixoModulo ou nome fora do formato; campos no corpo)" }
+
+  /api/v1/produtos/{codigo}:
+    patch:
+      summary: Renomeia o produto
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RenomearProduto" } } }
+      responses:
+        "204": { description: Renomeado }
+        "404": { description: NAO_ENCONTRADO }
+        "400": { description: "VALIDACAO (nome obrigatório, até 100 caracteres)" }
+
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  schemas:
+    Produto:
+      type: object
+      required: [codigo, nome, licenciavel, prefixoModulo]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
+        licenciavel: { type: boolean }
+        prefixoModulo: { type: string, examples: ["CRM."] }
+    CriarProduto:
+      type: object
+      required: [codigo, nome, prefixoModulo]
+      properties:
+        codigo: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,19}$" }
+        nome: { type: string, maxLength: 100 }
+        prefixoModulo: { type: string, maxLength: 20, pattern: "^[A-Z][A-Z0-9_]*\\.$" }
+    RenomearProduto:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string, maxLength: 100 }

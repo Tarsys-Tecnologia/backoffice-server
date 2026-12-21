@@ -20,7 +20,8 @@ public sealed class CatalogoProdutosTests(BackofficeFactory factory)
     [Fact]
     public async Task Listar_TrazOsTresDoSeed()
     {
-        var produtos = await ComCatalogoAsync(c => c.ListarAsync(Ct));
+        var doSeed = new[] { "BACKOFFICE", "CRM", "TARSYSBOT" };
+        var produtos = (await ComCatalogoAsync(c => c.ListarAsync(Ct))).Where(p => doSeed.Contains(p.Codigo)).ToList();
 
         produtos.Select(p => (p.Codigo, p.PrefixoModulo)).Should().Equal(
             ("BACKOFFICE", "BACKOFFICE."), ("CRM", "CRM."), ("TARSYSBOT", "BOT."));

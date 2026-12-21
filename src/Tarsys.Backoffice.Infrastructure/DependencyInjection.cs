@@ -45,6 +45,10 @@ public static class DependencyInjection
             new Error(Error.Codigos.Conflito, "Já existe uma licença não cancelada deste produto para a empresa.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(PlanoConfiguration.IndiceCodigo,
             new Error(Error.Codigos.Conflito, "Já existe um plano com este código no produto.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ProdutoTarsysConfiguration.IndiceCodigo,
+            new Error(Error.Codigos.Conflito, "Já existe um produto com este código.")));
+        services.AddSingleton(new TraducaoUnicidade.Registro(ProdutoTarsysConfiguration.IndicePrefixo,
+            new Error(Error.Codigos.Conflito, "Já existe um produto com este prefixo de módulo.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ParametroDefinicaoConfiguration.IndiceChave,
             new Error(Error.Codigos.Conflito, "Já existe um parâmetro com esta chave.")));
         services.AddSingleton(new TraducaoUnicidade.Registro(ParametroValorConfiguration.IndiceEscopo,
@@ -80,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<ILicencaRepositorio, LicencaRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Planos.IPlanoRepositorio, PlanoRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Planos.IConsultasPlanos, ConsultasPlanos>();
+        services.AddScoped<Tarsys.Backoffice.Application.Gestao.Produtos.IProdutoRepositorio, ProdutoRepositorio>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Cobranca.IConsultasCobranca, ConsultasCobranca>();
         services.AddScoped<IConsultasGestao, ConsultasGestao>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Features.Parametros.IConsultasParametros, ConsultasParametros>();

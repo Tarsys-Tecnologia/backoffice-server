@@ -79,6 +79,9 @@ public sealed class UnidadeConfiguration : IEntityTypeConfiguration<Unidade>
 
 public sealed class ProdutoTarsysConfiguration : IEntityTypeConfiguration<ProdutoTarsys>
 {
+    /// <summary>Chave primária (código); a corrida de dois cadastros do mesmo código cai aqui.</summary>
+    public const string IndiceCodigo = "PK_ProdutoTarsys";
+
     public const string IndicePrefixo = "IX_ProdutoTarsys_PrefixoModulo";
 
     public void Configure(EntityTypeBuilder<ProdutoTarsys> builder)

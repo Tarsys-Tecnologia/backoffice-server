@@ -34,16 +34,12 @@ public sealed record EmpresaDetalheDto(
     IReadOnlyList<LicencaDto> Licencas,
     string Versao);
 
-public sealed record ProdutoDto(string Codigo, string Nome, bool Licenciavel);
-
 /// <summary>Leitura da Gestao por projeção (porta; implementação na Infrastructure com AsNoTracking, research R12).</summary>
 public interface IConsultasGestao
 {
     Task<PaginaDto<EmpresaResumoDto>> ListarEmpresasAsync(string? busca, string? status, int pagina, int tamanhoPagina, CancellationToken ct);
 
     Task<EmpresaDetalheDto?> ObterEmpresaAsync(Guid id, CancellationToken ct);
-
-    Task<IReadOnlyList<ProdutoDto>> ListarProdutosAsync(CancellationToken ct);
 }
 
 /// <summary>Lista empresas com busca por parte do código ou do nome, filtro por situação, ordenada por nome (US4).</summary>
@@ -51,8 +47,6 @@ public sealed record ListarEmpresasQuery(string? Busca, string? Status, int Pagi
     : IQuery<PaginaDto<EmpresaResumoDto>>;
 
 public sealed record ObterEmpresaQuery(Guid Id) : IQuery<EmpresaDetalheDto>;
-
-public sealed record ListarProdutosQuery : IQuery<IReadOnlyList<ProdutoDto>>;
 
 public sealed class ListarEmpresasValidator : AbstractValidator<ListarEmpresasQuery>
 {
@@ -89,10 +83,4 @@ public sealed class ObterEmpresaHandler(IConsultasGestao consultas) : IQueryHand
             ? new Error(Error.Codigos.NaoEncontrado, $"Empresa {query.Id} não encontrada.")
             : Result<EmpresaDetalheDto>.Success(empresa);
     }
-}
-
-public sealed class ListarProdutosHandler(IConsultasGestao consultas) : IQueryHandler<ListarProdutosQuery, IReadOnlyList<ProdutoDto>>
-{
-    public async Task<Result<IReadOnlyList<ProdutoDto>>> Handle(ListarProdutosQuery query, CancellationToken ct) =>
-        Result<IReadOnlyList<ProdutoDto>>.Success(await consultas.ListarProdutosAsync(ct).ConfigureAwait(false));
 }
