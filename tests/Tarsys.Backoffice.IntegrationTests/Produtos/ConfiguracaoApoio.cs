@@ -11,7 +11,12 @@ internal static class ConfiguracaoApoio
 
     public static async Task<string> TokenServicoAsync(BackofficeFactory factory, string cliente)
     {
-        var segredo = cliente == "crm-api" ? BackofficeFactory.SegredoCrmApiTeste : BackofficeFactory.SegredoBotApiTeste;
+        var segredo = cliente switch
+        {
+            "crm-api" => BackofficeFactory.SegredoCrmApiTeste,
+            "agro-api" => BackofficeFactory.SegredoAgroApiTeste,
+            _ => BackofficeFactory.SegredoBotApiTeste,
+        };
         var resposta = await new ClienteOidc(factory).Http.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",

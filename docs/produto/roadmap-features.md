@@ -15,6 +15,8 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 007 | `planos-modulos-parametros` | Feita (dezembro) | 002, 004, 005 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2, §8.4 |
 | 008 | `cobranca-e-gateway` | Implementada (dezembro, aguarda G3) | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
 | 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
+| 010 | `catalogo-produtos` | Feita (dezembro) | 003, 004, 007 | §8.1 (ProdutoTarsys, Modulo), §9.1 |
+| 011 | `sessao-por-produto` | Agora [Lucas, 21/12] | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
 
@@ -117,6 +119,39 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Não entra:** tela do cliente para ver a auditoria ou as sessões de suporte; credencial criada pelo próprio cliente; exportação da auditoria.
 
 **Pronto quando:** o staff cria a credencial do CRM do piloto para chamar o Bot, recebe o segredo uma vez, troca-o por um token com `tenant_id` do piloto e `aud = TARSYSBOT`; depois de revogar, a troca é recusada. A consulta de auditoria mostra a criação e a revogação da credencial, filtrada pela empresa e pelo staff que fez.
+
+## 010 — Catálogo de produtos dinâmico
+
+**Por quê:** produto e módulo eram lista fixa em código e em migração: lançar o Tarsys Agro exigiria mudar e publicar o Backoffice. Agora o catálogo é cadastro do staff.
+
+**Entra:**
+- API do staff para cadastrar produto (`POST /api/v1/produtos`) e módulo (`POST /api/v1/produtos/{produto}/modulos`), com a Gestão e a Identidade lendo o catálogo no lugar de listas fixas ([contrato](../contratos/produtos-api.openapi.yaml)).
+- Cada cliente OIDC declara o produto na configuração (`Oidc:Clientes:<id>:Produto`); a audiência do token (`aud`) é o código do produto.
+- Escopos dos clientes configurados passam a ser registrados no servidor OIDC.
+
+**Pronto quando:** um produto novo (o teste usa `AGRO`) é cadastrado só pela API e pela configuração: o login do front dele devolve token com `aud = AGRO` e o refresh funciona, o staff abre sessão de suporte, e o serviço do produto lê a configuração da empresa com os módulos do plano. Nenhuma linha de código de produção cita o produto.
+
+## 011 — Sessão e token por produto [Lucas, 21/12]
+
+**Por quê:** hoje o tempo do token e da sessão é só **por cargo** (§7.5): colaborador com no máximo 12 h e 2 h ocioso, privilegiado com 12 h e 30 min. Isso serve a loja e escritório, mas não a um produto de campo. O **Tarsys Agro** precisa de pessoas que ficam cerca de **1 dia sem sinal** no retiro. A regra certa vale para qualquer produto: **a expiração do token e da sessão é definida por produto**, e não só por cargo. [Lucas, 21/12]
+
+**Entra:**
+- Os parâmetros de sessão da §7.5 passam a ter valor **por produto**: `auth.tokenAcesso.minutos`, `auth.sessao.*.maximoHoras` e `auth.sessao.*.ociosoMinutos`. Continuam com padrão no Sistema, e o produto sobrescreve. A validade aplicada é a do produto do token (`aud`) e do cargo do acesso.
+- O máximo e o ocioso continuam por cargo **dentro** de cada produto, porque o colaborador e o privilegiado seguem diferentes.
+- As faixas (mín–máx) passam a ser por produto, para que um produto de campo aceite sessões de dias sem abrir isso para o CRM.
+- A regra "renovar só com ação da pessoa" (§7.5) passa a ser configurável por produto. Um app com fila offline precisa renovar ao sincronizar.
+- Sessão em `login.tarsys.com.br` aberta para vários produtos: cada refresh token segue a validade do seu produto.
+- Contrato: atualizar `docs/contratos/token.md` (validade por produto) e o fluxo 07 do front.
+
+**Decidido [Lucas, 21/12]:**
+- Agro: ocioso de até **7 dias**.
+- Só a equipe Tarsys (staff) define os tempos de sessão. A empresa não sobrescreve.
+
+**[Builder]:** se o valor por produto vira um escopo `Produto` novo em `ParametroDefinicao.EscoposPermitidos` ou se usa o nível Plano (os planos já são por produto, 007). O detalhe de implementação no OpenIddict, com validade por principal, já está anotado na §7.5.
+
+**Não entra:** credencial de aparelho ou PIN offline. Isso fica no produto: o Agro emite a própria credencial do aparelho até esta feature existir, e depois pode rever.
+
+**Pronto quando:** com o mesmo login, um colaborador recebe uma sessão de 12 h no CRM e uma sessão com o ocioso configurado para o Agro (ex.: 7 dias). Um teste confirma que cada refresh token vence na validade do seu produto. O CRM e o Bot continuam com os valores de hoje sem nenhuma configuração nova.
 
 ## Fora deste repositório (front, outro projeto) [Lucas]
 

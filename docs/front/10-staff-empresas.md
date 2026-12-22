@@ -310,11 +310,23 @@ Erros: 404 `NAO_ENCONTRADO`, 401 `NAO_AUTORIZADO`. As datas voltam em UTC; mostr
 
 ### `GET /api/v1/produtos`
 
-Resposta **200**: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel": false }, { "codigo": "CRM", ... , "licenciavel": true }, { "codigo": "TARSYSBOT", ... }]`. Use só os `licenciavel: true` no seletor de produto da licença.
+Resposta **200**: lista do catálogo, por código: `[{ "codigo": "BACKOFFICE", "nome": "Backoffice", "licenciavel": false, "prefixoModulo": "BACKOFFICE." }, { "codigo": "CRM", ..., "licenciavel": true, "prefixoModulo": "CRM." }, ...]`. Produto novo aparece aqui sem mudar o front. Use só os `licenciavel: true` no seletor de produto da licença.
+
+### `POST /api/v1/produtos` **[Definido na 010]**
+
+Cadastra um produto de cliente (lançar um produto novo não exige publicar o Backoffice). Corpo: `{ "codigo": "AGRO", "nome": "Tarsys Agro", "prefixoModulo": "AGRO." }`. O `codigo` tem 2 a 20 caracteres (`A-Z`, `0-9`, `_`, começando por letra) e o `prefixoModulo` termina com ponto (ex.: `AGRO.`). Nenhum dos dois muda depois de criado, e não existe exclusão.
+
+Resposta **201** `{ "codigo": "AGRO" }`. Erros: 400 `VALIDACAO` (campos em `errors`), 409 `CONFLITO` (código ou prefixo já usado). `PATCH /api/v1/produtos/{codigo}` com `{ "nome": "..." }` renomeia (204).
+
+### `POST /api/v1/produtos/{produto}/modulos` **[Definido na 010]**
+
+Cadastra um módulo do produto. Corpo: `{ "codigo": "AGRO.CORE", "nome": "Núcleo", "ordem": 1 }`; o código começa com o `prefixoModulo` do produto. Crie pelo menos o `<PREFIXO>CORE`: todo plano precisa dele. O módulo novo não entra sozinho em nenhum plano.
+
+Resposta **201** `{ "codigo": "AGRO.CORE" }`. Erros: 404 `NAO_ENCONTRADO` (produto), 409 `CONFLITO` (código ou ordem já usados no produto), 422 `REGRA_NEGOCIO` (produto não licenciável, como o `BACKOFFICE`), 400 `VALIDACAO`. `PATCH /api/v1/produtos/{produto}/modulos/{codigo}` com `{ "nome": "...", "ordem": 2 }` edita (204). A listagem continua em `GET /api/v1/produtos/{produto}/modulos` ([16](16-staff-planos-e-modulos.md)). Contrato completo: [produtos-api.openapi.yaml](../contratos/produtos-api.openapi.yaml).
 
 ## Dados que já existem
 
-- Produtos: `BACKOFFICE` (não licenciável), `CRM` e `TARSYSBOT`.
+- Produtos do seed: `BACKOFFICE` (não licenciável), `CRM` e `TARSYSBOT`. Os demais vêm do cadastro acima.
 - Empresa `TARSYS` (Tarsys Tecnologia) com a unidade "Matriz": é a empresa do staff. Não aparece como cliente para venda de licença.
 
 ## Atalhos no detalhe da empresa **[Definido na 007]**

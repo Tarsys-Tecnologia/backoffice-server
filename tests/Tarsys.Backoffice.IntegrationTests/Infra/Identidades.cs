@@ -62,7 +62,7 @@ public sealed class Identidades(BackofficeFactory factory)
         }
 
         var acesso = Acesso.Criar(pessoa, empresa.Id, Usuario.Criar(usuario).Value, cargo, unidades ?? [empresa.Loja1],
-            produtos ?? (cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"]), ["CRM", "TARSYSBOT"], agora).Value;
+            produtos ?? (cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"]), ["CRM", "TARSYSBOT", .. produtos ?? []], agora).Value;
         if (ativo)
         {
             acesso.Ativar(agora);

@@ -255,6 +255,8 @@ Conteúdo do access token (pequeno):
 
 Números de máximo de sessão privilegiada e faixas: **[Proposta]**. Os demais padrões: **[Lucas, 26/11]**.
 
+> **Pendência [Lucas, 21/12]:** a expiração do token e da sessão deve ser **por produto**, e não só por cargo. O Tarsys Agro precisa de sessões de dias, para quem fica cerca de 1 dia sem sinal no campo. Ver a [feature 011](roadmap-features.md#011--sessão-e-token-por-produto-lucas-2112).
+
 - **Sem mexer no código [Lucas]:** são `ParametroDefinicao` do próprio Backoffice (seção 8.3), com padrão no nível Sistema e sobrescrita por empresa feita **só pelo staff**. Valor fora da faixa é recusado. **[Proposta]**
 - **"Ocioso"** = tempo sem renovar o token. O refresh token tem validade deslizante igual ao ocioso e validade absoluta igual ao máximo. A sessão em `login.tarsys.com.br` segue a mesma regra. **[Proposta]**
 - **Regra para os fronts (contrato entre projetos):** o front do produto só renova o token quando houve ação da pessoa (clique, digitação, navegação) desde a última renovação. Renovar em segundo plano sem atividade anularia o tempo ocioso. Essa regra entra no guia de integração dos fronts. **[Proposta]**
@@ -302,8 +304,15 @@ Revisão das entidades do spec do CRM §7.2 para o modelo com login único. **[P
 
 - **Empresa** (é o tenant): `Codigo` (7.1), Nome, NomeFantasia (opcional), Documento (CNPJ/CPF, opcional no trial), ContatoResponsavel, `FusoHorario` (IANA, padrão `America/Araguaina`), Segmento (texto, só para relatório interno e **nunca** usado em regra), Status (`Ativa | Desativada`), CriadoEm. `Id` = `TenantId` em todos os produtos.
 - **Unidade** (a "loja"): EmpresaId, Nome, Ativa. Toda empresa tem pelo menos uma. O nome no código e nos contratos é **Unidade**, como no CRM; "loja" é só como falamos. **[Proposta]** `Unidade.Id` é o mesmo id usado pelos produtos.
-- **ProdutoTarsys:** `BACKOFFICE`, `CRM`, `TARSYSBOT` (seed).
-- **Modulo:** pertence a um produto. Código estável (ex.: `CRM.FUNIL`, `BOT.CORE`, `BOT.CAMPANHAS`), nome, descrição. O código é o contrato com as APIs. Catálogo fixo por migração: módulo novo precisa de código no produto. **[Lucas, 07/12]**
+- **ProdutoTarsys:** cadastro do staff, não lista em código **[Definido na 010]**. Código, nome, prefixo dos módulos (ex.: `AGRO.`) e se é licenciável. O seed traz `BACKOFFICE` (não licenciável), `CRM` e `TARSYSBOT`; os demais nascem por `POST /api/v1/produtos`. Código e prefixo não mudam depois de criados e não há exclusão ([contrato](../contratos/produtos-api.openapi.yaml)).
+- **Modulo:** pertence a um produto. Código estável (ex.: `CRM.FUNIL`, `BOT.CORE`, `BOT.CAMPANHAS`), nome, descrição. O código é o contrato com as APIs. Módulo novo nasce por `POST /api/v1/produtos/{produto}/modulos`, com o prefixo do produto; não entra sozinho em nenhum plano. **[Definido na 010; antes, catálogo fixo por migração, Lucas, 07/12]**
+
+> **Lançar um produto novo (sem mudar código) [Definido na 010].** Exemplo com o produto `AGRO`:
+> 1. O staff cria o produto: `POST /api/v1/produtos` com código `AGRO`, nome e prefixo `AGRO.`.
+> 2. Cria os módulos: `POST /api/v1/produtos/AGRO/modulos`, pelo menos `AGRO.CORE`.
+> 3. Cria o plano (com `AGRO.CORE`) e o preço, e depois a licença da empresa.
+> 4. No `appsettings` (ou nas variáveis de ambiente) do Backoffice: `Oidc:Clientes:agro-web` (público) e `Oidc:Clientes:agro-api` (confidencial), cada um com `Produto = AGRO` e seus escopos; `Outbox:Destinos:AGRO` (URL e segredo do webhook); `Suporte:UrlEntrada:AGRO` (para o modo suporte abrir o produto).
+> 5. O token do front sai com `aud = AGRO` e o serviço lê a configuração com `GET /api/v1/tenants/{id}/configuracao?produto=AGRO`. Cliente OIDC sem `Produto` tem o login recusado (e a subida registra erro no log).
 - **Plano:** pertence a um produto. Código, nome, situação (`Ativo | Arquivado`), módulos incluídos (sempre com o `*.CORE`), limites padrão e valores padrão de parâmetros. Catálogo de limites fixo: `MaxUsuarios`, `MaxUnidades`, `MaxInstancias`, `MaxMensagensMes`. Mudar um plano vale na hora para todas as licenças dele, sem versão de plano. **[Lucas, 07/12]** Preço mensal em centavos (opcional; sem preço não cobra) **[Definido na 008]**.
 - **Licenca:** Empresa + Produto + Plano. Status `Trial | Ativa | Suspensa | Cancelada`, `ValidaDe`, `ValidaAte`, limites que sobrescrevem os do plano. No máximo **uma licença vigente por produto**. "Produto contratado" = ter licença não cancelada. As licenças anteriores à 007 ganharam planos legados (todos os módulos, sem limites). **[Lucas, 07/12]**
 - **ModuloEmpresa** (exceção): liga ou desliga um módulo para uma empresa, por cima do plano.

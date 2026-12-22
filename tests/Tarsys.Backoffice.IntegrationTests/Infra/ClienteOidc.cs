@@ -34,6 +34,7 @@ public sealed class ClienteOidc(Microsoft.AspNetCore.Mvc.Testing.WebApplicationF
     {
         "crm-web" => "https://crm.teste/callback",
         "bot-web" => "https://bot.teste/callback",
+        "agro-web" => "https://agro.teste/callback",
         "backoffice-web" => "https://painel.teste/callback",
         _ => "https://conta.teste/callback",
     };
@@ -42,6 +43,7 @@ public sealed class ClienteOidc(Microsoft.AspNetCore.Mvc.Testing.WebApplicationF
     {
         "crm-web" => "crm",
         "bot-web" => "bot",
+        "agro-web" => "agro",
         "backoffice-web" => "backoffice",
         _ => "backoffice.acessos backoffice.financeiro",
     };

@@ -35,6 +35,9 @@ public static class ServidorOidc
                 "Defina Oidc:Certificados:Assinatura e Oidc:Certificados:Criptografia (PFX em base64 e senha) em Staging e Production.");
         }
 
+        var escoposDosClientes = configuracao.GetSection("Oidc:Clientes").GetChildren()
+            .SelectMany(c => c.GetSection("Escopos").Get<string[]>() ?? []).Distinct(StringComparer.Ordinal).ToArray();
+
         services.AddOpenIddict()
             .AddCore(o => o.UseEntityFrameworkCore().UseDbContext<IdentidadeDbContext>().ReplaceDefaultEntities<Guid>())
             .AddServer(o =>
@@ -54,6 +57,8 @@ public static class ServidorOidc
                 o.RegisterScopes(OpenIddictConstants.Scopes.OpenId, OpenIddictConstants.Scopes.OfflineAccess,
                     EscoposOidc.Crm, EscoposOidc.Bot, EscoposOidc.Backoffice, EscoposOidc.BackofficeAcessos, EscoposOidc.BackofficeFinanceiro,
                     EscoposOidc.BackofficeConfiguracao);
+                // Escopo de produto novo (ex.: o front de um produto lançado pelo catálogo) vem da configuração dos clientes.
+                o.RegisterScopes([.. escoposDosClientes]);
                 o.DisableAccessTokenEncryption();
                 // Refresh rotativo de uso único: reuso de um já usado revoga a família (FR-020); sem a tolerância padrão de 30 s.
                 o.SetRefreshTokenReuseLeeway(TimeSpan.Zero);

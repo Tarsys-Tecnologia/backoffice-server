@@ -21,7 +21,7 @@ Rotação de chave **[Definido na 003]**: o Backoffice aceita mais de um certifi
 | Claim | Tipo | Sempre | Valor |
 |---|---|---|---|
 | `iss`, `iat`, `exp`, `jti` | padrão | sim | `iat` e `exp` em segundos inteiros |
-| `aud` | string | sim | `CRM`, `TARSYSBOT` ou `BACKOFFICE` |
+| `aud` | string | sim | código do produto no catálogo (`CRM`, `TARSYSBOT`, `AGRO`…) para o token do front do produto, ou `BACKOFFICE` para o painel e a área "Minha empresa". É o `Produto` configurado no cliente OIDC, não uma lista fixa; produto novo não muda este contrato **[Definido na 010]** |
 | `sub` | uuid | sim | `AcessoId`: o usuário do ponto de vista do produto |
 | `pessoa_id` | uuid | sim, para pessoas | `PessoaId` |
 | `tenant_id` | uuid | sim | `EmpresaId`, que é o `TenantId` dos produtos |
@@ -98,7 +98,10 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `backoffice-web` | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice offline_access` (só `StaffTarsys`) |
 | `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente); `backoffice.financeiro` para as faturas, só Administrador **[Definido na 008]** |
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
+| `<produto>-web` e `<produto>-api` (ex.: `agro-web`, `agro-api`) | público e confidencial | Authorization Code + PKCE; Client credentials | código do `Produto` do cliente (o `-api` recebe `BACKOFFICE`) | escopo do front (ex.: `agro`) e `backoffice.configuracao` **[Definido na 010]** |
 | Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(feature 009)*
+
+Os clientes `crm-*` e `bot-*` não são especiais: todo cliente de produto declara `Oidc:Clientes:<id>:Produto` na configuração, e esse produto precisa existir e ser licenciável no catálogo. Sem `Produto`, o login do cliente é recusado. O escopo do front de um produto novo também vem de `Oidc:Clientes:<id>:Escopos` (o servidor registra os escopos dos clientes configurados).
 
 Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
 

@@ -24,6 +24,6 @@ public sealed class ModulosTests(BackofficeFactory factory)
             "CRM.CORE", "CRM.VENDA_RAPIDA", "CRM.IMPORTACAO", "CRM.FUNIL", "CRM.INTERACOES");
         modulos.Where(m => m.Produto == ProdutoTarsys.TarsysBot).Select(m => m.Codigo).Should().Equal(
             "BOT.CORE", "BOT.ATENDIMENTO", "BOT.AUTOMACOES", "BOT.CAMPANHAS", "BOT.FLUXOS");
-        modulos.Should().HaveCount(10, "o Backoffice não tem módulos licenciáveis");
+        modulos.Where(m => m.Produto is ProdutoTarsys.Crm or ProdutoTarsys.TarsysBot).Should().HaveCount(10, "o seed tem só os módulos do CRM e do Bot (outros testes criam produtos pela API)");
     }
 }

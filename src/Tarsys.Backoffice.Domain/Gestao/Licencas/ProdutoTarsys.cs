@@ -38,7 +38,7 @@ public sealed partial class ProdutoTarsys
         }
         if (prefixoModulo is null || prefixoModulo.Length > 20 || !PadraoPrefixo().IsMatch(prefixoModulo))
         {
-            erros["prefixoModulo"] = ["O prefixo deve ter até 20 caracteres, em maiúsculas, e terminar com ponto (ex.: AGRO.)."];
+            erros["prefixoModulo"] = ["O prefixo deve ter até 20 caracteres, em maiúsculas, e terminar com ponto (ex.: NOVO.)."];
         }
         var erroNome = ValidarNome(nome);
         if (erroNome is not null)

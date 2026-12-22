@@ -125,7 +125,8 @@ public sealed class EmpresasTests(BackofficeFactory factory)
     [Fact]
     public async Task Seed_TemOsTresProdutosEAEmpresaTarsysComAMatriz()
     {
-        (await factory.ConsultarAsync<string>("select string_agg(\"Codigo\", ',' order by \"Codigo\") from gestao.\"ProdutoTarsys\""))
+        // Outros testes cadastram produtos pela API no mesmo banco: confere só o seed.
+        (await factory.ConsultarAsync<string>("select string_agg(\"Codigo\", ',' order by \"Codigo\") from gestao.\"ProdutoTarsys\" where \"Codigo\" in ('BACKOFFICE', 'CRM', 'TARSYSBOT')"))
             .Should().Be("BACKOFFICE,CRM,TARSYSBOT");
         (await factory.ConsultarAsync<string>(
             "select u.\"Nome\" from gestao.\"Empresa\" e join gestao.\"Unidade\" u on u.\"EmpresaId\" = e.\"Id\" where e.\"Codigo\" = 'TARSYS'"))
