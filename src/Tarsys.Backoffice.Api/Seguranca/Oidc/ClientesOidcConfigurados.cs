@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using OpenIddict.Abstractions;
 using Tarsys.Backoffice.Api.Middlewares;
+using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Tarsys.Backoffice.Api.Seguranca.Oidc;
@@ -14,6 +16,11 @@ public sealed class ClienteOidcOpcoes
     public string[] Origens { get; set; } = [];
     public string[] Escopos { get; set; } = [];
     public string? Segredo { get; set; }
+
+    /// <summary>Código do produto no catálogo; obrigatório para os fronts e serviços de produto (não para backoffice-web e conta-web).</summary>
+    public string? Produto { get; set; }
+
+    public bool Confidencial => string.Equals(Tipo, "confidencial", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -97,7 +104,33 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
                 await aplicacoes.CreateAsync(descritor, ct).ConfigureAwait(false);
             }
         }
+
+        await ConferirProdutosAsync(escopo.ServiceProvider.GetRequiredService<ICatalogoProdutos>(), ct).ConfigureAwait(false);
     }
+
+    private async Task ConferirProdutosAsync(ICatalogoProdutos catalogo, CancellationToken ct)
+    {
+        foreach (var (id, opcoes) in Lidos(configuracao))
+        {
+            if (!string.IsNullOrWhiteSpace(opcoes.Produto))
+            {
+                if (!await catalogo.ExisteAsync(opcoes.Produto, ct).ConfigureAwait(false))
+                {
+                    LogProdutoInexistente(logger, id, opcoes.Produto);
+                }
+            }
+            else if (id is not (ClientesOidc.Backoffice or ClientesOidc.Conta))
+            {
+                LogSemProduto(logger, id);
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cliente OIDC {Cliente} declara o produto {Produto}, que não existe no catálogo: o login dele será recusado.")]
+    private static partial void LogProdutoInexistente(ILogger logger, string cliente, string produto);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Cliente OIDC {Cliente} sem Produto: o login dele será recusado.")]
+    private static partial void LogSemProduto(ILogger logger, string cliente);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Clientes OIDC: cadastro falhou; nova tentativa em 30 s")]
     private static partial void LogFalhou(ILogger logger, Exception ex);
@@ -111,7 +144,7 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
 
     private static OpenIddictApplicationDescriptor Descritor(string id, ClienteOidcOpcoes opcoes)
     {
-        var confidencial = string.Equals(opcoes.Tipo, "confidencial", StringComparison.OrdinalIgnoreCase);
+        var confidencial = opcoes.Confidencial;
         var descritor = new OpenIddictApplicationDescriptor
         {
             ClientId = id,

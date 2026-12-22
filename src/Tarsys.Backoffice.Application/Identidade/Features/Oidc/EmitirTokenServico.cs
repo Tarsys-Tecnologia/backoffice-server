@@ -14,22 +14,18 @@ public sealed record EmitirTokenServicoQuery(string ClienteId) : IQuery<DadosTok
 /// <param name="ValidadeAccessToken">Validade do access token (<c>auth.tokenAcesso.minutos</c> do sistema).</param>
 public sealed record DadosTokenServico(string Audiencia, IReadOnlyList<string> Escopos, TimeSpan ValidadeAccessToken);
 
-/// <summary>Clientes de serviço da 003 (sem empresa dona: credencial de produto).</summary>
+/// <summary>Escopo dos clientes de serviço (confidenciais, com Produto na configuração; sem empresa dona).</summary>
 public static class ClientesServico
 {
-    public const string CrmApi = "crm-api";
-    public const string BotApi = "bot-api";
     public const string EscopoConfiguracao = "backoffice.configuracao";
-
-    public static bool EhServico(string clienteId) => clienteId is CrmApi or BotApi;
 }
 
-public sealed class EmitirTokenServicoHandler(IParametros parametros) : IQueryHandler<EmitirTokenServicoQuery, DadosTokenServico>
+public sealed class EmitirTokenServicoHandler(IParametros parametros, IClientesProduto clientes) : IQueryHandler<EmitirTokenServicoQuery, DadosTokenServico>
 {
     public async Task<Result<DadosTokenServico>> Handle(EmitirTokenServicoQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (!ClientesServico.EhServico(query.ClienteId))
+        if (clientes.ProdutoDoServico(query.ClienteId) is null)
         {
             return new Error(Error.Codigos.Proibido, "Este cliente não emite token de serviço.");
         }

@@ -35,7 +35,7 @@ public sealed class EmitirTokenHandlerTests
     }
 
     private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio,
-        Substitute.For<ISessaoSuporteRepositorio>(), Substitute.For<IOrigemRequest>(), Substitute.For<ICorrelacao>());
+        Substitute.For<ISessaoSuporteRepositorio>(), Substitute.For<IOrigemRequest>(), Substitute.For<ICorrelacao>(), new ClientesDeTeste(), new Gestao.CatalogoDeTeste());
 
     private SessaoLogin Preparar(Cargo cargo, string[] produtos, string? statusLicenca = "Trial", bool empresaAtiva = true,
         EtapaLogin? etapa = null, string produtoLicenca = "CRM")
@@ -95,6 +95,20 @@ public sealed class EmitirTokenHandlerTests
     public async Task Crm_LicencaCanceladaOuInexistente_Proibido() =>
         (await Handler.Handle(new EmitirTokenCommand(Preparar(Cargo.Colaborador, ["CRM"], statusLicenca: null).Id, "crm-web"),
             CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
+
+    [Theory]
+    [InlineData("BACKOFFICE")]
+    [InlineData("APAGADO")]
+    public async Task Cliente_ProdutoForaDoCatalogoOuNaoLicenciavel_Proibido(string produto)
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CRM"]);
+        var clientes = Substitute.For<IClientesProduto>();
+        clientes.ProdutoDoFront("novo-web").Returns(produto);
+        var handler = new EmitirTokenHandler(_sessoes, _acessos, _gestao, _parametros, _relogio, Substitute.For<ISessaoSuporteRepositorio>(),
+            Substitute.For<IOrigemRequest>(), Substitute.For<ICorrelacao>(), clientes, new Gestao.CatalogoDeTeste());
+
+        (await handler.Handle(new EmitirTokenCommand(sessao.Id, "novo-web"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.Proibido);
+    }
 
     [Theory]
     [InlineData(Cargo.Colaborador, "backoffice-web")]

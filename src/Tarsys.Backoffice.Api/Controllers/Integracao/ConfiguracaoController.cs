@@ -6,6 +6,7 @@ using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Features.Configuracao;
+using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Api.Controllers.Integracao;
@@ -17,14 +18,14 @@ namespace Tarsys.Backoffice.Api.Controllers.Integracao;
 [ApiController]
 [Authorize(Policy = ServicoConfiguracao.Politica)]
 [Route("api/v1/tenants/{tenantId:guid}/configuracao")]
-public sealed class ConfiguracaoController(IDispatcher dispatcher, ICatalogoProdutos catalogo) : ControllerBase
+public sealed class ConfiguracaoController(IDispatcher dispatcher, ICatalogoProdutos catalogo, IClientesProduto clientes) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Obter(Guid tenantId, [FromQuery] string? produto, CancellationToken ct)
     {
         // Produto conhecido de outro serviço: 403 antes de ler (FR-002). Ausente ou desconhecido: 400 pelo validator.
         if (await catalogo.DeClienteAsync(produto, ct)
-            && produto != ServicoConfiguracao.ProdutoDoCliente(ServicoConfiguracao.ClienteDe(User)))
+            && produto != clientes.ProdutoDoServico(ServicoConfiguracao.ClienteDe(User) ?? string.Empty))
         {
             return this.ToHttp(Result<ConfiguracaoDto>.Failure(
                 new Error(Error.Codigos.Proibido, "Este serviço não lê a configuração deste produto.")));

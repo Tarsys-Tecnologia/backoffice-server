@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tarsys.Backoffice.Domain\Tarsys.Backoffice.Domain.csproj" />
     <ProjectReference Include="..\..\src\Tarsys.Backoffice.Application\Tarsys.Backoffice.Application.csproj" />
+    <ProjectReference Include="..\..\src\Tarsys.Backoffice.Api\Tarsys.Backoffice.Api.csproj" />
     <ProjectReference Include="..\..\src\Tarsys.Backoffice.Infrastructure\Tarsys.Backoffice.Infrastructure.csproj" />
   </ItemGroup>
 

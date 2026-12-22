@@ -79,18 +79,15 @@ public static class ParametrosAuth
 /// <summary>Clientes OIDC dos fronts e o que cada um exige (contracts/oidc.md).</summary>
 public static class ClientesOidc
 {
-    public const string Crm = "crm-web";
-    public const string Bot = "bot-web";
     public const string Backoffice = "backoffice-web";
     public const string Conta = "conta-web";
 
-    internal static (string Audiencia, string? Produto, Func<Cargo, bool> CargoPermitido)? Regra(string clienteId) => clienteId switch
+    // O front de produto não tem regra fixa: o produto vem da configuração (IClientesProduto).
+    internal static (string Audiencia, string? Produto, Func<Cargo, bool> CargoPermitido)? Regra(string clienteId, IClientesProduto clientes) => clienteId switch
     {
-        Crm => ("CRM", "CRM", c => c != Cargo.StaffTarsys),
-        Bot => ("TARSYSBOT", "TARSYSBOT", c => c != Cargo.StaffTarsys),
         Backoffice => ("BACKOFFICE", null, c => c == Cargo.StaffTarsys),
         Conta => ("BACKOFFICE", null, c => c is Cargo.Administrador or Cargo.Gerente),
-        _ => null,
+        _ => clientes.ProdutoDoFront(clienteId) is { } produto ? (produto, produto, c => c != Cargo.StaffTarsys) : null,
     };
 }
 
@@ -102,7 +99,9 @@ public sealed class EmitirTokenHandler(
     TimeProvider relogio,
     ISessaoSuporteRepositorio suportes,
     IOrigemRequest origem,
-    ICorrelacao correlacao) : ICommandHandler<EmitirTokenCommand, DadosToken>
+    ICorrelacao correlacao,
+    IClientesProduto clientes,
+    ICatalogoProdutos catalogo) : ICommandHandler<EmitirTokenCommand, DadosToken>
 {
     public async Task<Result<DadosToken>> Handle(EmitirTokenCommand query, CancellationToken ct)
     {
@@ -137,13 +136,19 @@ public sealed class EmitirTokenHandler(
             return await SuporteAsync(query, suporteId, sessao, acesso, pessoa, ocioso, maximo, agora, ct).ConfigureAwait(false);
         }
 
-        if (ClientesOidc.Regra(query.ClienteId) is not var (audiencia, produto, cargoPermitido) || !cargoPermitido(acesso.Cargo))
+        if (ClientesOidc.Regra(query.ClienteId, clientes) is not var (audiencia, produto, cargoPermitido) || !cargoPermitido(acesso.Cargo))
         {
             return Negado("O cargo do acesso não pode usar este cliente.");
         }
 
         if (produto is not null)
         {
+            // Produto apagado da configuração do catálogo ou não licenciável não emite token.
+            if (!await catalogo.DeClienteAsync(produto, ct).ConfigureAwait(false))
+            {
+                return Negado($"O produto {produto} não está disponível no catálogo.");
+            }
+
             if (!acesso.Produtos.Contains(produto, StringComparer.Ordinal))
             {
                 return Negado($"O produto {produto} não está liberado para este acesso.");
@@ -178,10 +183,13 @@ public sealed class EmitirTokenHandler(
     private async Task<Result<DadosToken>> SuporteAsync(EmitirTokenCommand query, Guid suporteId, SessaoLogin sessao,
         Acesso acesso, Pessoa pessoa, TimeSpan ocioso, TimeSpan maximo, DateTimeOffset agora, CancellationToken ct)
     {
-        if (query.ClienteId is not (ClientesOidc.Crm or ClientesOidc.Bot) || ClientesOidc.Regra(query.ClienteId) is not var (audiencia, produto, _))
+        // Suporte só nos fronts de produto: backoffice-web e conta-web não têm produto.
+        if (query.ClienteId is ClientesOidc.Backoffice or ClientesOidc.Conta || clientes.ProdutoDoFront(query.ClienteId) is not { } produto)
         {
             return RecusaSuporte.Erro("ClienteSemSuporte");
         }
+
+        var audiencia = produto;
 
         if (acesso.Cargo != Cargo.StaffTarsys)
         {
@@ -208,6 +216,11 @@ public sealed class EmitirTokenHandler(
         if (!string.Equals(suporte.Produto, produto, StringComparison.Ordinal))
         {
             return RecusaSuporte.Erro("ProdutoDiferente");
+        }
+
+        if (!await catalogo.DeClienteAsync(produto, ct).ConfigureAwait(false))
+        {
+            return RecusaSuporte.Erro("ProdutoIndisponivel");
         }
 
         if (await gestao.ObterEmpresaAsync(suporte.EmpresaId, ct).ConfigureAwait(false) is not { Ativa: true })

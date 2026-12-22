@@ -6,7 +6,6 @@ using OpenIddict.Validation.AspNetCore;
 using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 using Tarsys.Backoffice.Domain.Abstractions;
-using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Api.Seguranca;
 
@@ -18,16 +17,6 @@ namespace Tarsys.Backoffice.Api.Seguranca;
 public static class ServicoConfiguracao
 {
     public const string Politica = "ServicoConfiguracao";
-
-    private static readonly Dictionary<string, string> _produtoDoCliente = new(StringComparer.Ordinal)
-    {
-        [ClientesServico.CrmApi] = ProdutoTarsys.Crm,
-        [ClientesServico.BotApi] = ProdutoTarsys.TarsysBot,
-    };
-
-    /// <summary>Produto que o cliente de serviço pode ler; nulo para quem não é serviço.</summary>
-    public static string? ProdutoDoCliente(string? clienteId) =>
-        clienteId is not null && _produtoDoCliente.TryGetValue(clienteId, out var produto) ? produto : null;
 
     public static string? ClienteDe(ClaimsPrincipal usuario) =>
         usuario?.FindFirst(OpenIddictConstants.Claims.ClientId)?.Value;
@@ -47,14 +36,15 @@ public static class ServicoConfiguracao
 /// <summary>Requisito da política <see cref="ServicoConfiguracao.Politica"/>.</summary>
 public sealed class ServicoConfiguracaoRequisito : IAuthorizationRequirement;
 
-public sealed class ServicoConfiguracaoHandler : AuthorizationHandler<ServicoConfiguracaoRequisito>
+public sealed class ServicoConfiguracaoHandler(IClientesProduto clientes) : AuthorizationHandler<ServicoConfiguracaoRequisito>
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ServicoConfiguracaoRequisito requirement)
     {
         ArgumentNullException.ThrowIfNull(context);
         var usuario = context.User;
         if (usuario.HasClaim(OpenIddictConstants.Claims.Audience, AcessoStaff.AudienciaBackoffice)
-            && ServicoConfiguracao.ProdutoDoCliente(ServicoConfiguracao.ClienteDe(usuario)) is not null
+            && ServicoConfiguracao.ClienteDe(usuario) is { } cliente
+            && clientes.ProdutoDoServico(cliente) is not null
             && TemEscopo(usuario))
         {
             context.Succeed(requirement);

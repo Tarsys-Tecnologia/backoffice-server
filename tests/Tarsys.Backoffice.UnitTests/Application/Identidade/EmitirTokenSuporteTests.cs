@@ -40,7 +40,8 @@ public sealed class EmitirTokenSuporteTests
             .Returns(c => new LicencaConsulta((string)c[1], "Trial", null));
     }
 
-    private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio, _suportes, _origem, _correlacao);
+    private EmitirTokenHandler Handler => new(_sessoes, _acessos, _gestao, _parametros, _relogio, _suportes, _origem, _correlacao,
+        new ClientesDeTeste(), new Gestao.CatalogoDeTeste());
 
     private (SessaoLogin Login, Acesso Acesso) Logado(Cargo cargo = Cargo.StaffTarsys)
     {

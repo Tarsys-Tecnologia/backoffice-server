@@ -81,6 +81,7 @@ $env:Banco__AplicarMigracoesAoIniciar = "false"; dotnet run --project src/Tarsys
 | `Oidc__Clientes__backoffice-web__Escopos__0` | `backoffice` |
 | `Oidc__Clientes__crm-web__...` e `Oidc__Clientes__bot-web__...` | iguais às do painel, com os endereços do front de cada produto e escopo `crm` / `bot`. Só quando esses fronts forem testar |
 | `Oidc__Clientes__crm-api__Tipo` / `__Segredo` / `__Escopos__0` | `confidencial` / um segredo gerado como a chave do staff / `backoffice.configuracao`. Igual para `bot-api`. Só quando o servidor do CRM ou do Bot for buscar token |
+| `Oidc__Clientes__crm-web__Produto`=`CRM`, `Oidc__Clientes__bot-web__Produto`=`TARSYSBOT`, `Oidc__Clientes__crm-api__Produto`=`CRM`, `Oidc__Clientes__bot-api__Produto`=`TARSYSBOT` | **Obrigatórias antes do deploy** (catálogo dinâmico): o código não tem mais `crm-web`/`bot-web`/`crm-api`/`bot-api` fixos; cliente de produto sem `Produto` sobe com um erro no log e o login dele é recusado. `backoffice-web` e `conta-web` não levam `Produto`. O código precisa existir no catálogo (`GET /api/v1/produtos`) |
 | `Email__Smtp__Host` | o servidor SMTP. No Render Free: `smtp-relay.brevo.com` (abaixo) |
 | `Email__Smtp__Porta` | `2525` no Render Free (Brevo). As portas 25, 465 e 587 são bloqueadas para saída no plano Free |
 | `Email__Smtp__Seguranca` | `StartTls` (Brevo na 2525, ou qualquer servidor na 587); `SslNaConexao` só para a 465; `Nenhuma` nunca fora do PC |

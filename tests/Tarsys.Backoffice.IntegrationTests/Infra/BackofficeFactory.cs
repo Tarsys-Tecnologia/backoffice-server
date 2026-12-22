@@ -71,6 +71,8 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <summary>Segredos dos clientes de serviço (US8) só para os testes.</summary>
     public const string SegredoCrmApiTeste = "segredo-crm-api-de-teste-nao-usar";
 
+    public const string SegredoAgroApiTeste = "segredo-agro-api-de-teste-nao-usar";
+
     public const string SegredoBotApiTeste = "segredo-bot-api-de-teste-nao-usar";
 
     public async ValueTask InitializeAsync()
@@ -102,11 +104,13 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Login:UrlAtivar", "https://login.teste/ativar");
         builder.UseSetting("Login:UrlRedefinirSenha", "https://login.teste/redefinir-senha");
         builder.UseSetting("Oidc:Clientes:crm-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:crm-web:Produto", "CRM");
         builder.UseSetting("Oidc:Clientes:crm-web:RedirectUris:0", "https://crm.teste/callback");
         builder.UseSetting("Oidc:Clientes:crm-web:PostLogoutRedirectUris:0", "https://crm.teste/");
         builder.UseSetting("Oidc:Clientes:crm-web:Origens:0", "https://crm.teste");
         builder.UseSetting("Oidc:Clientes:crm-web:Escopos:0", "crm");
         builder.UseSetting("Oidc:Clientes:bot-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:bot-web:Produto", "TARSYSBOT");
         builder.UseSetting("Oidc:Clientes:bot-web:RedirectUris:0", "https://bot.teste/callback");
         builder.UseSetting("Oidc:Clientes:bot-web:PostLogoutRedirectUris:0", "https://bot.teste/");
         builder.UseSetting("Oidc:Clientes:bot-web:Origens:0", "https://bot.teste");
@@ -128,11 +132,24 @@ public sealed class BackofficeFactory : WebApplicationFactory<Program>, IAsyncLi
         // Spec 006 (research R3): rota de entrada de suporte só do Bot; o CRM fica sem, para o caso urlEntrada = null.
         builder.UseSetting("Suporte:UrlEntrada:TARSYSBOT", UrlEntradaSuporteBot);
         builder.UseSetting("Oidc:Clientes:crm-api:Tipo", "confidencial");
+        builder.UseSetting("Oidc:Clientes:crm-api:Produto", "CRM");
         builder.UseSetting("Oidc:Clientes:crm-api:Segredo", SegredoCrmApiTeste);
         builder.UseSetting("Oidc:Clientes:crm-api:Escopos:0", "backoffice.configuracao");
         builder.UseSetting("Oidc:Clientes:bot-api:Tipo", "confidencial");
+        builder.UseSetting("Oidc:Clientes:bot-api:Produto", "TARSYSBOT");
         builder.UseSetting("Oidc:Clientes:bot-api:Segredo", SegredoBotApiTeste);
         builder.UseSetting("Oidc:Clientes:bot-api:Escopos:0", "backoffice.configuracao");
+        // Produto AGRO só existe nos testes que o criam no catálogo (Task 8); aqui só a configuração dos clientes.
+        builder.UseSetting("Oidc:Clientes:agro-web:Tipo", "publico");
+        builder.UseSetting("Oidc:Clientes:agro-web:Produto", "AGRO");
+        builder.UseSetting("Oidc:Clientes:agro-web:RedirectUris:0", "https://agro.teste/callback");
+        builder.UseSetting("Oidc:Clientes:agro-web:PostLogoutRedirectUris:0", "https://agro.teste/");
+        builder.UseSetting("Oidc:Clientes:agro-web:Origens:0", "https://agro.teste");
+        builder.UseSetting("Oidc:Clientes:agro-web:Escopos:0", "agro");
+        builder.UseSetting("Oidc:Clientes:agro-api:Tipo", "confidencial");
+        builder.UseSetting("Oidc:Clientes:agro-api:Produto", "AGRO");
+        builder.UseSetting("Oidc:Clientes:agro-api:Segredo", SegredoAgroApiTeste);
+        builder.UseSetting("Oidc:Clientes:agro-api:Escopos:0", "backoffice.configuracao");
         builder.UseSetting("Email:Smtp:Host", Mailpit.Host);
         builder.UseSetting("Email:Smtp:Porta", Mailpit.PortaSmtp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Email:Smtp:Seguranca", "Nenhuma");
