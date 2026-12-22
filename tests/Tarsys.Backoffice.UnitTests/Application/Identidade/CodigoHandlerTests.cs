@@ -44,7 +44,7 @@ public sealed class CodigoHandlerTests
             pessoa.DefinirSenha("hash");
         }
 
-        var acesso = Acesso.Criar(pessoa, Guid.CreateVersion7(), Usuario.Criar("ana").Value, Cargo.Administrador, [], ["CRM"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, Guid.CreateVersion7(), Usuario.Criar("ana").Value, Cargo.Administrador, [], ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         acesso.Ativar(_agora);
         var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, null, null, _agora);
         var codigo = CodigoVerificacao.Criar(sessao.Id, "048392", _agora, TimeSpan.FromMinutes(10));

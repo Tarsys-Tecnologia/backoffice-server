@@ -42,7 +42,7 @@ public sealed class EmitirTokenHandlerTests
     {
         var pessoa = Pessoa.Criar("Joana", "joana@exemplo.test", false, _agora).Value;
         pessoa.DefinirSenha("hash");
-        var acesso = Acesso.Criar(pessoa, _empresaId, Usuario.Criar("joana").Value, cargo, [_loja], produtos, _agora).Value;
+        var acesso = Acesso.Criar(pessoa, _empresaId, Usuario.Criar("joana").Value, cargo, [_loja], produtos, ["CRM", "TARSYSBOT"], _agora).Value;
         acesso.Ativar(_agora);
         var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, null, null, _agora);
         if (etapa is null && pessoa.ExigeCodigo(cargo))

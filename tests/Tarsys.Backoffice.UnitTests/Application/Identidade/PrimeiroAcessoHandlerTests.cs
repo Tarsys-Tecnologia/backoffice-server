@@ -47,7 +47,7 @@ public sealed class PrimeiroAcessoHandlerTests
     private (Acesso Acesso, Pessoa Pessoa) Pendente(string? email = "carlos@exemplo.test")
     {
         var pessoa = Pessoa.Criar("Carlos", email, false, _agora).Value;
-        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("carlos").Value, Cargo.Colaborador, [Guid.CreateVersion7()], ["CRM"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("carlos").Value, Cargo.Colaborador, [Guid.CreateVersion7()], ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         _acessos.ObterAsync(acesso.Id, Arg.Any<CancellationToken>()).Returns((acesso, pessoa));
         return (acesso, pessoa);
     }

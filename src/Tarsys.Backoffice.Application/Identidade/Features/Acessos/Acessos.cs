@@ -127,8 +127,12 @@ internal static class RegrasAcesso
             : null;
     }
 
+    /// <summary>Códigos dos produtos de cliente (licenciáveis) do catálogo; o domínio confere os produtos do acesso contra eles.</summary>
+    internal static async Task<IReadOnlyCollection<string>> CodigosDeClienteAsync(ICatalogoProdutos catalogo, CancellationToken ct)
+        => (await catalogo.ListarAsync(ct).ConfigureAwait(false)).Where(p => p.Licenciavel).Select(p => p.Codigo).ToList();
+
     internal static async Task<Result<AcessoCriado>> CriarAsync(IAcessoRepositorio acessos, IConvites convites, Guid empresaId, string nome,
-        string usuarioInformado, string? email, Cargo cargo, IReadOnlyList<Guid> unidades, IReadOnlyList<string> produtos, bool doisFatores,
+        string usuarioInformado, string? email, Cargo cargo, IReadOnlyList<Guid> unidades, IReadOnlyList<string> produtos, IReadOnlyCollection<string> produtosDeCliente, bool doisFatores,
         DateTimeOffset agora, CancellationToken ct)
     {
         var usuario = Usuario.Criar(usuarioInformado);
@@ -149,7 +153,7 @@ internal static class RegrasAcesso
             return pessoa.Error!;
         }
 
-        var acesso = Acesso.Criar(pessoa.Value, empresaId, usuario.Value, cargo, unidades, produtos, agora);
+        var acesso = Acesso.Criar(pessoa.Value, empresaId, usuario.Value, cargo, unidades, produtos, produtosDeCliente, agora);
         if (!acesso.IsSuccess)
         {
             return acesso.Error!;
@@ -212,6 +216,7 @@ public sealed class CriarAcessoHandler(
     IConvites convites,
     ResolvedorAtor resolvedor,
     VagasDeUsuario vagas,
+    ICatalogoProdutos catalogo,
     TimeProvider relogio) : ICommandHandler<CriarAcessoCommand, AcessoCriado>
 {
     public async Task<Result<AcessoCriado>> Handle(CriarAcessoCommand command, CancellationToken ct)
@@ -247,7 +252,7 @@ public sealed class CriarAcessoHandler(
 
         return produtos.IsSuccess
             ? await RegrasAcesso.CriarAsync(acessos, convites, command.EmpresaId, command.Nome, command.Usuario, command.Email, cargo,
-                command.Unidades, produtos.Value, command.DoisFatores, relogio.GetUtcNow(), ct).ConfigureAwait(false)
+                command.Unidades, produtos.Value, await RegrasAcesso.CodigosDeClienteAsync(catalogo, ct).ConfigureAwait(false), command.DoisFatores, relogio.GetUtcNow(), ct).ConfigureAwait(false)
             : produtos.Error!;
     }
 }
@@ -258,6 +263,7 @@ public sealed class EditarAcessoHandler(
     IRevogacaoSessoes revogacao,
     ResolvedorAtor resolvedor,
     VagasDeUsuario vagas,
+    ICatalogoProdutos catalogo,
     TimeProvider relogio) : ICommandHandler<EditarAcessoCommand, Unit>
 {
     public async Task<Result<Unit>> Handle(EditarAcessoCommand command, CancellationToken ct)
@@ -310,7 +316,7 @@ public sealed class EditarAcessoHandler(
             return erroPessoa;
         }
 
-        if (acesso.Alterar(pessoa, cargo, unidades.Value, produtos.Value, relogio.GetUtcNow()) is { IsSuccess: false } falha)
+        if (acesso.Alterar(pessoa, cargo, unidades.Value, produtos.Value, await RegrasAcesso.CodigosDeClienteAsync(catalogo, ct).ConfigureAwait(false), relogio.GetUtcNow()) is { IsSuccess: false } falha)
         {
             return falha.Error!;
         }
@@ -447,6 +453,6 @@ public sealed class CriarStaffHandler(IAcessoRepositorio acessos, IGestaoConsult
         }
 
         return await RegrasAcesso.CriarAsync(acessos, convites, IGestaoConsulta.IdEmpresaTarsys, command.Nome, command.Usuario, command.Email,
-            Cargo.StaffTarsys, [], [Acesso.ProdutoBackoffice], doisFatores: false, relogio.GetUtcNow(), ct).ConfigureAwait(false);
+            Cargo.StaffTarsys, [], [Acesso.ProdutoBackoffice], [], doisFatores: false, relogio.GetUtcNow(), ct).ConfigureAwait(false);
     }
 }

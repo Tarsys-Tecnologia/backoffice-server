@@ -10,7 +10,6 @@ namespace Tarsys.Backoffice.Domain.Identidade.Acessos;
 public sealed class Acesso : Entity
 {
     public const string ProdutoBackoffice = "BACKOFFICE";
-    private static readonly string[] _produtosDoCliente = ["CRM", "TARSYSBOT"];
 
     private readonly List<AcessoUnidade> _unidades = [];
     private readonly List<AcessoProduto> _produtos = [];
@@ -41,7 +40,8 @@ public sealed class Acesso : Entity
     public bool RevogacaoPendente { get; private set; }
 
     public static Result<Acesso> Criar(Pessoa pessoa, Guid empresaId, Usuario usuario, Cargo cargo,
-        IEnumerable<Guid> unidades, IEnumerable<string> produtos, DateTimeOffset agora)
+        IEnumerable<Guid> unidades, IEnumerable<string> produtos,
+        IReadOnlyCollection<string> produtosDeCliente, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(pessoa);
         ArgumentNullException.ThrowIfNull(usuario);
@@ -55,14 +55,15 @@ public sealed class Acesso : Entity
             AlteradoEm = agora,
         };
 
-        return acesso.Aplicar(pessoa, cargo, unidades, produtos) is { } erro ? erro : Result<Acesso>.Success(acesso);
+        return acesso.Aplicar(pessoa, cargo, unidades, produtos, produtosDeCliente) is { } erro ? erro : Result<Acesso>.Success(acesso);
     }
 
-    public Result<Unit> Alterar(Pessoa pessoa, Cargo cargo, IEnumerable<Guid> unidades, IEnumerable<string> produtos, DateTimeOffset agora)
+    public Result<Unit> Alterar(Pessoa pessoa, Cargo cargo, IEnumerable<Guid> unidades, IEnumerable<string> produtos,
+        IReadOnlyCollection<string> produtosDeCliente, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(pessoa);
         var antes = (Cargo, Unidades: string.Join(',', Unidades.Order()), Produtos: string.Join(',', Produtos.Order()));
-        if (Aplicar(pessoa, cargo, unidades, produtos) is { } erro)
+        if (Aplicar(pessoa, cargo, unidades, produtos, produtosDeCliente) is { } erro)
         {
             return erro;
         }
@@ -114,7 +115,8 @@ public sealed class Acesso : Entity
     /// <summary>Pede a revogação das sessões sem outra mudança (ex.: troca ou redefinição de senha).</summary>
     public void PedirRevogacao() => RevogacaoPendente = true;
 
-    private Error? Aplicar(Pessoa pessoa, Cargo cargo, IEnumerable<Guid> unidades, IEnumerable<string> produtos)
+    private Error? Aplicar(Pessoa pessoa, Cargo cargo, IEnumerable<Guid> unidades, IEnumerable<string> produtos,
+        IReadOnlyCollection<string> produtosDeCliente)
     {
         ArgumentNullException.ThrowIfNull(unidades);
         ArgumentNullException.ThrowIfNull(produtos);
@@ -137,9 +139,9 @@ public sealed class Acesso : Entity
                 return new Error(Error.Codigos.RegraNegocio, "O staff da Tarsys tem só o produto BACKOFFICE.");
             }
         }
-        else if (listaProdutos.Any(p => !_produtosDoCliente.Contains(p, StringComparer.Ordinal)))
+        else if (listaProdutos.Any(p => !produtosDeCliente.Contains(p, StringComparer.Ordinal)))
         {
-            return new Error(Error.Codigos.RegraNegocio, "Clientes recebem só os produtos CRM e TARSYSBOT.");
+            return new Error(Error.Codigos.RegraNegocio, "Clientes recebem só produtos do catálogo.");
         }
 
         Cargo = cargo;
@@ -164,7 +166,7 @@ public sealed class AcessoUnidade
     public Guid UnidadeId { get; private set; }
 }
 
-/// <summary>Produto liberado para o acesso (<c>CRM</c>, <c>TARSYSBOT</c> ou, só para o staff, <c>BACKOFFICE</c>).</summary>
+/// <summary>Produto liberado para o acesso (do catálogo ou, só para o staff, <c>BACKOFFICE</c>).</summary>
 public sealed class AcessoProduto
 {
     private AcessoProduto()

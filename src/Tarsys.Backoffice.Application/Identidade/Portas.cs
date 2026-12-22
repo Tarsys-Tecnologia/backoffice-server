@@ -132,9 +132,9 @@ public static class RevogacaoProdutos
     public static string RevogadoEm(DateTimeOffset agora) =>
         agora.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>Só os produtos de cliente, sem repetir, na ordem recebida.</summary>
+    /// <summary>Todo produto do acesso, menos o BACKOFFICE (os de cliente já passaram pelo catálogo), sem repetir, na ordem recebida.</summary>
     public static IReadOnlyList<string> Destinos(IEnumerable<string> produtos) =>
-        produtos.Where(p => Contratos.EventosProdutos.ProdutosDeCliente.Contains(p, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+        produtos.Where(p => p != Acesso.ProdutoBackoffice).Distinct(StringComparer.Ordinal).ToList();
 }
 
 /// <summary>

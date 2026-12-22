@@ -27,9 +27,6 @@ public sealed class SessaoSuporte : Entity
     public const int MotivoMaximo = 500;
     public const int NomeMaximo = 200;
 
-    /// <summary>Produtos em que o staff entra em modo suporte (Q1): só os de cliente.</summary>
-    public static readonly IReadOnlyList<string> Produtos = ["CRM", "TARSYSBOT"];
-
     private SessaoSuporte()
     {
     }
@@ -54,11 +51,6 @@ public sealed class SessaoSuporte : Entity
         if (texto.Length is < MotivoMinimo or > MotivoMaximo)
         {
             return Campo("motivo", $"O motivo precisa ter de {MotivoMinimo} a {MotivoMaximo} caracteres.");
-        }
-
-        if (!Produtos.Contains(produto, StringComparer.Ordinal))
-        {
-            return Campo("produto", "Produto: CRM ou TARSYSBOT.");
         }
 
         if (duracao <= TimeSpan.Zero)

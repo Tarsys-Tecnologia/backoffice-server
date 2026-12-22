@@ -30,7 +30,6 @@ public sealed class EnderecosSuporteTests
     [InlineData("TARSYSBOT", "https://bot.tarsys.com.br/suporte", false, "{id}")]
     [InlineData("TARSYSBOT", "/suporte?sessao={id}", false, "absoluta")]
     [InlineData("TARSYSBOT", "http://bot.tarsys.com.br/suporte?sessao={id}", false, "https")]
-    [InlineData("BACKOFFICE", "https://painel.tarsys.com.br/{id}", false, "CRM ou TARSYSBOT")]
     public void Validar_EnderecoErrado_Explica(string produto, string url, bool ambienteLocal, string trecho) =>
         EnderecosSuporte.Validar(new Dictionary<string, string> { [produto] = url }, ambienteLocal)
             .Should().ContainSingle().Which.Should().Contain(trecho);

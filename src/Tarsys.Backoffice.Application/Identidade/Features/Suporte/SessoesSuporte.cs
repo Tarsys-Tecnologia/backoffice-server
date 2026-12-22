@@ -68,12 +68,12 @@ internal static class RegrasSuporte
 
 public sealed class AbrirSessaoSuporteCommandValidator : AbstractValidator<AbrirSessaoSuporteCommand>
 {
-    public AbrirSessaoSuporteCommandValidator()
+    public AbrirSessaoSuporteCommandValidator(ICatalogoProdutos catalogo)
     {
         RuleFor(x => x.EmpresaId).NotEmpty()
             .NotEqual(IGestaoConsulta.IdEmpresaTarsys).WithMessage("A TARSYS não recebe sessão de suporte.");
-        RuleFor(x => x.Produto).Must(p => SessaoSuporte.Produtos.Contains(p, StringComparer.Ordinal))
-            .WithMessage("O produto precisa ser CRM ou TARSYSBOT.");
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct))
+            .WithMessage("Produto desconhecido.");
         RuleFor(x => x.Motivo)
             .Must(m => (m ?? string.Empty).Trim().Length is >= SessaoSuporte.MotivoMinimo and <= SessaoSuporte.MotivoMaximo)
             .WithMessage($"O motivo precisa ter de {SessaoSuporte.MotivoMinimo} a {SessaoSuporte.MotivoMaximo} caracteres.");

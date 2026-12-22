@@ -56,7 +56,7 @@ public sealed class RedefinicaoSenhaHandlerTests
             pessoa.ConfirmarEmail();
         }
 
-        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("joana").Value, Cargo.Colaborador, [Guid.CreateVersion7()], ["CRM"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("joana").Value, Cargo.Colaborador, [Guid.CreateVersion7()], ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         if (ativo)
         {
             acesso.Ativar(_agora);

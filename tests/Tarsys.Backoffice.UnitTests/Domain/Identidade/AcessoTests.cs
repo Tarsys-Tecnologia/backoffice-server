@@ -8,6 +8,7 @@ namespace Tarsys.Backoffice.UnitTests.Domain.Identidade;
 /// <summary>T008: Acesso (data-model.md <c>Acesso.*</c>, <c>AcessoUnidade</c>, <c>AcessoProduto</c>).</summary>
 public sealed class AcessoTests
 {
+    private static readonly string[] ProdutosDeCliente = ["CRM", "TARSYSBOT"];
     private static readonly DateTimeOffset _agora = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
     private static readonly Guid _empresa = Guid.CreateVersion7();
     private static readonly Guid _loja1 = Guid.CreateVersion7();
@@ -18,7 +19,7 @@ public sealed class AcessoTests
     private static Pessoa SemEmail() => Pessoa.Criar("Beto", null, false, _agora).Value;
 
     private static Result<Acesso> Criar(Cargo cargo, Pessoa? pessoa = null, Guid[]? unidades = null, string[]? produtos = null) =>
-        Acesso.Criar(pessoa ?? ComEmail(), _empresa, Usuario.Criar("ana").Value, cargo, unidades ?? [_loja1], produtos ?? ["CRM"], _agora);
+        Acesso.Criar(pessoa ?? ComEmail(), _empresa, Usuario.Criar("ana").Value, cargo, unidades ?? [_loja1], produtos ?? ["CRM"], ProdutosDeCliente, _agora);
 
     [Fact]
     public void Criar_Colaborador_NascePendenteComUnidadesEProdutos()
@@ -67,7 +68,7 @@ public sealed class AcessoTests
     [Theory]
     [InlineData("BACKOFFICE")]
     [InlineData("XYZ")]
-    public void Criar_ClienteComProdutoQueNaoECrmNemBot_RegraNegocio(string produto) =>
+    public void Criar_ClienteComProdutoForaDaListaPassada_RegraNegocio(string produto) =>
         Criar(Cargo.Colaborador, SemEmail(), produtos: [produto]).Error!.Code.Should().Be(Error.Codigos.RegraNegocio);
 
     [Fact]
@@ -110,7 +111,7 @@ public sealed class AcessoTests
         var acesso = Criar(Cargo.Colaborador, SemEmail()).Value;
         acesso.RevogacaoPendente.Should().BeFalse();
 
-        var resultado = acesso.Alterar(ComEmail(), Cargo.Gerente, [_loja2], ["CRM"], _agora.AddHours(1));
+        var resultado = acesso.Alterar(ComEmail(), Cargo.Gerente, [_loja2], ["CRM"], ProdutosDeCliente, _agora.AddHours(1));
 
         resultado.IsSuccess.Should().BeTrue();
         acesso.Cargo.Should().Be(Cargo.Gerente);
@@ -124,14 +125,14 @@ public sealed class AcessoTests
     {
         var acesso = Criar(Cargo.Colaborador, SemEmail(), [_loja1], ["CRM"]).Value;
 
-        acesso.Alterar(SemEmail(), Cargo.Colaborador, [_loja1], ["CRM"], _agora).IsSuccess.Should().BeTrue();
+        acesso.Alterar(SemEmail(), Cargo.Colaborador, [_loja1], ["CRM"], ProdutosDeCliente, _agora).IsSuccess.Should().BeTrue();
 
         acesso.RevogacaoPendente.Should().BeFalse();
     }
 
     [Fact]
     public void Alterar_ParaGerenteSemEmail_Validacao() =>
-        Criar(Cargo.Colaborador, SemEmail()).Value.Alterar(SemEmail(), Cargo.Gerente, [_loja1], ["CRM"], _agora)
+        Criar(Cargo.Colaborador, SemEmail()).Value.Alterar(SemEmail(), Cargo.Gerente, [_loja1], ["CRM"], ProdutosDeCliente, _agora)
             .Error!.Campos.Should().ContainKey("email");
 
     [Theory]

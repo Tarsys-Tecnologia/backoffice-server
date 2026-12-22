@@ -62,7 +62,7 @@ public sealed class EntrarHandlerTests
         }
 
         var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("joana").Value, cargo, [Guid.CreateVersion7()],
-            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"], _agora).Value;
+            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         if (ativo)
         {
             acesso.Ativar(_agora);

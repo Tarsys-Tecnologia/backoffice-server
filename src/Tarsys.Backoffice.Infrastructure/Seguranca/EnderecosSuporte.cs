@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Configuration;
 using Tarsys.Backoffice.Application.Identidade;
-using Tarsys.Backoffice.Domain.Identidade.Suporte;
 
 namespace Tarsys.Backoffice.Infrastructure.Seguranca;
 
@@ -27,7 +26,7 @@ public sealed class EnderecosSuporte(IReadOnlyDictionary<string, string> rotas) 
     }
 
     /// <summary>
-    /// Problemas da configuração, para a aplicação não subir com rota errada: produto fora de CRM/TARSYSBOT, URL não
+    /// Problemas da configuração, para a aplicação não subir com rota errada: URL não
     /// absoluta, sem <c>{id}</c>, ou <c>http</c> fora de Development e Testes.
     /// </summary>
     public static IReadOnlyList<string> Validar(IReadOnlyDictionary<string, string> rotas, bool ambienteLocal)
@@ -37,11 +36,7 @@ public sealed class EnderecosSuporte(IReadOnlyDictionary<string, string> rotas) 
         foreach (var (produto, rota) in rotas)
         {
             var chave = $"{Secao}:{produto}";
-            if (!SessaoSuporte.Produtos.Contains(produto, StringComparer.Ordinal))
-            {
-                problemas.Add($"{chave}: o produto precisa ser CRM ou TARSYSBOT.");
-            }
-            else if (!rota.Contains(Marcador, StringComparison.Ordinal))
+            if (!rota.Contains(Marcador, StringComparison.Ordinal))
             {
                 problemas.Add($"{chave}: a rota precisa ter o marcador {Marcador}.");
             }

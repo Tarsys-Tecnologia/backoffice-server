@@ -29,10 +29,10 @@ public sealed record ObterSessaoSuporteQuery(Guid Id) : IQuery<SessaoSuporteDto>
 
 public sealed class ListarSessoesSuporteQueryValidator : AbstractValidator<ListarSessoesSuporteQuery>
 {
-    public ListarSessoesSuporteQueryValidator()
+    public ListarSessoesSuporteQueryValidator(ICatalogoProdutos catalogo)
     {
-        RuleFor(x => x.Produto).Must(p => SessaoSuporte.Produtos.Contains(p, StringComparer.Ordinal))
-            .When(x => x.Produto is not null).WithMessage("Produto: CRM ou TARSYSBOT.");
+        RuleFor(x => x.Produto).MustAsync((p, ct) => catalogo.DeClienteAsync(p, ct))
+            .When(x => x.Produto is not null).WithMessage("Produto desconhecido.");
         RuleFor(x => x.Situacao).Must(s => Enum.TryParse<SituacaoSessaoSuporte>(s, ignoreCase: false, out _))
             .When(x => x.Situacao is not null).WithMessage("Situação: Ativa, Encerrada ou Expirada.");
         RuleFor(x => x.Pagina).GreaterThanOrEqualTo(1);

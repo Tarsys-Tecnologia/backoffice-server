@@ -27,7 +27,7 @@ public sealed class ResolvedorAtorTests
     private Acesso Guardar(Cargo cargo, Guid? empresa = null, bool ativo = true, Guid[]? unidades = null)
     {
         var pessoa = Pessoa.Criar("Ana", "ana@exemplo.test", false, _agora).Value;
-        var acesso = Acesso.Criar(pessoa, empresa ?? _empresa, Usuario.Criar("ana").Value, cargo, unidades ?? [_a1, _a2], ["CRM"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, empresa ?? _empresa, Usuario.Criar("ana").Value, cargo, unidades ?? [_a1, _a2], ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         if (ativo)
         {
             acesso.Ativar(_agora);

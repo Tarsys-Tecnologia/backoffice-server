@@ -22,6 +22,7 @@ public sealed class AcessosHandlerTests
     private readonly IAcessoRepositorio _acessos = Substitute.For<IAcessoRepositorio>();
     private readonly IGestaoConsulta _gestao = Substitute.For<IGestaoConsulta>();
     private readonly IConvites _convites = Substitute.For<IConvites>();
+    private readonly ICatalogoProdutos _catalogo = Substitute.For<ICatalogoProdutos>();
     private static readonly string[] _soCrm = ["CRM"];
     private readonly IRevogacaoSessoes _revogacao = Substitute.For<IRevogacaoSessoes>();
     private readonly IGeradorSegredo _gerador = Substitute.For<IGeradorSegredo>();
@@ -36,6 +37,7 @@ public sealed class AcessosHandlerTests
         _gestao.ObterEmpresaAsync(_tarsys.Id, Arg.Any<CancellationToken>()).Returns(_tarsys);
         _gestao.UnidadesAtivasAsync(_empresa.Id, Arg.Any<CancellationToken>()).Returns([_loja]);
         _gestao.LicencasNaoCanceladasAsync(_empresa.Id, Arg.Any<CancellationToken>()).Returns([new LicencaConsulta("CRM", "Trial", null)]);
+        _catalogo.ListarAsync(Arg.Any<CancellationToken>()).Returns([new ProdutoCatalogo("CRM", "Tarsys CRM", true, "CRM."), new ProdutoCatalogo("TARSYSBOT", "TarsysBot", true, "BOT.")]);
         _convites.EnviarAsync(Arg.Any<Acesso>(), Arg.Any<Pessoa>(), Arg.Any<CancellationToken>()).Returns(Result<Unit>.Success(Unit.Value));
         _gerador.SenhaProvisoria().Returns("k7mq3vxa9ret");
         _hash.Gerar(Arg.Any<string>()).Returns(c => $"hash:{c.Arg<string>()}");
@@ -49,7 +51,7 @@ public sealed class AcessosHandlerTests
 
     private VagasDeUsuario Vagas => new(Substitute.For<ITravaLimites>(), _gestao, _consultas, Substitute.For<IRegistroCasoDeUso>());
 
-    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, Resolvedor, Vagas, _relogio);
+    private CriarAcessoHandler Criar => new(_acessos, _gestao, _convites, Resolvedor, Vagas, _catalogo, _relogio);
 
     private static CriarAcessoCommand Comando(string cargo = "Colaborador", string? email = null, Guid[]? unidades = null,
         string[]? produtos = null, Guid? empresa = null) =>
@@ -134,7 +136,7 @@ public sealed class AcessosHandlerTests
     {
         var pessoa = Pessoa.Criar("Ana", "ana@exemplo.test", false, _agora).Value;
         pessoa.DefinirSenha("hash");
-        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("ana").Value, cargo, [_loja], ["CRM"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, _empresa.Id, Usuario.Criar("ana").Value, cargo, [_loja], ["CRM"], ["CRM", "TARSYSBOT"], _agora).Value;
         if (ativo)
         {
             acesso.Ativar(_agora);
@@ -144,7 +146,7 @@ public sealed class AcessosHandlerTests
         return (acesso, pessoa);
     }
 
-    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, Resolvedor, Vagas, _relogio);
+    private EditarAcessoHandler Editar => new(_acessos, _gestao, _revogacao, Resolvedor, Vagas, _catalogo, _relogio);
 
     private MudarSituacaoAcessoHandler Mudar => new(_acessos, _revogacao, Resolvedor, Vagas, _relogio);
 

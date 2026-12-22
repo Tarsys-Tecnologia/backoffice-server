@@ -47,7 +47,7 @@ public sealed class EmitirTokenSuporteTests
         var empresa = cargo == Cargo.StaffTarsys ? IGestaoConsulta.IdEmpresaTarsys : _cliente;
         var pessoa = Pessoa.Criar("Ana Staff", "ana@tarsys.test", false, _agora).Value;
         var acesso = Acesso.Criar(pessoa, empresa, Usuario.Criar("ana").Value, cargo, cargo == Cargo.StaffTarsys ? [] : [Guid.CreateVersion7()],
-            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["TARSYSBOT"], _agora).Value;
+            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["TARSYSBOT"], ["CRM", "TARSYSBOT"], _agora).Value;
         acesso.Ativar(_agora);
         var login = SessaoLogin.Iniciar(acesso.Id, null, null, null, _agora);
         login.ConcluirCodigo(null);

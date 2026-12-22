@@ -46,13 +46,6 @@ public sealed class SessaoSuporteTests
         SessaoSuporte.Abrir(_staff, "Ana", _empresa, "CRM", new string('a', 501), _hora, _agora).Error!.Code.Should().Be(Error.Codigos.Validacao);
     }
 
-    [Theory]
-    [InlineData("BACKOFFICE")]
-    [InlineData("crm")]
-    [InlineData("")]
-    public void Abrir_ProdutoForaDeCrmEBot_Validacao(string produto) =>
-        SessaoSuporte.Abrir(_staff, "Ana", _empresa, produto, "chamado 123: teste", _hora, _agora).Error!.Campos.Should().ContainKey("produto");
-
     [Fact]
     public void Abrir_DuracaoNaoPositiva_Recusa() =>
         SessaoSuporte.Abrir(_staff, "Ana", _empresa, "CRM", "chamado 123: teste", TimeSpan.Zero, _agora).IsSuccess.Should().BeFalse();
