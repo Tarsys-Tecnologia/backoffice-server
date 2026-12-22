@@ -54,6 +54,7 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Reaplicar o Up com 2+ produtos novos colide no índice único do prefixo do módulo.
             migrationBuilder.DropIndex(
                 name: "IX_ProdutoTarsys_PrefixoModulo",
                 schema: "gestao",

@@ -223,7 +223,7 @@ public sealed partial class ParametroDefinicao : Entity
         return JsonElement.DeepEquals(x.RootElement, y.RootElement);
     }
 
-    [GeneratedRegex(@"^[a-z][a-z0-9_]*(\.[A-Za-z0-9]+)+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z][a-z0-9_]*(\.[A-Za-z0-9]+)+\z", RegexOptions.CultureInvariant)]
     private static partial Regex PadraoChave();
 
     public bool PermiteEscopo(EscopoParametro escopo) => _escoposPermitidos.Contains(escopo);

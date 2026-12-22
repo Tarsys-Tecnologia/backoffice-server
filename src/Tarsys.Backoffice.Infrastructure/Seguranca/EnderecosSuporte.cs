@@ -5,7 +5,7 @@ namespace Tarsys.Backoffice.Infrastructure.Seguranca;
 
 /// <summary>
 /// Rota de entrada de suporte do front de cada produto (spec 006, Q5, research R3): seção <c>Suporte:UrlEntrada</c>, uma
-/// chave por produto (<c>CRM</c>, <c>TARSYSBOT</c>), com o marcador <c>{id}</c> no lugar do id da sessão. O painel do staff
+/// chave por produto do catálogo (o código do produto), com o marcador <c>{id}</c> no lugar do id da sessão. O painel do staff
 /// só abre esse link; quem chama o authorize é o front do produto (PKCE e <c>redirect_uri</c> são dele).
 /// </summary>
 public sealed class EnderecosSuporte(IReadOnlyDictionary<string, string> rotas) : IEnderecosSuporte

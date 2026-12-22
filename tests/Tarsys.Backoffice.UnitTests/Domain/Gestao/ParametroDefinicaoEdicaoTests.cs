@@ -15,7 +15,7 @@ public sealed class ParametroDefinicaoEdicaoTests
         ParametroDefinicao.CriarDeProduto(chave, TipoParametro.Int, padrao, modulo, PrefixoDoProduto(modulo), escopos ?? _todos,
             "Bloqueio de envios", minimo, maximo, null);
 
-    /// <summary>O que o catÃ¡logo devolve para o mÃ³dulo: o prefixo do produto, ou nulo para o Backoffice.</summary>
+    /// <summary>O que o catálogo devolve para o módulo: o prefixo do produto, ou nulo para o Backoffice.</summary>
     private static string? PrefixoDoProduto(string modulo) =>
         modulo.StartsWith("BACKOFFICE.", StringComparison.Ordinal) ? null : modulo[..(modulo.IndexOf('.', StringComparison.Ordinal) + 1)];
 
@@ -36,6 +36,7 @@ public sealed class ParametroDefinicaoEdicaoTests
     [InlineData("bot", "BOT.CAMPANHAS")]
     [InlineData("bot.envios-x", "BOT.CAMPANHAS")]
     [InlineData("auth.envios.x", "BOT.CAMPANHAS")]
+    [InlineData("bot.envios.x\n", "BOT.CAMPANHAS")]
     public void CriarDeProduto_ChaveForaDoPadraoOuDoPrefixo_ValidacaoNaChave(string chave, string modulo) =>
         Criar(chave, modulo).Error!.Campos.Should().ContainKey("chave");
 

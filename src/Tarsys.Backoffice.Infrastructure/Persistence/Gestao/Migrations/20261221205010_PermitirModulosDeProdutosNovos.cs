@@ -52,6 +52,7 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Irreversível depois de cadastrar produto/módulo novo (falha no CHECK/colunas); para voltar o código, não rode o Down.
             migrationBuilder.AlterColumn<string>(
                 name: "Modulo",
                 schema: "gestao",

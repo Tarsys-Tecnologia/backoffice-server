@@ -1,4 +1,5 @@
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Domain.Abstractions;
 
 namespace Tarsys.Backoffice.Application.Identidade.Features.Oidc;
@@ -20,12 +21,12 @@ public static class ClientesServico
     public const string EscopoConfiguracao = "backoffice.configuracao";
 }
 
-public sealed class EmitirTokenServicoHandler(IParametros parametros, IClientesProduto clientes) : IQueryHandler<EmitirTokenServicoQuery, DadosTokenServico>
+public sealed class EmitirTokenServicoHandler(IParametros parametros, IClientesProduto clientes, ICatalogoProdutos catalogo) : IQueryHandler<EmitirTokenServicoQuery, DadosTokenServico>
 {
     public async Task<Result<DadosTokenServico>> Handle(EmitirTokenServicoQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (clientes.ProdutoDoServico(query.ClienteId) is null)
+        if (!await catalogo.DeClienteAsync(clientes.ProdutoDoServico(query.ClienteId), ct).ConfigureAwait(false))
         {
             return new Error(Error.Codigos.Proibido, "Este cliente não emite token de serviço.");
         }

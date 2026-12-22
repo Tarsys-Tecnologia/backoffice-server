@@ -114,7 +114,7 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
         {
             if (!string.IsNullOrWhiteSpace(opcoes.Produto))
             {
-                if (!await catalogo.ExisteAsync(opcoes.Produto, ct).ConfigureAwait(false))
+                if (!await catalogo.DeClienteAsync(opcoes.Produto, ct).ConfigureAwait(false))
                 {
                     LogProdutoInexistente(logger, id, opcoes.Produto);
                 }
@@ -126,7 +126,7 @@ public sealed partial class CadastroClientesOidc(IServiceProvider services, ICon
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Cliente OIDC {Cliente} declara o produto {Produto}, que não existe no catálogo: o login dele será recusado.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cliente OIDC {Cliente} declara o produto {Produto}, que não existe ou não é licenciável: o login dele será recusado.")]
     private static partial void LogProdutoInexistente(ILogger logger, string cliente, string produto);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Cliente OIDC {Cliente} sem Produto: o login dele será recusado.")]

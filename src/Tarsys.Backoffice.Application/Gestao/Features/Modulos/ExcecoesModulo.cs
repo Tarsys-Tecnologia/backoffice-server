@@ -63,14 +63,14 @@ public sealed class DefinirExcecaoModuloValidator : AbstractValidator<DefinirExc
 {
     public DefinirExcecaoModuloValidator()
     {
-        RuleFor(x => x.Modulo).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.Modulo).NotEmpty().MaximumLength(50);
         RuleFor(x => x.Ligado).NotNull();
     }
 }
 
 public sealed class RemoverExcecaoModuloValidator : AbstractValidator<RemoverExcecaoModuloCommand>
 {
-    public RemoverExcecaoModuloValidator() => RuleFor(x => x.Modulo).NotEmpty().MaximumLength(40);
+    public RemoverExcecaoModuloValidator() => RuleFor(x => x.Modulo).NotEmpty().MaximumLength(50);
 }
 
 public sealed class ListarModulosEmpresaValidator : AbstractValidator<ListarModulosEmpresaQuery>

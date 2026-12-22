@@ -50,7 +50,7 @@ public sealed class ModulosApiTests(BackofficeFactory factory)
     public async Task Criar_NoProdutoNovo_AparecenoGetModulos()
     {
         var produto = await CriarProdutoAsync();
-        (await PostarAsync(produto, $"{produto}.CORE", "NÃºcleo", 1)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await PostarAsync(produto, $"{produto}.CORE", "Núcleo", 1)).StatusCode.Should().Be(HttpStatusCode.Created);
 
         var resposta = await _staff.GetAsync($"/api/v1/produtos/{produto}/modulos", Ct);
 
