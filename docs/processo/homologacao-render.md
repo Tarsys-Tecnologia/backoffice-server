@@ -2,6 +2,8 @@
 
 Decisão: [ADR-0013](../adr/0013-homologacao-no-render.md). Detalhes técnicos: [research R9 e R10 da spec 002](../../specs/002-cadastro-minimo-staff/research.md). Verificação depois do deploy: [quickstart da 002, seção Homologação](../../specs/002-cadastro-minimo-staff/quickstart.md#homologação-us6), para o login (003), o [quickstart da 003](../../specs/003-login-unico/quickstart.md), e para o contrato com os produtos (004), o [quickstart da 004](../../specs/004-contrato-com-produtos/quickstart.md).
 
+> **Situação (22/12/2026):** o serviço `backoffice-homologacao` foi removido. Só existe o `backoffice-server`, no workspace "Backoffice Tarsys" do Render, e este passo a passo vale para ele. Onde o texto diz "homologação" e `backoffice-homologacao.onrender.com`, leia esse serviço e o endereço dele. Ele só declara o cliente `backoffice-web`, que não usa `Produto`; as variáveis `Oidc__Clientes__<id>__Produto` passam a valer quando os clientes `crm-*`/`bot-*` (ou de um produto novo) forem configurados.
+
 A API de homologação roda a imagem do `Dockerfile` da raiz com `ASPNETCORE_ENVIRONMENT=Staging`. Nada de segredo vai para o repositório: tudo o que é sensível fica nas variáveis de ambiente do Render.
 
 ## O que já está pronto no repositório
