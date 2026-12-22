@@ -615,6 +615,12 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("ColaboradorMaximoHoras")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ColaboradorOciosoMinutos")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("Licenciavel")
                         .HasColumnType("boolean");
 
@@ -627,6 +633,15 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("PrivilegiadaMaximoHoras")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PrivilegiadaOciosoMinutos")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TokenAcessoMinutos")
+                        .HasColumnType("integer");
 
                     b.HasKey("Codigo");
 
