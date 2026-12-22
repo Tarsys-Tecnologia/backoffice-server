@@ -117,6 +117,99 @@ public sealed class ProdutosApiTests(BackofficeFactory factory)
         (await CenarioPlanos.CodigoErroAsync(resposta)).Should().Be("NAO_ENCONTRADO");
     }
 
+    private async Task<string> CriarProdutoAsync()
+    {
+        var codigo = $"P{Sufixo()}";
+        (await PostarAsync(codigo, $"{codigo}.")).StatusCode.Should().Be(HttpStatusCode.Created);
+        return codigo;
+    }
+
+    private async Task<JsonElement> SessaoAsync(string codigo) =>
+        (await ListarAsync()).Single(p => p.GetProperty("codigo").GetString() == codigo).GetProperty("sessao");
+
+    [Fact]
+    public async Task DefinirSessao_Valida_204EGetDevolveOPerfil()
+    {
+        var codigo = await CriarProdutoAsync();
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { colaboradorOciosoMinutos = 10080, colaboradorMaximoHoras = 720 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var sessao = await SessaoAsync(codigo);
+        sessao.GetProperty("colaboradorOciosoMinutos").GetInt32().Should().Be(10080);
+        sessao.GetProperty("colaboradorMaximoHoras").GetInt32().Should().Be(720);
+        sessao.GetProperty("tokenAcessoMinutos").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_TudoNulo_VoltaAHerdar()
+    {
+        var codigo = await CriarProdutoAsync();
+        (await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { tokenAcessoMinutos = 10, privilegiadaMaximoHoras = 8 }, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao", new { }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var sessao = await SessaoAsync(codigo);
+        sessao.EnumerateObject().Should().HaveCount(5).And.OnlyContain(c => c.Value.ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_OciosoAcimaDoMaximoHerdado_400EPerfilAnteriorIntacto()
+    {
+        var codigo = await CriarProdutoAsync();
+        (await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { tokenAcessoMinutos = 10 }, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao", new { colaboradorOciosoMinutos = 10080 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = await CenarioPlanos.JsonAsync(resposta);
+        json.RootElement.GetProperty("errors").TryGetProperty("colaboradorOciosoMinutos", out _).Should().BeTrue();
+        var sessao = await SessaoAsync(codigo);
+        sessao.GetProperty("tokenAcessoMinutos").GetInt32().Should().Be(10);
+        sessao.GetProperty("colaboradorOciosoMinutos").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_ForaDoTeto_400()
+    {
+        var codigo = await CriarProdutoAsync();
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao", new { colaboradorMaximoHoras = 721 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = await CenarioPlanos.JsonAsync(resposta);
+        json.RootElement.GetProperty("errors").TryGetProperty("colaboradorMaximoHoras", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DefinirSessao_Backoffice_422()
+    {
+        var resposta = await _staff.PutAsJsonAsync("/api/v1/produtos/BACKOFFICE/sessao", new { tokenAcessoMinutos = 10 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_ProdutoInexistente_404()
+    {
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/N{Sufixo()}/sessao", new { tokenAcessoMinutos = 10 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_SemChaveStaff_401()
+    {
+        using var anonimo = factory.CreateClient();
+
+        (await anonimo.PutAsJsonAsync("/api/v1/produtos/ABC/sessao", new { tokenAcessoMinutos = 10 }, Ct))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task SemStaff_401()
     {
