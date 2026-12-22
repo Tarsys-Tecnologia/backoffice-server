@@ -85,7 +85,13 @@ public sealed class RenomearProdutoHandler(IProdutoRepositorio repositorio) : IC
 }
 
 /// <summary>Define o perfil de sessão do produto; campo nulo herda o padrão do Sistema.</summary>
-public sealed record DefinirSessaoProdutoCommand(string Codigo, PerfilSessao Perfil) : ICommand<Unit>;
+public sealed record DefinirSessaoProdutoCommand(
+    string Codigo,
+    int? TokenAcessoMinutos,
+    int? ColaboradorOciosoMinutos,
+    int? ColaboradorMaximoHoras,
+    int? PrivilegiadaOciosoMinutos,
+    int? PrivilegiadaMaximoHoras) : ICommand<Unit>;
 
 public sealed class DefinirSessaoProdutoHandler(IProdutoRepositorio repositorio, IParametros parametros)
     : ICommandHandler<DefinirSessaoProdutoCommand, Unit>
@@ -100,35 +106,27 @@ public sealed class DefinirSessaoProdutoHandler(IProdutoRepositorio repositorio,
             return new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Codigo} não encontrado.");
         }
 
-        var anterior = produto.Sessao;
-        var definido = produto.DefinirSessao(command.Perfil);
-        if (!definido.IsSuccess)
-        {
-            return definido;
-        }
-
-        var perfil = command.Perfil;
+        // Confere ocioso × máximo efetivos antes de mutar a entidade rastreada: uma recusa nunca a altera.
         var erros = new Dictionary<string, string[]>();
-        if (await OciosoPassaDoMaximoAsync(perfil.ColaboradorOciosoMinutos, perfil.ColaboradorMaximoHoras,
+        if (await OciosoPassaDoMaximoAsync(command.ColaboradorOciosoMinutos, command.ColaboradorMaximoHoras,
                 ParametrosAuth.ColaboradorOciosoMinutos, ParametrosAuth.ColaboradorMaximoHoras, ct).ConfigureAwait(false))
         {
             erros["colaboradorOciosoMinutos"] = [OciosoAcimaDoMaximo];
         }
 
-        if (await OciosoPassaDoMaximoAsync(perfil.PrivilegiadaOciosoMinutos, perfil.PrivilegiadaMaximoHoras,
+        if (await OciosoPassaDoMaximoAsync(command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras,
                 ParametrosAuth.PrivilegiadaOciosoMinutos, ParametrosAuth.PrivilegiadaMaximoHoras, ct).ConfigureAwait(false))
         {
             erros["privilegiadaOciosoMinutos"] = [OciosoAcimaDoMaximo];
         }
 
-        if (erros.Count == 0)
+        if (erros.Count > 0)
         {
-            return definido;
+            return Error.Validacao(erros);
         }
 
-        // A entidade é rastreada: devolve o perfil anterior (válido) para a recusa não deixar nada a gravar.
-        produto.DefinirSessao(anterior);
-        return Error.Validacao(erros);
+        return produto.DefinirSessao(new PerfilSessao(command.TokenAcessoMinutos, command.ColaboradorOciosoMinutos,
+            command.ColaboradorMaximoHoras, command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras));
     }
 
     private async Task<bool> OciosoPassaDoMaximoAsync(int? ociosoMinutos, int? maximoHoras, string chaveOcioso, string chaveMaximo, CancellationToken ct)

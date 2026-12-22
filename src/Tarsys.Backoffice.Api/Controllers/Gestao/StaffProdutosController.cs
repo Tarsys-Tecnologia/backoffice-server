@@ -3,7 +3,6 @@ using Tarsys.Backoffice.Api.Http;
 using Tarsys.Backoffice.Api.Seguranca;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Gestao.Features.Produtos;
-using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.Api.Controllers.Gestao;
 
@@ -38,9 +37,8 @@ public sealed class StaffProdutosController(IDispatcher dispatcher) : Controller
     public async Task<IActionResult> DefinirSessao(string codigo, DefinirSessaoProdutoRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var perfil = new PerfilSessao(request.TokenAcessoMinutos, request.ColaboradorOciosoMinutos, request.ColaboradorMaximoHoras,
-            request.PrivilegiadaOciosoMinutos, request.PrivilegiadaMaximoHoras);
-        return this.ToNoContent(await dispatcher.Send(new DefinirSessaoProdutoCommand(codigo, perfil), ct));
+        return this.ToNoContent(await dispatcher.Send(new DefinirSessaoProdutoCommand(codigo, request.TokenAcessoMinutos,
+            request.ColaboradorOciosoMinutos, request.ColaboradorMaximoHoras, request.PrivilegiadaOciosoMinutos, request.PrivilegiadaMaximoHoras), ct));
     }
 
     [HttpPost("{produto}/modulos")]

@@ -18,7 +18,7 @@ public sealed class ContratoCatalogoProdutosTests(BackofficeFactory factory)
         geradas.RemoveWhere(o => o is "GET /api/v1/produtos/{produto}/modulos" or "GET /api/v1/produtos/{produto}/precos-extras"
             or "PUT /api/v1/produtos/{produto}/precos-extras"); // 007 e 008
 
-        contrato.Should().HaveCount(5);
+        contrato.Should().HaveCount(6);
         geradas.Should().BeEquivalentTo(contrato);
     }
 }
