@@ -1,7 +1,6 @@
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Domain.Abstractions;
-using Tarsys.Backoffice.Domain.Gestao.Licencas;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
@@ -66,7 +65,7 @@ public static class ParametrosAuth
     public const string PrivilegiadaMaximoHoras = "auth.sessao.privilegiada.maximoHoras";
 
     /// <summary>Ocioso e máximo da sessão pelo cargo (visão §7.5): Administrador, Gerente e Staff usam a privilegiada. O campo do perfil do produto vence o parâmetro.</summary>
-    public static async Task<(TimeSpan Ocioso, TimeSpan Maximo)> TemposAsync(IParametros parametros, Cargo cargo, Guid empresaId, PerfilSessao? perfil, CancellationToken ct)
+    public static async Task<(TimeSpan Ocioso, TimeSpan Maximo)> TemposAsync(IParametros parametros, Cargo cargo, Guid empresaId, SessaoProduto? perfil, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(parametros);
         var (ocioso, maximo, minutosDoPerfil, horasDoPerfil) = cargo.Privilegiado()
@@ -77,7 +76,7 @@ public static class ParametrosAuth
     }
 
     /// <summary>Validade do access token: o campo do perfil do produto, senão o parâmetro.</summary>
-    public static async Task<TimeSpan> TokenAcessoAsync(IParametros parametros, Guid empresaId, PerfilSessao? perfil, CancellationToken ct)
+    public static async Task<TimeSpan> TokenAcessoAsync(IParametros parametros, Guid empresaId, SessaoProduto? perfil, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(parametros);
         return TimeSpan.FromMinutes(perfil?.TokenAcessoMinutos ?? await parametros.ObterAsync<int>(TokenAcessoMinutos, empresaId, ct).ConfigureAwait(false));
@@ -193,7 +192,7 @@ public sealed class EmitirTokenHandler(
     /// conferem os produtos do acesso do staff nem o <c>MaxUsuarios</c> do cliente (FR-013).
     /// </summary>
     private async Task<Result<DadosToken>> SuporteAsync(EmitirTokenCommand query, Guid suporteId, SessaoLogin sessao,
-        Acesso acesso, Pessoa pessoa, (TimeSpan Ocioso, TimeSpan Maximo, PerfilSessao? Perfil) tempos, DateTimeOffset agora, CancellationToken ct)
+        Acesso acesso, Pessoa pessoa, (TimeSpan Ocioso, TimeSpan Maximo, SessaoProduto? Perfil) tempos, DateTimeOffset agora, CancellationToken ct)
     {
         // Suporte só nos fronts de produto: backoffice-web e conta-web não têm produto.
         if (query.ClienteId is ClientesOidc.Backoffice or ClientesOidc.Conta || clientes.ProdutoDoFront(query.ClienteId) is not { } produto)

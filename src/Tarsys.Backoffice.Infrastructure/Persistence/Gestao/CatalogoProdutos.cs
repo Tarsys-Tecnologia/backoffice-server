@@ -30,7 +30,7 @@ public sealed class CatalogoProdutos(GestaoDbContext contexto) : ICatalogoProdut
 
     private static IQueryable<ProdutoCatalogo> Projetar(IQueryable<ProdutoTarsys> consulta) =>
         consulta.Select(p => new ProdutoCatalogo(p.Codigo, p.Nome, p.Licenciavel, p.PrefixoModulo,
-            new PerfilSessao(
+            new SessaoProduto(
                 EF.Property<int?>(p, "TokenAcessoMinutos"), EF.Property<int?>(p, "ColaboradorOciosoMinutos"), EF.Property<int?>(p, "ColaboradorMaximoHoras"),
                 EF.Property<int?>(p, "PrivilegiadaOciosoMinutos"), EF.Property<int?>(p, "PrivilegiadaMaximoHoras"))));
 }

@@ -1,9 +1,18 @@
-using Tarsys.Backoffice.Domain.Gestao.Licencas;
-
 namespace Tarsys.Backoffice.Application.Contratos;
 
-/// <summary>'Sessao' é o perfil de sessão do produto (campos nulos herdam o padrão do Sistema).</summary>
-public sealed record ProdutoCatalogo(string Codigo, string Nome, bool Licenciavel, string PrefixoModulo, PerfilSessao? Sessao = null);
+/// <summary>Perfil de sessão do produto no catálogo; campo nulo herda o padrão do Sistema (contrato do módulo Identidade, sem o tipo do domínio de Gestão).</summary>
+public sealed record SessaoProduto(
+    int? TokenAcessoMinutos,
+    int? ColaboradorOciosoMinutos,
+    int? ColaboradorMaximoHoras,
+    int? PrivilegiadaOciosoMinutos,
+    int? PrivilegiadaMaximoHoras)
+{
+    public static readonly SessaoProduto Vazio = new(null, null, null, null, null);
+}
+
+/// <summary>'Sessao' é o perfil de sessão do produto (nulo = sem perfil).</summary>
+public sealed record ProdutoCatalogo(string Codigo, string Nome, bool Licenciavel, string PrefixoModulo, SessaoProduto? Sessao = null);
 
 /// <summary>Catálogo de produtos Tarsys (sem cache: toda consulta vai ao banco).</summary>
 public interface ICatalogoProdutos
