@@ -245,11 +245,11 @@ public sealed class EmitirTokenHandlerTests
     }
 
     [Fact]
-    public async Task Campo_PrivilegiadoSemPerfilDoCargo_HerdaOsTemposDeHoje()
+    public async Task Campo_PrivilegiadoComPerfil_RefreshEhOOciosoDoProduto()
     {
         var sessao = Preparar(Cargo.Administrador, ["CAMPO"], produtoLicenca: "CAMPO");
 
         (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).Value.ValidadeRefreshToken
-            .Should().Be(TimeSpan.FromMinutes(30));
+            .Should().Be(TimeSpan.FromDays(7));
     }
 }

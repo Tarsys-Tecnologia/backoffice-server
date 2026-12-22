@@ -104,7 +104,7 @@ public sealed class EmitirTokenSuporteTests
 
         var dados = (await EmitirAsync(login.Id, "campo-web", suporte.Id)).Value;
 
-        dados.ValidadeRefreshToken.Should().BeLessThanOrEqualTo(TimeSpan.FromMinutes(60));
+        dados.ValidadeRefreshToken.Should().Be(TimeSpan.FromMinutes(60), "o perfil do produto daria 7 dias; o fim do suporte limita");
     }
 
     [Fact]
