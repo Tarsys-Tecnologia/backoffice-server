@@ -1,6 +1,9 @@
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
+
 namespace Tarsys.Backoffice.Application.Contratos;
 
-public sealed record ProdutoCatalogo(string Codigo, string Nome, bool Licenciavel, string PrefixoModulo);
+/// <summary>'Sessao' é o perfil de sessão do produto (campos nulos herdam o padrão do Sistema).</summary>
+public sealed record ProdutoCatalogo(string Codigo, string Nome, bool Licenciavel, string PrefixoModulo, PerfilSessao? Sessao = null);
 
 /// <summary>Catálogo de produtos Tarsys (sem cache: toda consulta vai ao banco).</summary>
 public interface ICatalogoProdutos

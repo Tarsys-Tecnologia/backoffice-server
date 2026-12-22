@@ -1,4 +1,5 @@
 using Tarsys.Backoffice.Application.Contratos;
+using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
 namespace Tarsys.Backoffice.UnitTests.Application.Gestao;
 
@@ -10,6 +11,7 @@ internal sealed class CatalogoDeTeste : ICatalogoProdutos
         new("BACKOFFICE", "Backoffice", false, "BACKOFFICE."),
         new("CRM", "Tarsys CRM", true, "CRM."),
         new("TARSYSBOT", "TarsysBot", true, "BOT."),
+        new("CAMPO", "Campo", true, "CAMPO.", new PerfilSessao(null, 10080, 720, null, null)),
     ];
 
     public Task<ProdutoCatalogo?> ObterAsync(string codigo, CancellationToken ct) =>

@@ -9,6 +9,7 @@ internal sealed class ClientesDeTeste : IClientesProduto
     {
         "crm-web" => "CRM",
         "bot-web" => "TARSYSBOT",
+        "campo-web" => "CAMPO",
         _ => null,
     };
 
