@@ -46,7 +46,7 @@ paths:
 
   /api/v1/produtos/{codigo}/sessao:
     put:
-      summary: Define o perfil de sessão do produto (substitui o perfil inteiro; campo null herda o padrão do Sistema)
+      summary: "Define o perfil de sessão do produto (substitui o perfil inteiro: campo omitido ou com nome errado vira null; null herda o valor da empresa e depois o padrão do Sistema)"
       parameters:
         - { name: codigo, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -106,7 +106,7 @@ components:
         sessao: { $ref: "#/components/schemas/PerfilSessao" }
     PerfilSessao:
       type: object
-      description: "Perfil de sessão do produto. null em qualquer campo herda o padrão do Sistema (parâmetros auth.*). Colaborador = cargos comuns; privilegiada = Administrador, Gerente e Staff."
+      description: "Perfil de sessão do produto. null em qualquer campo herda, na emissão, o valor da empresa e depois o padrão do Sistema (parâmetros auth.*); só a conferência ocioso × máximo usa o padrão do Sistema. O PUT substitui o perfil inteiro, então um campo omitido ou com nome errado vira null. Colaborador = cargos comuns; privilegiada = Administrador, Gerente e Staff."
       properties:
         tokenAcessoMinutos: { type: [integer, "null"], minimum: 5, maximum: 15 }
         colaboradorOciosoMinutos: { type: [integer, "null"], minimum: 5, maximum: 10080 }

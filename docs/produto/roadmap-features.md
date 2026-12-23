@@ -136,10 +136,10 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Por quê:** hoje o tempo do token e da sessão é só **por cargo** (§7.5): colaborador com no máximo 12 h e 2 h ocioso, privilegiado com 12 h e 30 min. Isso serve a loja e escritório, mas não a um produto de campo. O **Tarsys Agro** precisa de pessoas que ficam cerca de **1 dia sem sinal** no retiro. A regra certa vale para qualquer produto: **a expiração do token e da sessão é definida por produto**, e não só por cargo. [Lucas, 21/12]
 
 **Entra:**
-- Os parâmetros de sessão da §7.5 passam a ter valor **por produto**: `auth.tokenAcesso.minutos`, `auth.sessao.*.maximoHoras` e `auth.sessao.*.ociosoMinutos`. Continuam com padrão no Sistema, e o produto sobrescreve. A validade aplicada é a do produto do token (`aud`) e do cargo do acesso.
+- ~~Os parâmetros de sessão da §7.5 passam a ter valor **por produto**: `auth.tokenAcesso.minutos`, `auth.sessao.*.maximoHoras` e `auth.sessao.*.ociosoMinutos`. Continuam com padrão no Sistema, e o produto sobrescreve.~~ *Substituído pelo desenho: perfil no produto (não parâmetros `auth.*` por produto).* A validade aplicada é a do produto do token (`aud`) e do cargo do acesso.
 - O máximo e o ocioso continuam por cargo **dentro** de cada produto, porque o colaborador e o privilegiado seguem diferentes.
-- As faixas (mín–máx) passam a ser por produto, para que um produto de campo aceite sessões de dias sem abrir isso para o CRM.
-- A regra "renovar só com ação da pessoa" (§7.5) passa a ser configurável por produto. Um app com fila offline precisa renovar ao sincronizar.
+- ~~As faixas (mín–máx) passam a ser por produto, para que um produto de campo aceite sessões de dias sem abrir isso para o CRM.~~ *Substituído: teto técnico único (7 dias de ocioso, 30 de máximo).*
+- ~~A regra "renovar só com ação da pessoa" (§7.5) passa a ser configurável por produto.~~ *Substituído: a regra de atividade fica só no contrato dos fronts.* Um app com fila offline precisa renovar ao sincronizar.
 - Sessão em `login.tarsys.com.br` aberta para vários produtos: cada refresh token segue a validade do seu produto.
 - Contrato: atualizar `docs/contratos/token.md` (validade por produto) e o fluxo 07 do front.
 
