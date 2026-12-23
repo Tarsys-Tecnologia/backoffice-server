@@ -48,4 +48,22 @@ public sealed class AuditoriaExplicitaTests(BackofficeFactory factory)
 
         (await factory.ConsultarAsync<long>($"select count(*) from comum.\"Auditoria\" where \"EntidadeId\" = '{id}'")).Should().Be(0);
     }
+
+    [Fact]
+    public async Task Registrar_ComEmpresaInformada_GravaAEmpresaAfetada()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid().ToString();
+        var afetada = Guid.NewGuid();
+        await using (var escopo = factory.Services.CreateAsyncScope())
+        {
+            var unidade = escopo.ServiceProvider.GetRequiredService<IUnidadeDeTrabalho>();
+            await unidade.IniciarAsync(ct);
+            escopo.ServiceProvider.GetRequiredService<IAuditoria>().Registrar("Gestao.Licenca", id, "Reprovisionar", null, afetada);
+            (await unidade.ConfirmarAsync(ct)).Should().BeNull();
+        }
+
+        (await factory.ConsultarAsync<string>($"select \"EmpresaId\"::text from comum.\"Auditoria\" where \"EntidadeId\" = '{id}'"))
+            .Should().Be(afetada.ToString());
+    }
 }

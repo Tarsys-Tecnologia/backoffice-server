@@ -45,7 +45,7 @@ public sealed class ReprovisionarProdutoHandler(ILicencaRepositorio repositorio,
 
         var eventId = await avisos.ProvisionarAsync(empresa, licenca, ct).ConfigureAwait(false);
         // Não muda entidade auditada: o registro vai explícito (research R10).
-        auditoria.Registrar("Gestao.Licenca", licenca.Id.ToString(), "Reprovisionar", new { produto = command.Produto, eventId });
+        auditoria.Registrar("Gestao.Licenca", licenca.Id.ToString(), "Reprovisionar", new { produto = command.Produto, eventId }, licenca.EmpresaId);
         return Result<Guid>.Success(eventId);
     }
 }
