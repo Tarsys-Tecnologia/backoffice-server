@@ -9,7 +9,7 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Comum;
 /// </summary>
 public sealed class Auditoria(ComumDbContext contexto, IUsuarioAtual usuario, ICorrelacao correlacao, TimeProvider relogio) : IAuditoria
 {
-    public void Registrar(string entidade, string entidadeId, string acao, object? detalhe)
+    public void Registrar(string entidade, string entidadeId, string acao, object? detalhe, Guid? empresaId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entidade);
         ArgumentException.ThrowIfNullOrWhiteSpace(entidadeId);
@@ -17,7 +17,7 @@ public sealed class Auditoria(ComumDbContext contexto, IUsuarioAtual usuario, IC
         contexto.Auditoria.Add(new RegistroAuditoria
         {
             OcorreuEm = relogio.GetUtcNow(),
-            EmpresaId = usuario.EmpresaId,
+            EmpresaId = empresaId ?? usuario.EmpresaId,
             UsuarioId = usuario.AcessoId,
             UsuarioNome = usuario.Nome,
             Entidade = entidade,

@@ -217,7 +217,7 @@ Fixos e iguais em todos os produtos. **Cada acesso tem um cargo e uma lista de u
 ### 7.4 Tokens [Proposta]
 - Emissor: `https://login.tarsys.com.br`. Chaves públicas em `/.well-known/jwks`. Access token em **JWT assinado e não criptografado** (no OpenIddict, desligar a criptografia padrão do access token), para os produtos validarem sozinhos.
 - **Fronts web:** Authorization Code + PKCE, clientes públicos (`crm-web`, `bot-web`, `backoffice-web`). Refresh token **rotativo** (uso único; reuso detectado revoga a família).
-- **Integrações entre sistemas:** client credentials, **uma credencial por empresa e por produto**, com escopo (ex.: `bot.integracao` para o CRM daquela empresa chamar o Bot). O token leva `tenant_id` da empresa dona da credencial. **[Proposta, do pacote]**
+- **Integrações entre sistemas:** client credentials, **uma credencial por empresa e por produto**, com escopo `<produto em minúsculas>.integracao` (ex.: `tarsysbot.integracao` para o CRM daquela empresa chamar o Bot). O token leva `tenant_id` da empresa dona da credencial e `aud` do produto chamado. **[Definido na 009]** ([token.md](../contratos/token.md))
 - **Serviço chamando o Backoffice** (configuração): client credentials, uma credencial por produto (`crm-api`, `bot-api`), escopo `backoffice.configuracao`. Isso substitui a "API key por serviço" do spec do CRM §6.1 e resolve o item que lá estava como [Builder].
 - Access token: **10 min** (parâmetro).
 
@@ -332,7 +332,7 @@ Os parâmetros `auth.*` (7.5) são do módulo `BACKOFFICE.AUTH`, com escopos `Si
 - CRUD: empresas, unidades, planos (arquivar em vez de excluir), licenças, exceções de módulo, definições e valores de parâmetro, credenciais de integração (client credentials por empresa e produto; o segredo aparece uma vez). **Módulos e produtos só leitura** (catálogo por migração) **[Lucas, 07/12]**; destinos de webhook por configuração (004).
 - Ações: `POST /api/v1/empresas/{id}/produtos/{produto}/provisionar` (cria a licença e emite `TenantProvisionado`), `POST /api/v1/licencas/{id}/suspender | reativar | cancelar`, `POST /api/v1/empresas/{id}/desativar | reativar`.
 - Ao criar a empresa, o staff informa o primeiro Administrador (nome, usuário, e-mail), e o convite sai na hora.
-- Consulta de auditoria com filtros (entidade, período, quem).
+- Consulta de auditoria com filtros (empresa afetada, entidade, período, quem): `GET /api/v1/auditoria` e `/{id}`, só leitura **[Definido na 009]**. Nos registros anteriores à 009 a empresa é a de quem fez a ação.
 
 **Serviços** (client credentials, escopo `backoffice.configuracao`):
 - `GET /api/v1/tenants/{tenantId}/configuracao?produto=CRM` (seção 9.1). O caminho usa `tenants` porque já é o contrato publicado no CRM (§6.1 e ADR-0003). **[Proposta]**

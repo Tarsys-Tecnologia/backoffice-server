@@ -87,7 +87,24 @@ Exemplo (access token de uma gerente no CRM):
 }
 ```
 
-Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa e produto entra na **feature 009** ([roadmap](../produto/roadmap-features.md#009--consulta-de-auditoria-e-credenciais-de-integração-lucas-1012)) [Lucas, 10/12].
+Token de client credentials (integração entre sistemas): `sub` = id do cliente OIDC, `tenant_id` = empresa dona da credencial (ausente na credencial de produto `crm-api`/`bot-api`), sem as claims de pessoa. **[Definido para `crm-api` e `bot-api`, spec 003 fase 10]**: `POST /connect/token` com `grant_type=client_credentials`, `client_id`, `client_secret` e, opcional, `scope=backoffice.configuracao` (sem `scope`, recebe esse). Token só de acesso (sem refresh), `aud = BACKOFFICE`, validade `auth.tokenAcesso.minutos` do sistema (10 min); o serviço pede outro quando vence. Segredo errado → `invalid_client`; escopo não liberado → 400 `invalid_request`. O token não abre a API do staff (403). A credencial de integração por empresa e produto está logo abaixo.
+
+**Credencial de integração por empresa e produto [Definido na 009]:** o staff cria a credencial ([tela 21](../front/21-staff-credenciais-integracao.md), [contrato](credenciais-integracao-api.openapi.yaml)) e recebe `client_id` (`int-<produto em minúsculas>-<12 hex>`) e `client_secret` uma única vez. O produto chamador troca os dois em `POST /connect/token` com `grant_type=client_credentials` (o `scope` é opcional; sem ele vale o da credencial, `<produto em minúsculas>.integracao`). Token só de acesso (sem refresh), validade `auth.tokenAcesso.minutos`, `aud` = código do produto da credencial (o chamado), `tenant_id` = empresa dona, `sub` = `client_id`, sem claims de pessoa:
+
+```json
+{
+  "iss": "https://login.tarsys.com.br",
+  "aud": "CRM",
+  "sub": "int-crm-3f9a0c71b2de",
+  "tenant_id": "0193a100-5c2e-7a10-8f3b-2d9c4e6a1b07",
+  "scope": "crm.integracao",
+  "iat": 1797508800,
+  "exp": 1797509400,
+  "jti": "c0ffee00-0000-4000-8000-000000000002"
+}
+```
+
+Credencial revogada, segredo antigo depois da troca ou empresa desativada → `invalid_client` (a empresa reativada volta a funcionar). Escopo diferente do da credencial → 400 (`invalid_scope` ou `invalid_request`). Quem valida é o produto chamado: confere `aud` e `scope` e usa `tenant_id` como a empresa da chamada. Tudo fica na auditoria da empresa ([tela 22](../front/22-staff-auditoria.md)).
 
 ## Clientes, audiências e escopos
 
@@ -99,7 +116,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 | `conta-web` (área "Minha empresa") | público | Authorization Code + PKCE | `BACKOFFICE` | `openid backoffice.acessos offline_access` (Administrador e Gerente); `backoffice.financeiro` para as faturas, só Administrador **[Definido na 008]** |
 | `crm-api`, `bot-api` | confidencial | Client credentials | `BACKOFFICE` | `backoffice.configuracao` |
 | `<produto>-web` e `<produto>-api` (ex.: `agro-web`, `agro-api`) | público e confidencial | Authorization Code + PKCE; Client credentials | código do `Produto` do cliente (o `-api` recebe `BACKOFFICE`) | escopo do front (ex.: `agro`) e `backoffice.configuracao` **[Definido na 010]** |
-| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | ex.: `bot.integracao` | *(feature 009)*
+| Credencial de integração (por empresa e produto) | confidencial | Client credentials | produto chamado | `<produto>.integracao` (ex.: `crm.integracao`) | **[Definido na 009]**
 
 Os clientes `crm-*` e `bot-*` não são especiais: todo cliente de produto declara `Oidc:Clientes:<id>:Produto` na configuração, e esse produto precisa existir e ser licenciável no catálogo. Sem `Produto`, o login do cliente é recusado. O escopo do front de um produto novo também vem de `Oidc:Clientes:<id>:Escopos` (o servidor registra os escopos dos clientes configurados).
 

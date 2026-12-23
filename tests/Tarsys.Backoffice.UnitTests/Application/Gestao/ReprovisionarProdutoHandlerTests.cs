@@ -43,7 +43,7 @@ public sealed class ReprovisionarProdutoHandlerTests
         var resultado = await ReprovisionarAsync();
 
         resultado.Value.Should().Be(eventId);
-        _auditoria.Received(1).Registrar("Gestao.Licenca", licenca.Id.ToString(), "Reprovisionar", Arg.Any<object?>());
+        _auditoria.Received(1).Registrar("Gestao.Licenca", licenca.Id.ToString(), "Reprovisionar", Arg.Any<object?>(), _empresa.Id);
     }
 
     [Fact]

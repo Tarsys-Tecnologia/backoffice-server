@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Infrastructure.Persistence;
+using Tarsys.Backoffice.Infrastructure.Persistence.Gestao.Configurations;
 using Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
 
 namespace Tarsys.Backoffice.UnitTests.Infrastructure;
@@ -18,13 +20,24 @@ public sealed class AuditoriaInterceptorTests
         public string HashSenha { get; set; } = string.Empty;
     }
 
+    private sealed class Documento
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public Guid? EmpresaId { get; set; }
+    }
+
     private sealed class ContextoTeste(DbContextOptions<ContextoTeste> options) : ContextoDeModulo(options)
     {
         public DbSet<Pessoa> Pessoas => Set<Pessoa>();
 
+        public DbSet<Documento> Documentos => Set<Documento>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.ApplyConfiguration(new EmpresaConfiguration());
+            modelBuilder.ApplyConfiguration(new UnidadeConfiguration());
+            modelBuilder.Entity<Documento>().ToTable("Documento", "teste");
             modelBuilder.Entity<Pessoa>(e =>
             {
                 e.ToTable("Pessoa", "teste");
@@ -33,10 +46,13 @@ public sealed class AuditoriaInterceptorTests
         }
     }
 
+    private static readonly Guid _empresaDoUsuario = Guid.NewGuid();
+
     private static (ContextoTeste Contexto, AuditoriaInterceptor Interceptor) Montar()
     {
         var usuario = Substitute.For<IUsuarioAtual>();
         usuario.Nome.Returns("sistema");
+        usuario.EmpresaId.Returns(_empresaDoUsuario);
         var correlacao = Substitute.For<ICorrelacao>();
         correlacao.Id.Returns("corr-1");
         var interceptor = new AuditoriaInterceptor(usuario, correlacao, new FakeTimeProvider(DateTimeOffset.Parse("2026-12-01T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
@@ -85,5 +101,43 @@ public sealed class AuditoriaInterceptorTests
         contexto.Attach(new Pessoa { Nome = "Ana" });
 
         interceptor.CriarRegistros(contexto).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CriarRegistros_EntidadeComEmpresaId_GravaAEmpresaAfetadaENaoADeQuemFez()
+    {
+        var (contexto, interceptor) = Montar();
+        var afetada = Guid.NewGuid();
+        contexto.Documentos.Add(new Documento { EmpresaId = afetada });
+
+        interceptor.CriarRegistros(contexto).Should().ContainSingle().Which.EmpresaId.Should().Be(afetada);
+    }
+
+    [Fact]
+    public void CriarRegistros_EntidadeComEmpresaIdNulo_CaiNaEmpresaDeQuemFez()
+    {
+        var (contexto, interceptor) = Montar();
+        contexto.Documentos.Add(new Documento { EmpresaId = null });
+
+        interceptor.CriarRegistros(contexto).Should().ContainSingle().Which.EmpresaId.Should().Be(_empresaDoUsuario);
+    }
+
+    [Fact]
+    public void CriarRegistros_APropriaEmpresa_GravaOIdDela()
+    {
+        var (contexto, interceptor) = Montar();
+        var empresa = Empresa.Criar(new DadosEmpresa { Codigo = "exemplo", Nome = "Exemplo", Unidades = ["Matriz"] }, DateTimeOffset.UtcNow).Value;
+        contexto.Add(empresa);
+
+        interceptor.CriarRegistros(contexto).Single(r => r.Entidade == "Gestao.Empresa").EmpresaId.Should().Be(empresa.Id);
+    }
+
+    [Fact]
+    public void CriarRegistros_EntidadeSemEmpresa_UsaAEmpresaDeQuemFez()
+    {
+        var (contexto, interceptor) = Montar();
+        contexto.Pessoas.Add(new Pessoa { Nome = "Ana" });
+
+        interceptor.CriarRegistros(contexto).Should().ContainSingle().Which.EmpresaId.Should().Be(_empresaDoUsuario);
     }
 }

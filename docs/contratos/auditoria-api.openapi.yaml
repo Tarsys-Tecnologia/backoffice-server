@@ -1,0 +1,76 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — consulta de auditoria (v1)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff). Só leitura: nenhum
+    endpoint altera ou apaga registros. Sem cache: toda leitura vai ao banco.
+    Registros gravados antes da 009 têm em empresaId a empresa de quem fez a ação (para o staff, a Tarsys), não a afetada;
+    a partir da 009 empresaId é a empresa afetada.
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/auditoria:
+    get:
+      summary: Lista paginada, do mais recente para o mais antigo (OcorreuEm, depois Id), sem antes/depois
+      parameters:
+        - { name: empresaId, in: query, schema: { type: string, format: uuid } }
+        - { name: entidade, in: query, schema: { type: string }, description: "Ex.: Gestao.Empresa" }
+        - { name: entidadeId, in: query, schema: { type: string }, description: "Exige entidade" }
+        - { name: usuarioId, in: query, schema: { type: string, format: uuid }, description: "Quem fez" }
+        - { name: de, in: query, schema: { type: string, format: date-time } }
+        - { name: ate, in: query, schema: { type: string, format: date-time }, description: "Não pode ser anterior a de" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanho, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Página
+          content: { application/json: { schema: { $ref: "#/components/schemas/PaginaAuditoria" } } }
+        "400": { description: "VALIDACAO (ate antes de de, tamanho fora de 1–100, pagina < 1, entidadeId sem entidade)" }
+        "401": { description: "Sem acesso de staff" }
+  /api/v1/auditoria/{id}:
+    get:
+      summary: Detalhe de um registro, com antes, depois e ator
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Registro
+          content: { application/json: { schema: { $ref: "#/components/schemas/AuditoriaDetalhe" } } }
+        "404": { description: "NAO_ENCONTRADO" }
+        "401": { description: "Sem acesso de staff" }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  schemas:
+    AuditoriaItem:
+      type: object
+      required: [id, ocorreuEm, usuarioNome, entidade, entidadeId, acao, correlationId]
+      properties:
+        id: { type: string, format: uuid }
+        ocorreuEm: { type: string, format: date-time }
+        empresaId: { type: [string, "null"], format: uuid }
+        usuarioId: { type: [string, "null"], format: uuid }
+        usuarioNome: { type: string }
+        entidade: { type: string }
+        entidadeId: { type: string }
+        acao: { type: string }
+        correlationId: { type: string }
+    AuditoriaDetalhe:
+      allOf:
+        - $ref: "#/components/schemas/AuditoriaItem"
+        - type: object
+          properties:
+            antes: { type: [string, "null"], description: "JSON como texto" }
+            depois: { type: [string, "null"], description: "JSON como texto" }
+            ator: { type: [string, "null"], description: "JSON como texto" }
+    PaginaAuditoria:
+      type: object
+      required: [itens, total, pagina, tamanhoPagina]
+      properties:
+        itens: { type: array, items: { $ref: "#/components/schemas/AuditoriaItem" } }
+        total: { type: integer }
+        pagina: { type: integer }
+        tamanhoPagina: { type: integer }

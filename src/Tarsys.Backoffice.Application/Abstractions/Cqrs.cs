@@ -105,7 +105,8 @@ public interface IOutbox
 /// </summary>
 public interface IAuditoria
 {
-    void Registrar(string entidade, string entidadeId, string acao, object? detalhe);
+    /// <summary>Registra a ação; <c>empresaId</c> é a empresa afetada (nulo = a de quem fez).</summary>
+    void Registrar(string entidade, string entidadeId, string acao, object? detalhe, Guid? empresaId = null);
 }
 
 /// <summary>

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tarsys.Backoffice.Application.Abstractions;
+using Tarsys.Backoffice.Domain.Gestao.Empresas;
 using Tarsys.Backoffice.Infrastructure.Persistence.Comum;
 
 namespace Tarsys.Backoffice.Infrastructure.Persistence.Interceptors;
@@ -66,7 +67,7 @@ public sealed class AuditoriaInterceptor(IUsuarioAtual usuario, ICorrelacao corr
             .Select(e => new RegistroAuditoria
             {
                 OcorreuEm = agora,
-                EmpresaId = usuario.EmpresaId,
+                EmpresaId = EmpresaAfetada(e),
                 UsuarioId = usuario.AcessoId,
                 UsuarioNome = usuario.Nome,
                 Entidade = NomeDaEntidade(e),
@@ -83,6 +84,14 @@ public sealed class AuditoriaInterceptor(IUsuarioAtual usuario, ICorrelacao corr
             })
             .ToList();
     }
+
+    /// <summary>A própria empresa, ou a da propriedade EmpresaId da entidade; senão a de quem fez.</summary>
+    private Guid? EmpresaAfetada(EntityEntry entrada) =>
+        entrada.Entity is Empresa empresa
+            ? empresa.Id
+            : entrada.Metadata.FindProperty("EmpresaId") is { } propriedade && entrada.Property(propriedade.Name).CurrentValue is Guid id
+                ? id
+                : usuario.EmpresaId;
 
     private static string NomeDaEntidade(EntityEntry entrada)
     {

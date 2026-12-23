@@ -105,6 +105,8 @@ A situação de cada ponto vem marcada:
 | 18 | [Staff: preços, extras e mensalidade](18-staff-precos-e-extras.md) | 008 | Preço do plano, catálogo de extras, prévia da mensalidade e iniciar cobrança implementados |
 | 19 | [Staff: faturas, baixa e isenção](19-staff-faturas.md) | 008 | Lista e detalhe das faturas, baixa manual, prorrogação, cancelamento e isenção; processo diário de cobrança |
 | 20 | [Minha empresa: faturas e Pix](20-minha-empresa-faturas.md) | 008 | Faturas da empresa e pagamento com Pix pelo Mercado Pago (Administrador, escopo `backoffice.financeiro`) |
+| 21 | [Staff: credenciais de integração](21-staff-credenciais-integracao.md) | 009 | Criar (segredo mostrado uma vez), listar, trocar o segredo e revogar a credencial `client_credentials` de uma empresa para um produto |
+| 22 | [Staff: consulta de auditoria](22-staff-auditoria.md) | 009 | Lista paginada com filtros (empresa, entidade, quem, período) e detalhe com antes e depois; registros antigos têm a empresa de quem fez |
 
 Ainda sem arquivo: telas do staff de cadastro (002). Entram quando a spec for escrita.
 

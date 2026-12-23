@@ -144,7 +144,7 @@ public sealed class ProvisionamentoTests(BackofficeFactory factory)
         JsonNode.Parse(recebido.Corpo)!["unidades"]!.AsArray().Select(u => u!["nome"]!.GetValue<string>()).Should().Contain("Loja Sul");
         (await EventosAsync(empresa, "CRM")).Should().Be(2);
         (await factory.ConsultarAsync<long>(
-                $"select count(*) from comum.\"Auditoria\" where \"Acao\" = 'Reprovisionar' and \"EntidadeId\" = '{licenca}' and \"Depois\"::text like '%{eventId}%'"))
+                $"select count(*) from comum.\"Auditoria\" where \"Acao\" = 'Reprovisionar' and \"EntidadeId\" = '{licenca}' and \"EmpresaId\" = '{empresa}' and \"Depois\"::text like '%{eventId}%'"))
             .Should().Be(1);
     }
 
