@@ -185,11 +185,14 @@ public sealed partial class AcessoRevogadoTests(BackofficeFactory factory)
     {
         var empresa = await _identidades.EmpresaAsync("CRM");
         var acesso = await _identidades.AcessoAsync(empresa);
-        var navegador = new ClienteOidc(factory);
+        var relogio = new RelogioDeTeste();
+        await using var host = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(relogio)));
+        var navegador = new ClienteOidc(host, factory.Mailpit);
         using var tokens = await navegador.LoginAsync("crm-web", acesso);
         var refresh = tokens.RootElement.GetProperty("refresh_token").GetString()!;
 
         (await navegador.RenovarAsync("crm-web", refresh)).StatusCode.Should().Be(HttpStatusCode.OK);
+        relogio.Adiantar(TimeSpan.FromSeconds(31));
         (await navegador.RenovarAsync("crm-web", refresh)).StatusCode.Should().Be(HttpStatusCode.BadRequest, "reuso revoga a família");
         await navegador.Http.GetAsync("/connect/logout", Ct);
 

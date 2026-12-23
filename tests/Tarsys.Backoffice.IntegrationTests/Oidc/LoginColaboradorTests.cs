@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using System.Web;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
@@ -141,11 +143,26 @@ public sealed class LoginColaboradorTests(BackofficeFactory factory)
     }
 
     [Fact]
-    public async Task RefreshRotativo_NovoPar_EReusoDoAntigoDerrubaAFamilia()
+    public async Task RefreshRotativo_ReusoDentroDe30Segundos_SeguePassando()
     {
         var empresa = await _identidades.EmpresaAsync("CRM");
         var acesso = await _identidades.AcessoAsync(empresa);
         var navegador = new ClienteOidc(factory);
+        using var primeiro = await navegador.LoginAsync("crm-web", acesso);
+        var refresh1 = primeiro.RootElement.GetProperty("refresh_token").GetString()!;
+
+        (await navegador.RenovarAsync("crm-web", refresh1)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await navegador.RenovarAsync("crm-web", refresh1)).StatusCode.Should().Be(HttpStatusCode.OK, "a resposta pode ter se perdido na rede");
+    }
+
+    [Fact]
+    public async Task RefreshRotativo_NovoPar_EReusoDoAntigoDepoisDaToleranciaDerrubaAFamilia()
+    {
+        var relogio = new RelogioDeTeste();
+        await using var host = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(relogio)));
+        var empresa = await _identidades.EmpresaAsync("CRM");
+        var acesso = await _identidades.AcessoAsync(empresa);
+        var navegador = new ClienteOidc(host, factory.Mailpit);
         using var primeiro = await navegador.LoginAsync("crm-web", acesso);
         var refresh1 = primeiro.RootElement.GetProperty("refresh_token").GetString()!;
 
@@ -155,6 +172,7 @@ public sealed class LoginColaboradorTests(BackofficeFactory factory)
         var refresh2 = segundo.RootElement.GetProperty("refresh_token").GetString()!;
         refresh2.Should().NotBe(refresh1);
 
+        relogio.Adiantar(TimeSpan.FromSeconds(31));
         var reuso = await navegador.RenovarAsync("crm-web", refresh1);
         reuso.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await reuso.Content.ReadAsStringAsync(Ct)).Should().Contain("invalid_grant");
