@@ -2,6 +2,7 @@ using FluentValidation;
 using Tarsys.Backoffice.Application.Abstractions;
 using Tarsys.Backoffice.Application.Contratos;
 using Tarsys.Backoffice.Application.Gestao.Produtos;
+using Tarsys.Backoffice.Application.Identidade.Features.Oidc;
 using Tarsys.Backoffice.Domain.Abstractions;
 using Tarsys.Backoffice.Domain.Gestao.Licencas;
 
@@ -80,6 +81,66 @@ public sealed class RenomearProdutoHandler(IProdutoRepositorio repositorio) : IC
         return await repositorio.ObterParaEditarAsync(command.Codigo, ct).ConfigureAwait(false) is { } produto
             ? produto.Renomear(command.Nome)
             : new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Codigo} não encontrado.");
+    }
+}
+
+/// <summary>Define o perfil de sessão do produto; campo nulo herda o padrão do Sistema.</summary>
+public sealed record DefinirSessaoProdutoCommand(
+    string Codigo,
+    int? TokenAcessoMinutos,
+    int? ColaboradorOciosoMinutos,
+    int? ColaboradorMaximoHoras,
+    int? PrivilegiadaOciosoMinutos,
+    int? PrivilegiadaMaximoHoras) : ICommand<Unit>;
+
+public sealed class DefinirSessaoProdutoHandler(IProdutoRepositorio repositorio, IParametros parametros)
+    : ICommandHandler<DefinirSessaoProdutoCommand, Unit>
+{
+    private const string OciosoAcimaDoMaximo = "O ocioso não pode passar do máximo da sessão.";
+
+    public async Task<Result<Unit>> Handle(DefinirSessaoProdutoCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (await repositorio.ObterParaEditarAsync(command.Codigo, ct).ConfigureAwait(false) is not { } produto)
+        {
+            return new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Codigo} não encontrado.");
+        }
+
+        // Ordem: 404 → licenciável e faixas (422/400) → ocioso × máximo efetivos → só então muta a entidade rastreada.
+        var perfil = new PerfilSessao(command.TokenAcessoMinutos, command.ColaboradorOciosoMinutos,
+            command.ColaboradorMaximoHoras, command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras);
+        var valido = produto.ValidarSessao(perfil);
+        if (!valido.IsSuccess)
+        {
+            return valido;
+        }
+
+        var erros = new Dictionary<string, string[]>();
+        if (await OciosoPassaDoMaximoAsync(command.ColaboradorOciosoMinutos, command.ColaboradorMaximoHoras,
+                ParametrosAuth.ColaboradorOciosoMinutos, ParametrosAuth.ColaboradorMaximoHoras, ct).ConfigureAwait(false))
+        {
+            erros["colaboradorOciosoMinutos"] = [OciosoAcimaDoMaximo];
+        }
+
+        if (await OciosoPassaDoMaximoAsync(command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras,
+                ParametrosAuth.PrivilegiadaOciosoMinutos, ParametrosAuth.PrivilegiadaMaximoHoras, ct).ConfigureAwait(false))
+        {
+            erros["privilegiadaOciosoMinutos"] = [OciosoAcimaDoMaximo];
+        }
+
+        if (erros.Count > 0)
+        {
+            return Error.Validacao(erros);
+        }
+
+        return produto.DefinirSessao(perfil);
+    }
+
+    private async Task<bool> OciosoPassaDoMaximoAsync(int? ociosoMinutos, int? maximoHoras, string chaveOcioso, string chaveMaximo, CancellationToken ct)
+    {
+        var ocioso = ociosoMinutos ?? await parametros.ObterAsync<int>(chaveOcioso, null, ct).ConfigureAwait(false);
+        var maximo = maximoHoras ?? await parametros.ObterAsync<int>(chaveMaximo, null, ct).ConfigureAwait(false);
+        return ocioso > maximo * 60;
     }
 }
 

@@ -94,6 +94,12 @@ public sealed class ProdutoTarsysConfiguration : IEntityTypeConfiguration<Produt
         builder.Property(x => x.Licenciavel).IsRequired();
         builder.Property(x => x.PrefixoModulo).HasMaxLength(20).IsRequired();
         builder.HasIndex(x => x.PrefixoModulo).IsUnique().HasDatabaseName(IndicePrefixo);
+        builder.Property<int?>("TokenAcessoMinutos");
+        builder.Property<int?>("ColaboradorOciosoMinutos");
+        builder.Property<int?>("ColaboradorMaximoHoras");
+        builder.Property<int?>("PrivilegiadaOciosoMinutos");
+        builder.Property<int?>("PrivilegiadaMaximoHoras");
+        builder.Ignore(x => x.Sessao);
         builder.HasData(
             new ProdutoTarsys(ProdutoTarsys.Backoffice, "Backoffice", licenciavel: false, "BACKOFFICE."),
             new ProdutoTarsys(ProdutoTarsys.Crm, "Tarsys CRM", licenciavel: true, "CRM."),

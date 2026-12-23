@@ -64,15 +64,22 @@ public static class ParametrosAuth
     public const string PrivilegiadaOciosoMinutos = "auth.sessao.privilegiada.ociosoMinutos";
     public const string PrivilegiadaMaximoHoras = "auth.sessao.privilegiada.maximoHoras";
 
-    /// <summary>Ocioso e máximo da sessão pelo cargo (visão §7.5): Administrador, Gerente e Staff usam a privilegiada.</summary>
-    public static async Task<(TimeSpan Ocioso, TimeSpan Maximo)> TemposAsync(IParametros parametros, Cargo cargo, Guid empresaId, CancellationToken ct)
+    /// <summary>Ocioso e máximo da sessão pelo cargo (visão §7.5): Administrador, Gerente e Staff usam a privilegiada. O campo do perfil do produto vence o parâmetro.</summary>
+    public static async Task<(TimeSpan Ocioso, TimeSpan Maximo)> TemposAsync(IParametros parametros, Cargo cargo, Guid empresaId, SessaoProduto? perfil, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(parametros);
-        var (ocioso, maximo) = cargo.Privilegiado()
-            ? (PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras)
-            : (ColaboradorOciosoMinutos, ColaboradorMaximoHoras);
-        return (TimeSpan.FromMinutes(await parametros.ObterAsync<int>(ocioso, empresaId, ct).ConfigureAwait(false)),
-            TimeSpan.FromHours(await parametros.ObterAsync<int>(maximo, empresaId, ct).ConfigureAwait(false)));
+        var (ocioso, maximo, minutosDoPerfil, horasDoPerfil) = cargo.Privilegiado()
+            ? (PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras, perfil?.PrivilegiadaOciosoMinutos, perfil?.PrivilegiadaMaximoHoras)
+            : (ColaboradorOciosoMinutos, ColaboradorMaximoHoras, perfil?.ColaboradorOciosoMinutos, perfil?.ColaboradorMaximoHoras);
+        return (TimeSpan.FromMinutes(minutosDoPerfil ?? await parametros.ObterAsync<int>(ocioso, empresaId, ct).ConfigureAwait(false)),
+            TimeSpan.FromHours(horasDoPerfil ?? await parametros.ObterAsync<int>(maximo, empresaId, ct).ConfigureAwait(false)));
+    }
+
+    /// <summary>Validade do access token: o campo do perfil do produto, senão o parâmetro.</summary>
+    public static async Task<TimeSpan> TokenAcessoAsync(IParametros parametros, Guid empresaId, SessaoProduto? perfil, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(parametros);
+        return TimeSpan.FromMinutes(perfil?.TokenAcessoMinutos ?? await parametros.ObterAsync<int>(TokenAcessoMinutos, empresaId, ct).ConfigureAwait(false));
     }
 }
 
@@ -119,7 +126,11 @@ public sealed class EmitirTokenHandler(
             return SemSessao();
         }
 
-        var (ocioso, maximo) = await ParametrosAuth.TemposAsync(parametros, acesso.Cargo, acesso.EmpresaId, ct).ConfigureAwait(false);
+        // O perfil do produto do cliente decide ocioso, máximo e token; clientes sem produto seguem o padrão do Sistema.
+        var perfil = clientes.ProdutoDoFront(query.ClienteId) is { } codigoProduto
+            ? (await catalogo.ObterAsync(codigoProduto, ct).ConfigureAwait(false))?.Sessao
+            : null;
+        var (ocioso, maximo) = await ParametrosAuth.TemposAsync(parametros, acesso.Cargo, acesso.EmpresaId, perfil, ct).ConfigureAwait(false);
         if (!sessao.Ativa(agora, ocioso, maximo))
         {
             return SemSessao();
@@ -133,7 +144,7 @@ public sealed class EmitirTokenHandler(
 
         if (query.SuporteSessaoId is { } suporteId)
         {
-            return await SuporteAsync(query, suporteId, sessao, acesso, pessoa, ocioso, maximo, agora, ct).ConfigureAwait(false);
+            return await SuporteAsync(query, suporteId, sessao, acesso, pessoa, (ocioso, maximo, perfil), agora, ct).ConfigureAwait(false);
         }
 
         if (ClientesOidc.Regra(query.ClienteId, clientes) is not var (audiencia, produto, cargoPermitido) || !cargoPermitido(acesso.Cargo))
@@ -168,12 +179,12 @@ public sealed class EmitirTokenHandler(
             unidades = acesso.Unidades.Where(ativas.Contains).ToList();
         }
 
-        var minutos = await parametros.ObterAsync<int>(ParametrosAuth.TokenAcessoMinutos, acesso.EmpresaId, ct).ConfigureAwait(false);
+        var validadeToken = await ParametrosAuth.TokenAcessoAsync(parametros, acesso.EmpresaId, perfil, ct).ConfigureAwait(false);
         sessao.RegistrarAtividade(agora);
         // Refresh com validade deslizante = ocioso, sem passar do fim do turno (research R5).
         var refresh = new[] { ocioso, sessao.IniciadaEm + maximo - agora }.Min();
         return Result<DadosToken>.Success(new DadosToken(acesso.Id, pessoa.Id, acesso.EmpresaId, pessoa.Nome, acesso.Usuario,
-            acesso.Cargo.ToString(), unidades, sessao.Amr.Split(' '), audiencia, sessao.Id, TimeSpan.FromMinutes(minutos), refresh));
+            acesso.Cargo.ToString(), unidades, sessao.Amr.Split(' '), audiencia, sessao.Id, validadeToken, refresh));
     }
 
     /// <summary>
@@ -181,7 +192,7 @@ public sealed class EmitirTokenHandler(
     /// conferem os produtos do acesso do staff nem o <c>MaxUsuarios</c> do cliente (FR-013).
     /// </summary>
     private async Task<Result<DadosToken>> SuporteAsync(EmitirTokenCommand query, Guid suporteId, SessaoLogin sessao,
-        Acesso acesso, Pessoa pessoa, TimeSpan ocioso, TimeSpan maximo, DateTimeOffset agora, CancellationToken ct)
+        Acesso acesso, Pessoa pessoa, (TimeSpan Ocioso, TimeSpan Maximo, SessaoProduto? Perfil) tempos, DateTimeOffset agora, CancellationToken ct)
     {
         // Suporte só nos fronts de produto: backoffice-web e conta-web não têm produto.
         if (query.ClienteId is ClientesOidc.Backoffice or ClientesOidc.Conta || clientes.ProdutoDoFront(query.ClienteId) is not { } produto)
@@ -234,7 +245,7 @@ public sealed class EmitirTokenHandler(
             return RecusaSuporte.Erro("SemLicenca");
         }
 
-        var minutos = await parametros.ObterAsync<int>(ParametrosAuth.TokenAcessoMinutos, suporte.EmpresaId, ct).ConfigureAwait(false);
+        var validadeToken = await ParametrosAuth.TokenAcessoAsync(parametros, suporte.EmpresaId, tempos.Perfil, ct).ConfigureAwait(false);
         sessao.RegistrarAtividade(agora);
         if (query.Entrada)
         {
@@ -243,8 +254,8 @@ public sealed class EmitirTokenHandler(
         }
 
         // Nenhum token passa do fim previsto da sessão de suporte (FR-011).
-        var accessToken = new[] { TimeSpan.FromMinutes(minutos), restante }.Min();
-        var refresh = new[] { ocioso, sessao.IniciadaEm + maximo - agora, restante }.Min();
+        var accessToken = new[] { validadeToken, restante }.Min();
+        var refresh = new[] { tempos.Ocioso, sessao.IniciadaEm + tempos.Maximo - agora, restante }.Min();
         return Result<DadosToken>.Success(new DadosToken(acesso.Id, pessoa.Id, suporte.EmpresaId, pessoa.Nome, acesso.Usuario,
             nameof(Cargo.Administrador), null, sessao.Amr.Split(' '), audiencia, sessao.Id, accessToken, refresh,
             new DadosSuporte(suporte.Id, acesso.Id, pessoa.Nome)));

@@ -16,7 +16,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 008 | `cobranca-e-gateway` | Implementada (dezembro, aguarda G3) | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
 | 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
 | 010 | `catalogo-produtos` | Feita (dezembro) | 003, 004, 007 | §8.1 (ProdutoTarsys, Modulo), §9.1 |
-| 011 | `sessao-por-produto` | Agora [Lucas, 21/12] | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
+| 011 | `sessao-por-produto` | Feita (dezembro) | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
 
@@ -136,10 +136,10 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Por quê:** hoje o tempo do token e da sessão é só **por cargo** (§7.5): colaborador com no máximo 12 h e 2 h ocioso, privilegiado com 12 h e 30 min. Isso serve a loja e escritório, mas não a um produto de campo. O **Tarsys Agro** precisa de pessoas que ficam cerca de **1 dia sem sinal** no retiro. A regra certa vale para qualquer produto: **a expiração do token e da sessão é definida por produto**, e não só por cargo. [Lucas, 21/12]
 
 **Entra:**
-- Os parâmetros de sessão da §7.5 passam a ter valor **por produto**: `auth.tokenAcesso.minutos`, `auth.sessao.*.maximoHoras` e `auth.sessao.*.ociosoMinutos`. Continuam com padrão no Sistema, e o produto sobrescreve. A validade aplicada é a do produto do token (`aud`) e do cargo do acesso.
+- ~~Os parâmetros de sessão da §7.5 passam a ter valor **por produto**: `auth.tokenAcesso.minutos`, `auth.sessao.*.maximoHoras` e `auth.sessao.*.ociosoMinutos`. Continuam com padrão no Sistema, e o produto sobrescreve.~~ *Substituído pelo desenho: perfil no produto (não parâmetros `auth.*` por produto).* A validade aplicada é a do produto do token (`aud`) e do cargo do acesso.
 - O máximo e o ocioso continuam por cargo **dentro** de cada produto, porque o colaborador e o privilegiado seguem diferentes.
-- As faixas (mín–máx) passam a ser por produto, para que um produto de campo aceite sessões de dias sem abrir isso para o CRM.
-- A regra "renovar só com ação da pessoa" (§7.5) passa a ser configurável por produto. Um app com fila offline precisa renovar ao sincronizar.
+- ~~As faixas (mín–máx) passam a ser por produto, para que um produto de campo aceite sessões de dias sem abrir isso para o CRM.~~ *Substituído: teto técnico único (7 dias de ocioso, 30 de máximo).*
+- ~~A regra "renovar só com ação da pessoa" (§7.5) passa a ser configurável por produto.~~ *Substituído: a regra de atividade fica só no contrato dos fronts.* Um app com fila offline precisa renovar ao sincronizar.
 - Sessão em `login.tarsys.com.br` aberta para vários produtos: cada refresh token segue a validade do seu produto.
 - Contrato: atualizar `docs/contratos/token.md` (validade por produto) e o fluxo 07 do front.
 
@@ -147,7 +147,7 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - Agro: ocioso de até **7 dias**.
 - Só a equipe Tarsys (staff) define os tempos de sessão. A empresa não sobrescreve.
 
-**[Builder]:** se o valor por produto vira um escopo `Produto` novo em `ParametroDefinicao.EscoposPermitidos` ou se usa o nível Plano (os planos já são por produto, 007). O detalhe de implementação no OpenIddict, com validade por principal, já está anotado na §7.5.
+**Decisão de implementação:** o perfil fica no próprio produto (`PUT /api/v1/produtos/{codigo}/sessao`), não num escopo novo de parâmetro nem no plano. Campo vazio herda o parâmetro da empresa ou do Sistema; tetos de 7 dias (ocioso) e 30 dias (máximo).
 
 **Não entra:** credencial de aparelho ou PIN offline. Isso fica no produto: o Agro emite a própria credencial do aparelho até esta feature existir, e depois pode rever.
 

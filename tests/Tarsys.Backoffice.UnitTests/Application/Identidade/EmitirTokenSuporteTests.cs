@@ -48,7 +48,7 @@ public sealed class EmitirTokenSuporteTests
         var empresa = cargo == Cargo.StaffTarsys ? IGestaoConsulta.IdEmpresaTarsys : _cliente;
         var pessoa = Pessoa.Criar("Ana Staff", "ana@tarsys.test", false, _agora).Value;
         var acesso = Acesso.Criar(pessoa, empresa, Usuario.Criar("ana").Value, cargo, cargo == Cargo.StaffTarsys ? [] : [Guid.CreateVersion7()],
-            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["TARSYSBOT"], ["CRM", "TARSYSBOT"], _agora).Value;
+            cargo == Cargo.StaffTarsys ? ["BACKOFFICE"] : ["TARSYSBOT"], ["CRM", "TARSYSBOT", "CAMPO"], _agora).Value;
         acesso.Ativar(_agora);
         var login = SessaoLogin.Iniciar(acesso.Id, null, null, null, _agora);
         login.ConcluirCodigo(null);
@@ -94,6 +94,17 @@ public sealed class EmitirTokenSuporteTests
         var resultado = await Handler.Handle(new EmitirTokenCommand(login.Id, "bot-web"), CancellationToken.None);
 
         resultado.Error!.Code.Should().Be(Error.Codigos.Proibido, "o login normal não muda (SC-005)");
+    }
+
+    [Fact]
+    public async Task Suporte_ProdutoComPerfilLongo_RefreshNaoPassaDoFimDoSuporte()
+    {
+        var (login, staff) = Logado();
+        var suporte = Suporte(staff.Id, "CAMPO", minutos: 60);
+
+        var dados = (await EmitirAsync(login.Id, "campo-web", suporte.Id)).Value;
+
+        dados.ValidadeRefreshToken.Should().Be(TimeSpan.FromMinutes(60), "o perfil do produto daria 7 dias; o fim do suporte limita");
     }
 
     [Fact]

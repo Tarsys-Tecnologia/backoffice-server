@@ -110,12 +110,14 @@ Resposta 200: mesmos campos do fluxo 01 (`access_token`, `token_type`, `expires_
 |---|---|
 | Access token | `auth.tokenAcesso.minutos` = 10 min (5–15) |
 | Renovar a partir de | 60 s antes de vencer **[Proposta]** |
-| Revogação | Desativar ou alterar o acesso, trocar ou redefinir a senha (ou gerar senha provisória) encerram a sessão em todos os produtos: na hora (evento `AcessoRevogado`, segundos) ou, no pior caso, em até 10 min (vencimento do token) |
+| Revogação | Desativar ou alterar o acesso, trocar ou redefinir a senha (ou gerar senha provisória) encerram a sessão em todos os produtos: na hora (evento `AcessoRevogado`, segundos) ou, no pior caso, até o token de acesso do produto vencer (até 15 min; 10 min por padrão) |
 
 
 **Token de suporte (006):** `expires_in` e a validade do refresh nunca passam do fim previsto da sessão de suporte; perto do fim, o `expires_in` é menor que o normal. O front não fixa 600: usa o `expires_in` que vier ([15](15-modo-suporte-staff.md)).
 
-Os valores mudam por empresa (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
+**Perfil por produto (011):** os tempos acima são o padrão. Cada produto pode ter um perfil de sessão definido pelo staff (token, ocioso e máximo por cargo, com tetos de 7 dias de ocioso e 30 de máximo); campo vazio herda o padrão. Com o mesmo login, o CRM pode vencer em 2 h ocioso e o Agro em 7 dias, cada refresh token com a validade do seu produto. O token de serviço não muda. O `GET /api/v1/autenticacao/sessao` segue os parâmetros do Sistema; o authorize de um front de produto segue o perfil desse produto. App com fila offline renova ao sincronizar (conta como atividade).
+
+Os valores mudam por empresa e por produto (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
 
 ## Situação
 

@@ -33,6 +33,14 @@ public sealed class StaffProdutosController(IDispatcher dispatcher) : Controller
         return this.ToNoContent(await dispatcher.Send(new RenomearProdutoCommand(codigo, request.Nome ?? string.Empty), ct));
     }
 
+    [HttpPut("{codigo}/sessao")]
+    public async Task<IActionResult> DefinirSessao(string codigo, DefinirSessaoProdutoRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.ToNoContent(await dispatcher.Send(new DefinirSessaoProdutoCommand(codigo, request.TokenAcessoMinutos,
+            request.ColaboradorOciosoMinutos, request.ColaboradorMaximoHoras, request.PrivilegiadaOciosoMinutos, request.PrivilegiadaMaximoHoras), ct));
+    }
+
     [HttpPost("{produto}/modulos")]
     public async Task<IActionResult> CriarModulo(string produto, CriarModuloRequest request, CancellationToken ct)
     {
@@ -59,5 +67,8 @@ public sealed record CriarModuloRequest(string? Codigo, string? Nome, int? Ordem
 public sealed record EditarModuloRequest(string? Nome, int? Ordem);
 
 public sealed record RenomearProdutoRequest(string? Nome);
+
+public sealed record DefinirSessaoProdutoRequest(
+    int? TokenAcessoMinutos, int? ColaboradorOciosoMinutos, int? ColaboradorMaximoHoras, int? PrivilegiadaOciosoMinutos, int? PrivilegiadaMaximoHoras);
 
 public sealed record CodigoCriado(string Codigo);

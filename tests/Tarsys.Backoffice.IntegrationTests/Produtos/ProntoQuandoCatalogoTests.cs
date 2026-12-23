@@ -23,10 +23,7 @@ public sealed class ProntoQuandoCatalogoTests(BackofficeFactory factory)
         var planos = new CenarioPlanos(factory);
 
         // 1. O staff cadastra produto, módulo, plano e preço.
-        (await planos.Staff.PostAsJsonAsync("/api/v1/produtos", new { codigo = "AGRO", nome = "Tarsys Agro", prefixoModulo = "AGRO." }, Ct))
-            .StatusCode.Should().Be(HttpStatusCode.Created);
-        (await planos.Staff.PostAsJsonAsync("/api/v1/produtos/AGRO/modulos", new { codigo = "AGRO.CORE", nome = "Núcleo", ordem = 1 }, Ct))
-            .StatusCode.Should().Be(HttpStatusCode.Created);
+        await ProdutoAgro.GarantirAsync(planos.Staff);
         var plano = await planos.PlanoAsync("AGRO", ["AGRO.CORE"], codigo: CenarioPlanos.CodigoNovo("AGRO"));
         (await planos.Staff.PutAsJsonAsync($"/api/v1/planos/{plano.Id}/preco",
             new { precoMensal = 9900, versao = await planos.VersaoPlanoAsync(plano.Id) }, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);

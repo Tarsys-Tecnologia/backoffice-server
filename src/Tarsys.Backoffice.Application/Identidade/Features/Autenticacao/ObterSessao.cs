@@ -32,7 +32,7 @@ public sealed class ObterSessaoHandler(ISessaoRepositorio sessoes, IAcessoReposi
         }
 
         // A sessão de login segue o mesmo ocioso e máximo do cargo (visão §7.5).
-        var (ocioso, maximo) = await Oidc.ParametrosAuth.TemposAsync(parametros, acesso.Cargo, acesso.EmpresaId, ct).ConfigureAwait(false);
+        var (ocioso, maximo) = await Oidc.ParametrosAuth.TemposAsync(parametros, acesso.Cargo, acesso.EmpresaId, null, ct).ConfigureAwait(false);
         if (!sessao.Ativa(relogio.GetUtcNow(), ocioso, maximo))
         {
             return Result<SituacaoSessao>.Success(SituacaoSessao.Nenhuma);

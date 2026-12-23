@@ -42,7 +42,7 @@ public sealed class EmitirTokenHandlerTests
     {
         var pessoa = Pessoa.Criar("Joana", "joana@exemplo.test", false, _agora).Value;
         pessoa.DefinirSenha("hash");
-        var acesso = Acesso.Criar(pessoa, _empresaId, Usuario.Criar("joana").Value, cargo, [_loja], produtos, ["CRM", "TARSYSBOT"], _agora).Value;
+        var acesso = Acesso.Criar(pessoa, _empresaId, Usuario.Criar("joana").Value, cargo, [_loja], produtos, ["CRM", "TARSYSBOT", "CAMPO"], _agora).Value;
         acesso.Ativar(_agora);
         var sessao = SessaoLogin.Iniciar(acesso.Id, etapa, null, null, _agora);
         if (etapa is null && pessoa.ExigeCodigo(cargo))
@@ -206,5 +206,50 @@ public sealed class EmitirTokenHandlerTests
         _gestao.UnidadesAtivasAsync(_empresaId, Arg.Any<CancellationToken>()).Returns([]);
 
         (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "crm-web"), CancellationToken.None)).Value.Unidades.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Campo_ColaboradorComPerfil_RefreshEhOOciosoDoProduto()
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CAMPO"], produtoLicenca: "CAMPO");
+
+        var dados = (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).Value;
+
+        dados.ValidadeRefreshToken.Should().Be(TimeSpan.FromDays(7));
+        dados.ValidadeAccessToken.Should().Be(TimeSpan.FromMinutes(10), "o token herda o padrão do Sistema");
+    }
+
+    [Fact]
+    public async Task Campo_ParadoUmDia_AindaRenova()
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CAMPO"], produtoLicenca: "CAMPO");
+        _relogio.Advance(TimeSpan.FromHours(25));
+
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Campo_PassouDosTrintaDias_NaoAutorizado()
+    {
+        var sessao = Preparar(Cargo.Colaborador, ["CAMPO"], produtoLicenca: "CAMPO");
+
+        // 720 h exatas ainda valem (Ativa usa <=): cinco renovações de 6 dias passam; a sexta passa do máximo.
+        for (var i = 0; i < 5; i++)
+        {
+            _relogio.Advance(TimeSpan.FromDays(6));
+            (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        }
+
+        _relogio.Advance(TimeSpan.FromDays(6));
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).Error!.Code.Should().Be(Error.Codigos.NaoAutorizado);
+    }
+
+    [Fact]
+    public async Task Campo_PrivilegiadoComPerfil_RefreshEhOOciosoDoProduto()
+    {
+        var sessao = Preparar(Cargo.Administrador, ["CAMPO"], produtoLicenca: "CAMPO");
+
+        (await Handler.Handle(new EmitirTokenCommand(sessao.Id, "campo-web"), CancellationToken.None)).Value.ValidadeRefreshToken
+            .Should().Be(TimeSpan.FromDays(7));
     }
 }

@@ -28,6 +28,57 @@ public sealed partial class ProdutoTarsys
     /// <summary>Prefixo do código dos módulos do produto (<c>CRM.</c>, <c>BOT.</c>).</summary>
     public string PrefixoModulo { get; private set; } = string.Empty;
 
+    private int? TokenAcessoMinutos { get; set; }
+    private int? ColaboradorOciosoMinutos { get; set; }
+    private int? ColaboradorMaximoHoras { get; set; }
+    private int? PrivilegiadaOciosoMinutos { get; set; }
+    private int? PrivilegiadaMaximoHoras { get; set; }
+
+    /// <summary>Perfil de sessão do produto; valor nulo herda o padrão do Sistema.</summary>
+    public PerfilSessao Sessao => new(
+        TokenAcessoMinutos, ColaboradorOciosoMinutos, ColaboradorMaximoHoras, PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras);
+
+    /// <summary>Confere, sem alterar nada, se o perfil pode ser gravado: produto licenciável e campos dentro dos tetos.</summary>
+    public Result<Unit> ValidarSessao(PerfilSessao perfil)
+    {
+        ArgumentNullException.ThrowIfNull(perfil);
+        if (!Licenciavel)
+        {
+            return new Error(Error.Codigos.RegraNegocio, "O Backoffice não tem perfil de sessão por produto.");
+        }
+
+        var erros = new Dictionary<string, string[]>();
+        Faixa(erros, "tokenAcessoMinutos", perfil.TokenAcessoMinutos, PerfilSessao.TokenMinimo, PerfilSessao.TokenMaximo, "minutos");
+        Faixa(erros, "colaboradorOciosoMinutos", perfil.ColaboradorOciosoMinutos, PerfilSessao.OciosoMinimo, PerfilSessao.OciosoMaximo, "minutos");
+        Faixa(erros, "colaboradorMaximoHoras", perfil.ColaboradorMaximoHoras, PerfilSessao.MaximoMinimo, PerfilSessao.MaximoMaximo, "horas");
+        Faixa(erros, "privilegiadaOciosoMinutos", perfil.PrivilegiadaOciosoMinutos, PerfilSessao.OciosoMinimo, PerfilSessao.OciosoMaximo, "minutos");
+        Faixa(erros, "privilegiadaMaximoHoras", perfil.PrivilegiadaMaximoHoras, PerfilSessao.MaximoMinimo, PerfilSessao.MaximoMaximo, "horas");
+        return erros.Count > 0 ? Error.Validacao(erros) : Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Grava o perfil (só produtos licenciáveis). Não confere ocioso × máximo: isso depende do Sistema.</summary>
+    public Result<Unit> DefinirSessao(PerfilSessao perfil)
+    {
+        var valido = ValidarSessao(perfil);
+        if (!valido.IsSuccess)
+        {
+            return valido;
+        }
+
+        (TokenAcessoMinutos, ColaboradorOciosoMinutos, ColaboradorMaximoHoras, PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras) =
+            (perfil.TokenAcessoMinutos, perfil.ColaboradorOciosoMinutos, perfil.ColaboradorMaximoHoras,
+                perfil.PrivilegiadaOciosoMinutos, perfil.PrivilegiadaMaximoHoras);
+        return Result<Unit>.Success(Unit.Value);
+    }
+
+    private static void Faixa(Dictionary<string, string[]> erros, string campo, int? valor, int minimo, int maximo, string unidade)
+    {
+        if (valor is { } v && (v < minimo || v > maximo))
+        {
+            erros[campo] = [$"Informe de {minimo} a {maximo} {unidade}."];
+        }
+    }
+
     /// <summary>Cria um produto de cliente: sempre licenciável.</summary>
     public static Result<ProdutoTarsys> Criar(string codigo, string nome, string prefixoModulo)
     {
