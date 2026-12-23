@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tarsys.Backoffice.Domain.Identidade.Acessos;
+using Tarsys.Backoffice.Domain.Identidade.Integracao;
 using Tarsys.Backoffice.Domain.Identidade.Pessoas;
 using Tarsys.Backoffice.Domain.Identidade.Sessoes;
 using Tarsys.Backoffice.Domain.Identidade.Suporte;
@@ -140,6 +141,27 @@ public sealed class RegistroAutenticacaoConfiguration : IEntityTypeConfiguration
         builder.HasIndex(x => x.OcorreuEm);
         builder.HasIndex(x => x.AcessoId);
         builder.HasIndex(x => x.SessaoSuporteId);
+    }
+}
+
+/// <summary>
+/// Credencial de integração (spec 009): empresa sem FK (schema gestao, Art. III). <c>SemAuditoria</c> porque os handlers
+/// gravam os registros explícitos <c>Criado</c>, <c>Revogado</c> e <c>SegredoTrocado</c>.
+/// </summary>
+public sealed class CredencialIntegracaoConfiguration : IEntityTypeConfiguration<CredencialIntegracao>
+{
+    public void Configure(EntityTypeBuilder<CredencialIntegracao> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("CredencialIntegracao").SemAuditoria();
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Produto).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.ClientId).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Descricao).HasMaxLength(CredencialIntegracao.DescricaoMaxima).IsRequired();
+        builder.HasIndex(x => x.ClientId).IsUnique();
+        builder.HasIndex(x => x.EmpresaId);
+        builder.Ignore(x => x.Ativa);
     }
 }
 

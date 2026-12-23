@@ -104,6 +104,8 @@ public static class DependencyInjection
         services.AddScoped<ISessaoRepositorio, SessaoRepositorio>();
         services.AddScoped<ISessaoSuporteRepositorio, SessaoSuporteRepositorio>();
         services.AddScoped<IRevogacaoSessoes, RevogacaoSessoes>();
+        services.AddScoped<Application.Identidade.Features.Integracao.ICredenciaisIntegracaoRepositorio, CredenciaisIntegracaoRepositorio>();
+        services.AddScoped<Application.Identidade.Features.Integracao.IClientesIntegracao, ClientesIntegracaoOidc>();
         services.AddScoped<ISessoesDaEmpresa, SessoesDaEmpresa>();
         services.AddScoped<Tarsys.Backoffice.Application.Gestao.Produtos.IProdutosDaEmpresa, ProdutosDaEmpresa>();
         services.AddScoped<IAuditoria, Persistence.Comum.Auditoria>();

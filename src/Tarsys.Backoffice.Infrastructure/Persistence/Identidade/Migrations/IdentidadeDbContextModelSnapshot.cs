@@ -307,6 +307,56 @@ namespace Tarsys.Backoffice.Infrastructure.Persistence.Identidade.Migrations
                     b.ToTable("AcessoUnidade", "identidade");
                 });
 
+            modelBuilder.Entity("Tarsys.Backoffice.Domain.Identidade.Integracao.CredencialIntegracao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CriadaPor")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Produto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("RevogadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevogadaPor")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("SegredoTrocadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("EmpresaId");
+
+                    b.ToTable("CredencialIntegracao", "identidade");
+
+                    b.HasAnnotation("Tarsys:SemAuditoria", true);
+                });
+
             modelBuilder.Entity("Tarsys.Backoffice.Domain.Identidade.Pessoas.Pessoa", b =>
                 {
                     b.Property<Guid>("Id")

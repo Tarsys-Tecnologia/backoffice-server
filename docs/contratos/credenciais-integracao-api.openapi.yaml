@@ -1,0 +1,92 @@
+openapi: 3.1.0
+info:
+  title: Backoffice Tarsys — credenciais de integração (v1)
+  version: "1.0.0"
+  description: |
+    Staff Tarsys (Bearer do backoffice-web com cargo StaffTarsys; fora de Production também X-Chave-Staff). Uma credencial
+    de integração é um cliente OIDC confidencial (client_credentials) de uma empresa para um produto licenciável, com
+    client_id "int-<produto em minúsculas>-<12 hex>" e escopo "<produto em minúsculas>.integracao".
+    O segredo (32 bytes aleatórios em base64url, 43 caracteres) só aparece na resposta da criação e da troca, com
+    Cache-Control: no-store; nunca na listagem, na auditoria ou no banco em texto.
+security:
+  - Bearer: []
+  - ChaveStaff: []
+paths:
+  /api/v1/empresas/{empresaId}/credenciais-integracao:
+    parameters:
+      - { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Credenciais da empresa, inclusive as revogadas, sem o segredo
+      responses:
+        "200":
+          description: Lista (mais recente primeiro)
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CredencialIntegracao" } } } }
+        "404": { description: "NAO_ENCONTRADO (empresa)" }
+        "401": { description: "Sem acesso de staff" }
+    post:
+      summary: Cria a credencial e cadastra o cliente no OpenIddict
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [produto, descricao]
+              properties:
+                produto: { type: string, description: "Código de um produto licenciável do catálogo" }
+                descricao: { type: string, minLength: 3, maxLength: 150 }
+      responses:
+        "201":
+          description: Criada; o segredo aparece só aqui
+          content: { application/json: { schema: { $ref: "#/components/schemas/CredencialCriada" } } }
+        "400": { description: "VALIDACAO (descrição fora de 3–150 caracteres)" }
+        "404": { description: "NAO_ENCONTRADO (empresa)" }
+        "422": { description: "REGRA_NEGOCIO (produto inexistente ou não licenciável, ex.: BACKOFFICE)" }
+        "401": { description: "Sem acesso de staff" }
+  /api/v1/empresas/{empresaId}/credenciais-integracao/{id}/revogar:
+    parameters:
+      - { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Revoga e apaga o cliente do OpenIddict; revogar de novo também responde 204 e não muda nada
+      responses:
+        "204": { description: "Revogada" }
+        "404": { description: "NAO_ENCONTRADO (credencial inexistente ou de outra empresa)" }
+        "401": { description: "Sem acesso de staff" }
+  /api/v1/empresas/{empresaId}/credenciais-integracao/{id}/trocar-segredo:
+    parameters:
+      - { name: empresaId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Gera um segredo novo; o antigo para de funcionar na hora
+      responses:
+        "200":
+          description: Segredo novo, que aparece só aqui
+          content: { application/json: { schema: { type: object, required: [segredo], properties: { segredo: { type: string } } } } }
+        "404": { description: "NAO_ENCONTRADO (credencial inexistente ou de outra empresa)" }
+        "422": { description: "REGRA_NEGOCIO (credencial revogada)" }
+        "401": { description: "Sem acesso de staff" }
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer }
+    ChaveStaff: { type: apiKey, in: header, name: X-Chave-Staff }
+  schemas:
+    CredencialCriada:
+      type: object
+      required: [id, clientId, segredo]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, examples: ["int-tarsysbot-3f9a0c71b2de"] }
+        segredo: { type: string }
+    CredencialIntegracao:
+      type: object
+      required: [id, clientId, produto, descricao, situacao, criadaEm]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string }
+        produto: { type: string }
+        descricao: { type: string }
+        situacao: { type: string, enum: [Ativa, Revogada] }
+        criadaEm: { type: string, format: date-time }
+        revogadaEm: { type: [string, "null"], format: date-time }
+        segredoTrocadoEm: { type: [string, "null"], format: date-time }
