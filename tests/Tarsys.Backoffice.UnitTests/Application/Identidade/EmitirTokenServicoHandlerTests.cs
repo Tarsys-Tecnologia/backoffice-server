@@ -67,13 +67,13 @@ public sealed class EmitirTokenServicoHandlerTests
     }
 
     [Fact]
-    public async Task CredencialRevogada_Proibido()
+    public async Task CredencialRevogada_InvalidClient()
     {
         Credencial("int-tarsysbot-abc", revogada: true);
 
         var resultado = await Handler().Handle(new EmitirTokenServicoQuery("int-tarsysbot-abc"), CancellationToken.None);
 
-        resultado.Error!.Code.Should().Be(Error.Codigos.Proibido);
+        resultado.Error!.Code.Should().Be(ClientesServico.CredencialRevogada);
     }
 
     [Theory]

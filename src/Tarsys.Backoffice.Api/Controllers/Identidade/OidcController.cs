@@ -144,8 +144,8 @@ public sealed class OidcController(IDispatcher dispatcher, IConfiguration config
         var dados = await dispatcher.Query(new EmitirTokenServicoQuery(cliente), ct);
         if (!dados.IsSuccess)
         {
-            // Credencial de empresa desativada: o OpenIddict aceitou o segredo, mas o cliente deixou de valer (spec 009).
-            return Recusar(dados.Error!.Code == ClientesServico.EmpresaInativa ? Errors.InvalidClient : Errors.UnauthorizedClient, dados.Error.Message);
+            // Credencial de empresa desativada ou revogada: o OpenIddict aceitou o segredo, mas o cliente deixou de valer (spec 009).
+            return Recusar(dados.Error!.Code is ClientesServico.EmpresaInativa or ClientesServico.CredencialRevogada ? Errors.InvalidClient : Errors.UnauthorizedClient, dados.Error.Message);
         }
 
         var pedidos = pedido.GetScopes();

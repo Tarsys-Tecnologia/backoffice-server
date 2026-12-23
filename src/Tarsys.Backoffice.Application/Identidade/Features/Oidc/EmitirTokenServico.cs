@@ -25,6 +25,9 @@ public static class ClientesServico
 
     /// <summary>Credencial de integração de empresa desativada: o controller responde <c>invalid_client</c> (spec 009).</summary>
     public const string EmpresaInativa = "Integracao.EmpresaInativa";
+
+    /// <summary>Credencial de integração revogada que ainda existe no cadastro: o controller responde <c>invalid_client</c> (spec 009).</summary>
+    public const string CredencialRevogada = "Integracao.CredencialRevogada";
 }
 
 public sealed class EmitirTokenServicoHandler(IParametros parametros, IClientesProduto clientes, ICatalogoProdutos catalogo,
@@ -38,10 +41,16 @@ public sealed class EmitirTokenServicoHandler(IParametros parametros, IClientesP
             return Result<DadosTokenServico>.Success(new DadosTokenServico("BACKOFFICE", [ClientesServico.EscopoConfiguracao], await ValidadeAsync(ct).ConfigureAwait(false)));
         }
 
-        // A credencial revogada nem chega aqui (o OpenIddict apaga o cliente); a conferência é só por garantia.
-        if (await credenciais.ObterPorClientIdAsync(query.ClienteId, ct).ConfigureAwait(false) is not { Ativa: true } credencial)
+        var existente = await credenciais.ObterPorClientIdAsync(query.ClienteId, ct).ConfigureAwait(false);
+        if (existente is null)
         {
             return new Error(Error.Codigos.Proibido, "Este cliente não emite token de serviço.");
+        }
+
+        // Em geral o OpenIddict já apagou o cliente revogado; isto cobre o intervalo e mantém a recusa invalid_client.
+        if (existente is not { Ativa: true } credencial)
+        {
+            return new Error(ClientesServico.CredencialRevogada, "A credencial de integração foi revogada.");
         }
 
         if (await gestao.ObterEmpresaAsync(credencial.EmpresaId, ct).ConfigureAwait(false) is not { Ativa: true })

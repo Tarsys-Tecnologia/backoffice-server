@@ -37,13 +37,20 @@ public interface IClientesIntegracao
 
 public sealed record CriarCredencialIntegracaoCommand(Guid EmpresaId, string Produto, string Descricao) : ICommand<CredencialCriadaDto>;
 
-public sealed record CredencialCriadaDto(Guid Id, string ClientId, string Segredo);
+public sealed record CredencialCriadaDto(Guid Id, string ClientId, string Segredo)
+{
+    // O segredo não pode vazar por log nem por mensagem de exceção.
+    public override string ToString() => $"CredencialCriadaDto {{ Id = {Id}, ClientId = {ClientId}, Segredo = *** }}";
+}
 
 public sealed record RevogarCredencialIntegracaoCommand(Guid EmpresaId, Guid Id) : ICommand<Unit>;
 
 public sealed record TrocarSegredoCredencialCommand(Guid EmpresaId, Guid Id) : ICommand<SegredoDto>;
 
-public sealed record SegredoDto(string Segredo);
+public sealed record SegredoDto(string Segredo)
+{
+    public override string ToString() => "SegredoDto { Segredo = *** }";
+}
 
 public sealed record ListarCredenciaisIntegracaoQuery(Guid EmpresaId) : IQuery<IReadOnlyList<CredencialIntegracaoDto>>;
 

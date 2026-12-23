@@ -170,4 +170,13 @@ public sealed class CredenciaisIntegracaoHandlerTests
 
         resultado.Error!.Code.Should().Be(Error.Codigos.NaoEncontrado);
     }
+
+    [Fact]
+    public void ToString_DosDtosComSegredo_NaoTrazOSegredo()
+    {
+        const string segredo = "segredo-super-secreto";
+
+        new CredencialCriadaDto(Guid.NewGuid(), "int-crm-abc", segredo).ToString().Should().NotContain(segredo);
+        new SegredoDto(segredo).ToString().Should().NotContain(segredo);
+    }
 }

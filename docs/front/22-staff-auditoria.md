@@ -13,7 +13,7 @@ Regras que a tela precisa conhecer:
 - **A lista não traz `antes` nem `depois`**; só o detalhe traz. Isso mantém a lista leve.
 - **Ordem**: do mais recente para o mais antigo.
 - **`empresaId` é a empresa afetada pela ação** (a partir da 009). **Aviso na tela:** nos registros gravados antes da 009, a empresa do registro é a de quem fez a ação (para o staff, a Tarsys), não a afetada. Mostre uma nota fixa sob o filtro de empresa: "Registros anteriores à 009 mostram a empresa de quem fez a ação."
-- **`usuarioId` pode ser nulo** (ação do sistema ou da chave do staff fora de produção); `usuarioNome` sempre vem. Numa sessão de suporte o detalhe traz o `ator` com o `act`.
+- **`usuarioId` pode ser nulo** (ação do sistema ou da chave do staff fora de produção); `usuarioNome` sempre vem. `ator` só vem preenchido se o registro tiver ator (hoje o Backoffice não grava).
 - **Segredos nunca aparecem**: a auditoria das credenciais de integração não guarda o segredo.
 - `entidade` é o nome técnico (ex.: `Gestao.Empresa`, `CredencialIntegracao`); `entidadeId` só filtra junto com `entidade`.
 
