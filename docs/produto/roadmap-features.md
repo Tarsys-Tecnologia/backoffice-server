@@ -14,7 +14,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 006 | `modo-suporte-staff` | Antes do piloto (janeiro) | 003, 004 | §7.6 |
 | 007 | `planos-modulos-parametros` | Feita (dezembro) | 002, 004, 005 | §8.1 (Modulo, Plano, ModuloEmpresa, Parametro*), §8.2, §8.4 |
 | 008 | `cobranca-e-gateway` | Implementada (dezembro, aguarda G3) | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
-| 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
+| 009 | `auditoria-e-credenciais-integracao` | Feita (dezembro) | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
 | 010 | `catalogo-produtos` | Feita (dezembro) | 003, 004, 007 | §8.1 (ProdutoTarsys, Modulo), §9.1 |
 | 011 | `sessao-por-produto` | Feita (dezembro) | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
 
@@ -119,6 +119,14 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 **Não entra:** tela do cliente para ver a auditoria ou as sessões de suporte; credencial criada pelo próprio cliente; exportação da auditoria.
 
 **Pronto quando:** o staff cria a credencial do CRM do piloto para chamar o Bot, recebe o segredo uma vez, troca-o por um token com `tenant_id` do piloto e `aud = TARSYSBOT`; depois de revogar, a troca é recusada. A consulta de auditoria mostra a criação e a revogação da credencial, filtrada pela empresa e pelo staff que fez.
+
+**Como foi feito (dezembro):**
+
+**Entrou:** a auditoria passou a gravar a **empresa afetada** (`GET /api/v1/auditoria` e `/{id}`, só staff, [contrato](../contratos/auditoria-api.openapi.yaml), tela [22](../front/22-staff-auditoria.md)); o agregado `CredencialIntegracao` e a API do staff em `api/v1/empresas/{empresaId}/credenciais-integracao` (criar, listar, trocar o segredo, revogar; segredo só na resposta, `Cache-Control: no-store`; [contrato](../contratos/credenciais-integracao-api.openapi.yaml), tela [21](../front/21-staff-credenciais-integracao.md)); o token `client_credentials` com `tenant_id`, `aud` do produto e escopo `<produto>.integracao` ([token.md](../contratos/token.md)); recusa `invalid_client` para credencial revogada, segredo antigo e empresa desativada. Teste ponta a ponta: `ProntoQuandoIntegracaoTests`.
+
+**Ficou fora:** tela do cliente para a auditoria e as sessões de suporte; credencial criada pelo próprio cliente; exportação da auditoria; reescrever a empresa dos registros anteriores à 009 (neles é a de quem fez a ação); validade do segredo.
+
+**Pronto quando, como entregue:** o teste usa o `CRM` como produto chamado (`aud = CRM`, escopo `crm.integracao`), porque o produto é qualquer licenciável do catálogo; o escopo é sempre o código do produto em minúsculas, então para o Bot seria `aud = TARSYSBOT` e `tarsysbot.integracao` (e não `bot.integracao`, como o texto original previa). A auditoria mostra `Criado` e `Revogado` da credencial pela empresa e pelo staff, sem o segredo em lista nem detalhe.
 
 ## 010 — Catálogo de produtos dinâmico
 
