@@ -103,7 +103,7 @@ Token de client credentials (integração entre sistemas): `sub` = id do cliente
 
 Os clientes `crm-*` e `bot-*` não são especiais: todo cliente de produto declara `Oidc:Clientes:<id>:Produto` na configuração, e esse produto precisa existir e ser licenciável no catálogo. Sem `Produto`, o login do cliente é recusado. O escopo do front de um produto novo também vem de `Oidc:Clientes:<id>:Escopos` (o servidor registra os escopos dos clientes configurados).
 
-Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família.
+Escopos dos produtos `crm` e `bot`, e `offline_access` para receber o refresh token: **[Definido na 003]**. O cliente só recebe os escopos liberados para ele em `Oidc:Clientes:<id>:Escopos`. O refresh token é rotativo: cada uso gera um novo, e o reuso de um antigo revoga a família, mas só depois de 30 s: nesse intervalo repetir o token antigo (resposta perdida em rede ruim) ainda renova.
 
 ## O que o produto faz ao receber o token
 

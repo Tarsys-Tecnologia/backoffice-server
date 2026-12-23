@@ -59,7 +59,7 @@ Aviso antes de expirar ("Sua sessão vai expirar em 1 minuto"): **não** é obri
    - sem atividade → não renovar; ao vencer, estado `expirou-inatividade`.
 4. `invalid_grant` na renovação → apagar tokens, estado `sessao-encerrada`.
 
-**Várias abas** **[Proposta]:** o refresh token é **rotativo** e o reuso de um antigo **revoga a família inteira** (derruba a sessão em todas as abas). As abas do mesmo produto precisam compartilhar o refresh token e renovar uma de cada vez: trava com Web Locks (`navigator.locks.request("tarsys-refresh", ...)`) e aviso do token novo às outras abas por `BroadcastChannel`. A atividade de qualquer aba conta para todas.
+**Várias abas** **[Proposta]:** o refresh token é **rotativo** e o reuso de um antigo **revoga a família inteira** (derruba a sessão em todas as abas), mas só depois de **30 s** da primeira renovação: se a resposta se perder na rede, o app pode repetir o token antigo nesse intervalo e seguir logado. As abas do mesmo produto precisam compartilhar o refresh token e renovar uma de cada vez: trava com Web Locks (`navigator.locks.request("tarsys-refresh", ...)`) e aviso do token novo às outras abas por `BroadcastChannel`. A atividade de qualquer aba conta para todas.
 
 ## Endpoints
 

@@ -60,8 +60,9 @@ public static class ServidorOidc
                 // Escopo de produto novo (ex.: o front de um produto lançado pelo catálogo) vem da configuração dos clientes.
                 o.RegisterScopes([.. escoposDosClientes]);
                 o.DisableAccessTokenEncryption();
-                // Refresh rotativo de uso único: reuso de um já usado revoga a família (FR-020); sem a tolerância padrão de 30 s.
-                o.SetRefreshTokenReuseLeeway(TimeSpan.Zero);
+                // Refresh rotativo: reuso de um já usado revoga a família (FR-020), mas só depois de 30 s. Na janela, o app que perdeu
+                // a resposta da renovação (rede ruim no campo) repete o token antigo e segue logado (spec 011).
+                o.SetRefreshTokenReuseLeeway(TimeSpan.FromSeconds(30));
 
                 if (assinatura.Count > 0)
                 {
