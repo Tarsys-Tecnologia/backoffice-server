@@ -115,7 +115,9 @@ Resposta 200: mesmos campos do fluxo 01 (`access_token`, `token_type`, `expires_
 
 **Token de suporte (006):** `expires_in` e a validade do refresh nunca passam do fim previsto da sessão de suporte; perto do fim, o `expires_in` é menor que o normal. O front não fixa 600: usa o `expires_in` que vier ([15](15-modo-suporte-staff.md)).
 
-Os valores mudam por empresa (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
+**Perfil por produto (011):** os tempos acima são o padrão. Cada produto pode ter um perfil de sessão definido pelo staff (token, ocioso e máximo por cargo, com tetos de 7 dias de ocioso e 30 de máximo); campo vazio herda o padrão. Com o mesmo login, o CRM pode vencer em 2 h ocioso e o Agro em 7 dias, cada refresh token com a validade do seu produto. O token de serviço e o cookie de sessão em `login.tarsys.com.br` não mudam. App com fila offline renova ao sincronizar (conta como atividade).
+
+Os valores mudam por empresa e por produto (só o staff altera). O front **nunca fixa esses números**: usa `expires_in` e trata `invalid_grant`.
 
 ## Situação
 

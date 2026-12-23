@@ -255,7 +255,7 @@ Conteúdo do access token (pequeno):
 
 Números de máximo de sessão privilegiada e faixas: **[Proposta]**. Os demais padrões: **[Lucas, 26/11]**.
 
-> **Pendência [Lucas, 21/12]:** a expiração do token e da sessão deve ser **por produto**, e não só por cargo. O Tarsys Agro precisa de sessões de dias, para quem fica cerca de 1 dia sem sinal no campo. Ver a [feature 011](roadmap-features.md#011--sessão-e-token-por-produto-lucas-2112).
+> **Sessão por produto [Lucas, 21/12; feita na 011]:** cada produto pode ter um **perfil de sessão** (token, ocioso e máximo por cargo), definido só pelo staff em `PUT /api/v1/produtos/{codigo}/sessao`. Campo vazio herda o parâmetro da empresa ou do Sistema. Tetos: 7 dias de ocioso e 30 dias de máximo; token de 5 a 15 min. Vale o produto do token (`aud`) e o cargo do acesso. O token de serviço e o cookie de sessão em `login.tarsys.com.br` não mudam. Ver a [feature 011](roadmap-features.md#011--sessão-e-token-por-produto-lucas-2112).
 
 - **Sem mexer no código [Lucas]:** são `ParametroDefinicao` do próprio Backoffice (seção 8.3), com padrão no nível Sistema e sobrescrita por empresa feita **só pelo staff**. Valor fora da faixa é recusado. **[Proposta]**
 - **"Ocioso"** = tempo sem renovar o token. O refresh token tem validade deslizante igual ao ocioso e validade absoluta igual ao máximo. A sessão em `login.tarsys.com.br` segue a mesma regra. **[Proposta]**

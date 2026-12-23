@@ -16,7 +16,7 @@ Cada linha vira uma pasta `specs/NNN-nome/` via `/speckit-specify`. Este arquivo
 | 008 | `cobranca-e-gateway` | Implementada (dezembro, aguarda G3) | 007 | §2 não-objetivos; modelo híbrido do Bot (pacote de entrada §6.4) |
 | 009 | `auditoria-e-credenciais-integracao` | Depois | 001, 003 | §7.4 (integrações entre sistemas), §8.1 (Auditoria), §8.3 (consulta de auditoria, credenciais) [Lucas, 10/12] |
 | 010 | `catalogo-produtos` | Feita (dezembro) | 003, 004, 007 | §8.1 (ProdutoTarsys, Modulo), §9.1 |
-| 011 | `sessao-por-produto` | Agora [Lucas, 21/12] | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
+| 011 | `sessao-por-produto` | Feita (dezembro) | 003, 007, 010 | §7.5 (sessões), §8.3 (parâmetros) |
 
 Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA por aplicativo (TOTP), pessoa em várias empresas, tela para o cliente ver as sessões de suporte, parâmetro por unidade no Backoffice.
 
@@ -147,7 +147,7 @@ Previsto, sem número: self-service (cadastro e contratação pelo cliente), 2FA
 - Agro: ocioso de até **7 dias**.
 - Só a equipe Tarsys (staff) define os tempos de sessão. A empresa não sobrescreve.
 
-**[Builder]:** se o valor por produto vira um escopo `Produto` novo em `ParametroDefinicao.EscoposPermitidos` ou se usa o nível Plano (os planos já são por produto, 007). O detalhe de implementação no OpenIddict, com validade por principal, já está anotado na §7.5.
+**Decisão de implementação:** o perfil fica no próprio produto (`PUT /api/v1/produtos/{codigo}/sessao`), não num escopo novo de parâmetro nem no plano. Campo vazio herda o parâmetro da empresa ou do Sistema; tetos de 7 dias (ocioso) e 30 dias (máximo).
 
 **Não entra:** credencial de aparelho ou PIN offline. Isso fica no produto: o Agro emite a própria credencial do aparelho até esta feature existir, e depois pode rever.
 
