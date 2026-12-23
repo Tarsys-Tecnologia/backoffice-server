@@ -91,21 +91,19 @@ Para a consulta de auditoria não há alternativa real. É uma query paginada so
 - Credencial revogada → 422.
 
 **Emissão do token.** O `OidcController` já desvia `client_credentials` para `TokenDeServicoAsync`. O handler passa a reconhecer a credencial pelo `client_id` (uma consulta na nossa tabela). Para uma credencial:
-- **Recusa com `invalid_client`:**
-  - credencial revogada (defesa a mais, porque o cliente já não existe no OpenIddict);
-  - empresa desativada.
+- **Recusa com `invalid_client`:** empresa desativada. A credencial revogada nem chega ao handler: revogar apaga o cliente do OpenIddict, que recusa a troca antes.
 - **Recusa com 400 `invalid_scope` ou `invalid_request` (o que o OpenIddict já devolve):** escopo pedido diferente do escopo do produto.
 - **Sucesso:** token com as claims dos Objetivos.
 
 Para `crm-api` e `bot-api` nada muda.
 
-**Escopos.** O OpenIddict só aceita escopos registrados. Os escopos `<produto>.integracao` são cadastrados como escopos do OpenIddict no banco quando a primeira credencial do produto é criada, porque um produto novo do catálogo (010) não pode depender de reiniciar a API.
+**Escopos.** O OpenIddict só aceita escopos registrados. Os escopos `<produto>.integracao` são cadastrados como escopos do OpenIddict no banco quando a primeira credencial do produto é criada, porque um produto novo do catálogo (010) não pode depender de reiniciar a API. Se duas criações simultâneas tentarem cadastrar o mesmo escopo, a violação de unicidade é tratada como "já existe".
 
 **Auditoria das ações.** Criar, revogar e trocar o segredo gravam registro em `comum.Auditoria` pelo `IAuditoria` existente, com entidade `CredencialIntegracao`, a empresa dona e quem fez. O detalhe leva `produto`, `clientId` e `descricao`, nunca o segredo.
 
 - A entidade é marcada `SemAuditoria`, para o `AuditoriaInterceptor` não gravar um registro duplicado com outro nome (`Identidade.CredencialIntegracao`).
 - Ações: `Criado`, `Revogado` e `SegredoTrocado`.
-- O `IAuditoria.Registrar` ganha um parâmetro opcional `empresaId`. Sem ele, continua gravando a empresa de quem fez. Os chamadores atuais não mudam.
+- O `IAuditoria.Registrar` ganha um parâmetro opcional `empresaId`. Sem ele, continua gravando a empresa de quem fez. O `ReprovisionarProduto` passa a empresa da licença (hoje auditaria a licença do cliente com a empresa da Tarsys); `ReenvioOutbox` audita mensagem e destino, não empresa, e não muda.
 
 **Atomicidade.** Criar, revogar e trocar o segredo são commands. Todos os contextos de banco, inclusive o do OpenIddict (`IdentidadeDbContext`), compartilham a conexão e a transação do command (`UnidadeDeTrabalho`, research R3 da 001). Uma falha no meio desfaz tudo e não sobra cliente órfão emitindo token. Um teste prova isso: uma falha forçada depois de criar o cliente não deixa o cliente no OpenIddict.
 
