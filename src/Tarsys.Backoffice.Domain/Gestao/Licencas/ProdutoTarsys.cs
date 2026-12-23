@@ -38,8 +38,8 @@ public sealed partial class ProdutoTarsys
     public PerfilSessao Sessao => new(
         TokenAcessoMinutos, ColaboradorOciosoMinutos, ColaboradorMaximoHoras, PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras);
 
-    /// <summary>Grava o perfil (só produtos licenciáveis). Não confere ocioso × máximo: isso depende do Sistema.</summary>
-    public Result<Unit> DefinirSessao(PerfilSessao perfil)
+    /// <summary>Confere, sem alterar nada, se o perfil pode ser gravado: produto licenciável e campos dentro dos tetos.</summary>
+    public Result<Unit> ValidarSessao(PerfilSessao perfil)
     {
         ArgumentNullException.ThrowIfNull(perfil);
         if (!Licenciavel)
@@ -53,9 +53,16 @@ public sealed partial class ProdutoTarsys
         Faixa(erros, "colaboradorMaximoHoras", perfil.ColaboradorMaximoHoras, PerfilSessao.MaximoMinimo, PerfilSessao.MaximoMaximo, "horas");
         Faixa(erros, "privilegiadaOciosoMinutos", perfil.PrivilegiadaOciosoMinutos, PerfilSessao.OciosoMinimo, PerfilSessao.OciosoMaximo, "minutos");
         Faixa(erros, "privilegiadaMaximoHoras", perfil.PrivilegiadaMaximoHoras, PerfilSessao.MaximoMinimo, PerfilSessao.MaximoMaximo, "horas");
-        if (erros.Count > 0)
+        return erros.Count > 0 ? Error.Validacao(erros) : Result<Unit>.Success(Unit.Value);
+    }
+
+    /// <summary>Grava o perfil (só produtos licenciáveis). Não confere ocioso × máximo: isso depende do Sistema.</summary>
+    public Result<Unit> DefinirSessao(PerfilSessao perfil)
+    {
+        var valido = ValidarSessao(perfil);
+        if (!valido.IsSuccess)
         {
-            return Error.Validacao(erros);
+            return valido;
         }
 
         (TokenAcessoMinutos, ColaboradorOciosoMinutos, ColaboradorMaximoHoras, PrivilegiadaOciosoMinutos, PrivilegiadaMaximoHoras) =

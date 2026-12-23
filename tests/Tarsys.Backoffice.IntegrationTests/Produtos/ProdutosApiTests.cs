@@ -194,6 +194,51 @@ public sealed class ProdutosApiTests(BackofficeFactory factory)
     }
 
     [Fact]
+    public async Task DefinirSessao_BackofficeComOciosoAcimaDoMaximo_422()
+    {
+        var resposta = await _staff.PutAsJsonAsync("/api/v1/produtos/BACKOFFICE/sessao", new { colaboradorOciosoMinutos = 10080 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task DefinirSessao_FaixaInvalidaJuntoComOciosoAcimaDoMaximo_AcusaAFaixa()
+    {
+        var codigo = await CriarProdutoAsync();
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { colaboradorMaximoHoras = 0, colaboradorOciosoMinutos = 10 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = await CenarioPlanos.JsonAsync(resposta);
+        json.RootElement.GetProperty("errors").TryGetProperty("colaboradorMaximoHoras", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DefinirSessao_PrivilegiadaOciosoAcimaDoMaximo_400()
+    {
+        var codigo = await CriarProdutoAsync();
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { privilegiadaOciosoMinutos = 121, privilegiadaMaximoHoras = 2 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var json = await CenarioPlanos.JsonAsync(resposta);
+        json.RootElement.GetProperty("errors").TryGetProperty("privilegiadaOciosoMinutos", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DefinirSessao_OciosoIgualAoMaximo_204()
+    {
+        var codigo = await CriarProdutoAsync();
+
+        var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/{codigo}/sessao",
+            new { privilegiadaOciosoMinutos = 120, privilegiadaMaximoHoras = 2 }, Ct);
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task DefinirSessao_ProdutoInexistente_404()
     {
         var resposta = await _staff.PutAsJsonAsync($"/api/v1/produtos/N{Sufixo()}/sessao", new { tokenAcessoMinutos = 10 }, Ct);

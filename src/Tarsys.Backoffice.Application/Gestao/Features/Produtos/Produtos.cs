@@ -106,7 +106,15 @@ public sealed class DefinirSessaoProdutoHandler(IProdutoRepositorio repositorio,
             return new Error(Error.Codigos.NaoEncontrado, $"Produto {command.Codigo} não encontrado.");
         }
 
-        // Confere ocioso × máximo efetivos antes de mutar a entidade rastreada: uma recusa nunca a altera.
+        // Ordem: 404 → licenciável e faixas (422/400) → ocioso × máximo efetivos → só então muta a entidade rastreada.
+        var perfil = new PerfilSessao(command.TokenAcessoMinutos, command.ColaboradorOciosoMinutos,
+            command.ColaboradorMaximoHoras, command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras);
+        var valido = produto.ValidarSessao(perfil);
+        if (!valido.IsSuccess)
+        {
+            return valido;
+        }
+
         var erros = new Dictionary<string, string[]>();
         if (await OciosoPassaDoMaximoAsync(command.ColaboradorOciosoMinutos, command.ColaboradorMaximoHoras,
                 ParametrosAuth.ColaboradorOciosoMinutos, ParametrosAuth.ColaboradorMaximoHoras, ct).ConfigureAwait(false))
@@ -125,8 +133,7 @@ public sealed class DefinirSessaoProdutoHandler(IProdutoRepositorio repositorio,
             return Error.Validacao(erros);
         }
 
-        return produto.DefinirSessao(new PerfilSessao(command.TokenAcessoMinutos, command.ColaboradorOciosoMinutos,
-            command.ColaboradorMaximoHoras, command.PrivilegiadaOciosoMinutos, command.PrivilegiadaMaximoHoras));
+        return produto.DefinirSessao(perfil);
     }
 
     private async Task<bool> OciosoPassaDoMaximoAsync(int? ociosoMinutos, int? maximoHoras, string chaveOcioso, string chaveMaximo, CancellationToken ct)
